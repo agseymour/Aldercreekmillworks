@@ -27,6 +27,8 @@ ACM.TestPanel = (function () {
     ["Max all friendships", "", () => { ACM.NPCS.forEach((n) => G().addFriend(n.id, 200)); return "friendships up"; }],
     ["Answer all quiz questions", "Marks every curriculum question as answered", () => { S().answeredQuestions = ACM.QUESTIONS.map((q) => q.id); return "quiz bank answered"; }],
     ["Text me now", "Sends the next phone text and the morning bulletin immediately", () => { const p = ACM.Guide.phone(); p.n = 0; p.last = {}; p.slots = [0, 0]; ACM.Guide.maybeText(); S().bulletinDay = -1; return "text sent"; }],
+    ["Cape Split voyage", "The full event: the cutscene, then waking next morning in the workshop with salty clothes (skips the boat and 6♥ requirements)", () => { if (!ACM.Dock || !ACM.Dock.voyage || !ACM.CapeSplit) return "cutscene file missing"; G().closeModal(); setTimeout(() => ACM.Dock.voyage(G()), 50); return "voyage started"; }],
+    ["Watch Cape Split cutscene", "Just the cutscene and its music; the day and the save are not changed", () => { if (!ACM.CapeSplit) return "cutscene file missing"; G().closeModal(); setTimeout(() => ACM.CapeSplit.play({ onEnd: (ov) => { ov.style.transition = "opacity 1.2s"; ov.style.opacity = "0"; setTimeout(() => ov.remove(), 1300); } }), 50); return "playing the cutscene"; }],
     ["Giant squirrel!", "", () => { const r = Math.random; Math.random = () => 0; const p = ACM.World.getPlayerTile(); G()._t.maybeSquirrel(p.tx + 1, p.ty); Math.random = r; return "squirrel"; }],
     ["Midnight blackout", "", () => { S().timeMin = 1438; return "almost midnight"; }]
   ];
