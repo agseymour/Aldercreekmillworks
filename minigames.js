@@ -374,7 +374,7 @@ ACM.Minigames = (function () {
         game.spendWork(25, 3);
         ACM.Game.playTone(440, 0.12);
         game.updateHUD();
-        openLayoutBench(game);
+        if (ACM.ShopFX) ACM.ShopFX.use(tid, () => openLayoutBench(game)); else openLayoutBench(game);
       };
     });
   }
@@ -602,7 +602,11 @@ ACM.Minigames = (function () {
 
     const deliverBtn = document.getElementById("btn-deliver-job");
     if (deliverBtn) {
-      deliverBtn.onclick = () => game.completeActiveProject();
+      deliverBtn.onclick = () => {
+        const job = game.getActiveProject();
+        if (ACM.ShopFX && job) ACM.ShopFX.fabricate(job, () => game.completeActiveProject());
+        else game.completeActiveProject();
+      };
     }
   }
 

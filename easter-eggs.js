@@ -280,9 +280,13 @@ ACM.Eggs = (function () {
     legacy: { table: ["The recipe box", recipeBox, "egg-paper"], stove: ["The mantel", mantel, "egg-shelf"] },
     outdoor: { rocker: ["Captain Doucet's ship's log", shipsLog, "egg-paper"], sawhorses: ["The scrap bin", scrapBin, "egg-shelf"] }
   };
-  function isSecret(building, kind) { return !!(SECRETS[building] && SECRETS[building][kind]); }
+  // shop machines and tools open a Tech Ed close-up instead (ACM.ShopFX)
+  const INSPECT = { machine: null, sawmill: { sawmachine: 1 }, shed: { toolrack: 1 } };
+  const inspectable = (building, kind) => !!(ACM.ShopFX && building in INSPECT && (INSPECT[building] ? INSPECT[building][kind] : ACM.ShopFX.has(kind)));
+  function isSecret(building, kind) { return inspectable(building, kind) || !!(SECRETS[building] && SECRETS[building][kind]); }
 
   function open(info, game) {
+    if (info && game && inspectable(info.building, info.kind)) { ACM.ShopFX.inspect(info.kind, game); if (ACM.Audio) ACM.Audio.sfx("click"); return; }
     const def = info && SECRETS[info.building] && SECRETS[info.building][info.kind];
     if (!def || !game) return;
     game.openModal(def[0], def[1](info));

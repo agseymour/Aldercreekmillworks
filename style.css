@@ -940,3 +940,21 @@ body.fs #game-canvas { max-width: none; }
 .map-margin span { color: #8a5a2a; }
 .map-margin em { font-style: normal; }
 @media (max-width: 600px) { .scrapbin { grid-template-columns: 1fr; } }
+
+/* ---- shop close-ups (ACM.ShopFX): Tech Ed cards and the "tool at work" moment ---- */
+.inspect { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.insp-cv { width: 100%; max-width: 480px; aspect-ratio: 200 / 112; image-rendering: pixelated; border: 3px solid #3a2a1c; border-radius: 4px; background: #2a1e16; display: block; margin: 0 auto; }
+.insp-info h4 { margin: 8px 0 2px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: #8a5a2a; }
+.insp-info p, .insp-info li { margin: 2px 0; font-size: 0.92rem; line-height: 1.35; }
+.insp-info ul { margin: 2px 0 4px; padding-left: 18px; }
+.insp-ppe { margin-top: 8px !important; }
+.insp-permit { margin-top: 6px !important; padding: 4px 8px; border-radius: 4px; background: rgba(192, 57, 43, 0.12); }
+.insp-permit.ok { background: rgba(46, 155, 106, 0.15); }
+.work-fx { text-align: center; }
+.work-bar { height: 10px; margin: 10px auto 4px; max-width: 480px; border: 2px solid #3a2a1c; border-radius: 3px; background: #2a1e16; overflow: hidden; }
+.work-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #c8902a, #f2c230); }
+@keyframes rumble { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-1px, 1px); } 50% { transform: translate(1px, -1px); } 75% { transform: translate(-1px, -1px); } }
+@keyframes rumble-hard { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-2px, 1px); } 40% { transform: translate(2px, -1px); } 60% { transform: translate(-1px, -2px); } 80% { transform: translate(1px, 2px); } }
+#modal-box.rumble { animation: rumble 0.12s linear infinite; }
+#modal-box.rumble-hard { animation: rumble-hard 0.09s linear infinite; }
+@media (prefers-reduced-motion: reduce) { #modal-box.rumble, #modal-box.rumble-hard { animation: none; } }

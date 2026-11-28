@@ -1,21 +1,6 @@
 window.ACM = window.ACM || {};
 
 ACM.TOOLS = [
-  // --- YOUR OWN EYES: the default "tool" for looking around without measuring everything ---
-  {
-    id: "eyeballs",
-    name: "Eyeballs",
-    category: "tool",
-    tier: 1,
-    price: 0,
-    starter: true,
-    noShop: true,
-    maxDurability: 999,
-    sharpenCost: 0,
-    requiresSafety: [],
-    desc: "Your own two eyes. Hold these to look around without measuring or squaring everything in sight. Face something and press E to take a closer look. Switch to your tape measure or framing square when you want to measure.",
-    curriculumNote: "Look before you cut: a careful eye catches checks, knots and nails before the saw does."
-  },
   // --- STARTER TOOLKIT (READY FOR BIRDHOUSE & WOODLOT) ---
   {
     id: "tape_measure",

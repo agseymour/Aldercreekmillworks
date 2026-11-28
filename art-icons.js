@@ -86,16 +86,6 @@ ACM.Icons = (function () {
   /* ------------------------------------------------------------------ tools */
   function tool(id) {
     switch (id) {
-      case "eyeballs":
-        // two round eyes looking up and to the side, with veins of character
-        [[10, 16], [22, 15]].forEach(([cx, cy], k) => {
-          E(cx, cy, 8, 8, "#d9d2c6"); E(cx, cy, 7, 7, "#fbf8f2"); P("#ffffff", cx - 4, cy - 5, 3, 2);
-          P("#e8b0a8", cx - 6, cy + 2, 2, 1); P("#e8b0a8", cx + 5, cy + 3, 2, 1);
-          const ix = cx + 2, iy = cy - 1;
-          E(ix, iy, 3, 3, k ? "#3d7a5a" : "#3d6aa8"); E(ix, iy, 2, 2, k ? "#2a5a40" : "#2a4a80"); E(ix, iy, 1, 1, "#141414");
-          P("#ffffff", ix - 1, iy - 2, 1, 1);
-        });
-        break;
       case "tape_measure":
         B(5, 7, 21, 20, YEL); E(15, 17, 6, 6, "#3a3a3a"); E(15, 17, 3, 3, STEEL); P(DARK, 15, 17, 1, 1);
         P(shade(YEL, 0.7), 5, 24, 21, 3); B(23, 19, 7, 4, STEEL); for (let i = 0; i < 3; i++) P(DARK, 24 + i * 2, 19, 1, 2); B(29, 18, 2, 6, STEELD); P("#fff", 8, 9, 5, 1); P(DARK, 9, 25, 7, 1); break;
