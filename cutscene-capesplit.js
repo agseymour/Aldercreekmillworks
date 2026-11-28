@@ -15,6 +15,7 @@ window.ACM = window.ACM || {};
  */
 ACM.CapeSplit = (function () {
   const W = 256, H = 144, LENGTH = 62;          // design units: every position in the shots below
+  const MUSIC_GAIN = 2.2;                         // the soundtrack peaks around -3.5 dB
   const K = 1.5, PW = Math.round(W * K), PH = Math.round(H * K);   // the real pixel grid
   const px = (v) => Math.round(v * K);
   // a rectangle given in design units, snapped to whole pixels so nothing blurs
@@ -540,7 +541,7 @@ ACM.CapeSplit = (function () {
     if (A && A.context && !A.isMuted()) {
       ac = A.context();
       if (ac) {
-        mout = ac.createGain(); mout.gain.value = 0.9; mout.connect(ac.destination);
+        mout = ac.createGain(); mout.gain.value = MUSIC_GAIN; mout.connect(ac.destination);
         try { music(ac, mout, ac.currentTime + 0.3); } catch (e) { /* no music, still play the pictures */ }
         if (A.duck) A.duck(0.08, 2);
       }
@@ -568,5 +569,15 @@ ACM.CapeSplit = (function () {
     return { skip: finish };
   }
 
-  return { play, renderFrame, LENGTH, W: PW, H: PH };
+  /* the soundtrack rendered offline (for previews and recordings) */
+  function renderMusic(sampleRate) {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC) return Promise.reject(new Error("no offline audio"));
+    const sr = sampleRate || 44100, ac = new OAC(2, Math.ceil(sr * LENGTH), sr), out = ac.createGain();
+    out.gain.value = MUSIC_GAIN; out.connect(ac.destination);
+    music(ac, out, 0.3);
+    return ac.startRendering();
+  }
+
+  return { play, renderFrame, renderMusic, LENGTH, W: PW, H: PH };
 })();
