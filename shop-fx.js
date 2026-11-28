@@ -133,6 +133,113 @@ ACM.ShopFX = (function () {
       R(c, "#c0392b", 140, 56, 10, 30); R(c, STEEL, 143, 86, 4, 14);                 // screwdriver
       c.fillStyle = "rgba(255,255,255,0.55)"; [[12, 14, 46, 2], [82, 18, 40, 2], [56, 54, 4, 40], [140, 10, 18, 2]].forEach(([x, y, ww, hh]) => { if (glint(x + ww / 2)) c.fillRect(x, y, ww, hh); });
     },
+    jigsaw(c, t, w) {
+      backdrop(c); R(c, "#7a5232", 20, 72, 160, 8); R(c, "#5a3a22", 30, 80, 6, 26); R(c, "#5a3a22", 164, 80, 6, 26);
+      const prog = w ? Math.min(1, (t % 4) / 3.4) : 0.45, x = 40 + prog * 110, y = 64 - Math.sin(prog * Math.PI) * 10;
+      board(c, 30, 64, 140, 8);
+      c.strokeStyle = "#5a3a1c"; c.lineWidth = 1; c.beginPath(); c.moveTo(40, 64); for (let k = 0; k <= prog; k += 0.02) c.lineTo(40 + k * 110, 64 - Math.sin(k * Math.PI) * 10 + 4); c.stroke();
+      const stroke = Math.sin(t * 40) * 2;
+      R(c, STEEL, x - 1, y + 4 + stroke, 2, 12);                                  // blade going up and down
+      R(c, "#2a8a8a", x - 16, y - 22, 34, 18); R(c, "#3aaaaa", x - 16, y - 22, 34, 2); R(c, "#2a8a8a", x - 12, y - 34, 26, 6); R(c, "#2a8a8a", x - 12, y - 34, 5, 14); R(c, "#2a8a8a", x + 9, y - 34, 5, 14);
+      R(c, STEEL, x - 18, y - 4, 38, 4); R(c, RED, x - 6, y - 28, 4, 4);
+      dust(c, t, x, y + 12, -0.4, 0.6, 12);
+    },
+    drill_press(c, t, w) {
+      backdrop(c);
+      R(c, STEELDD, 56, 98, 90, 8); R(c, STEEL, 96, 22, 8, 78); R(c, "#dfe6ec", 96, 22, 2, 78);
+      R(c, "#2a5a8a", 66, 6, 70, 24); R(c, "#4a8ac8", 66, 6, 70, 3); R(c, "#1a3a5a", 66, 28, 70, 2);
+      const feed = w ? sweep(t, 2.2) * 10 : 0;
+      for (let i = 0; i < 3; i++) { const a = t * 1.2 + i * 2.094; c.strokeStyle = STEELD; c.lineWidth = 2; c.beginPath(); c.moveTo(140, 22); c.lineTo(140 + Math.cos(a) * 14, 22 + Math.sin(a) * 6); c.stroke(); disc(c, RED, 140 + Math.cos(a) * 14, 22 + Math.sin(a) * 6, 2); }
+      R(c, STEELD, 76, 30 + feed, 14, 10); const a = Math.floor(t * 24) % 2; R(c, a ? STEEL : "#dfe6ec", 81, 40 + feed, 4, 18);   // spinning bit
+      R(c, STEEL, 50, 70, 70, 5); R(c, "#dfe6ec", 50, 70, 70, 1); board(c, 56, 62, 56, 8);
+      R(c, STEELDD, 52, 56, 10, 14); R(c, STEELDD, 106, 56, 10, 14);           // clamps
+      if (feed > 5) dust(c, t, 83, 62, 0.6, -0.4, 12);
+    },
+    scroll_saw(c, t, w) {
+      backdrop(c);
+      R(c, "#a8781e", 30, 74, 150, 14); R(c, STEELDD, 40, 88, 10, 18); R(c, STEELDD, 160, 88, 10, 18);
+      R(c, "#c8962a", 40, 14, 140, 10); R(c, "#c8962a", 168, 14, 12, 62); R(c, "#e6b850", 40, 14, 140, 2);
+      R(c, STEEL, 20, 66, 100, 6); R(c, "#dfe6ec", 20, 66, 100, 1);
+      const st = Math.sin(t * 36) * 3; R(c, "#e4eaf0", 52, 24 + st, 1, 46);
+      R(c, YEL, 46, 40, 14, 6);                                                    // hold-down foot
+      const k = w ? (t % 4) / 4 : 0.3;
+      c.save(); c.translate(52, 62); c.rotate(k * Math.PI * 2 * 0.25); R(c, "#e6bf86", -26, -6, 52, 6); R(c, "#c8864e", -10, -6, 8, 3); c.restore();   // wooden starfish blank turning on the table
+      dust(c, t, 52, 66, 0, 0.5, 8);
+    },
+    belt_sander(c, t, w) {
+      backdrop(c);
+      R(c, "#2a5a8a", 30, 80, 140, 24); R(c, "#4a8ac8", 30, 80, 140, 3);
+      R(c, STEELDD, 36, 10, 30, 70); R(c, "#a0522d", 40, 14, 22, 62);
+      for (let i = 0; i < 12; i++) R(c, "#7a3e22", 41, 14 + ((i * 6 + t * 120) % 62), 20, 2);   // belt grit racing down
+      disc(c, STEELDD, 128, 44, 32); disc(c, "#b5653a", 128, 44, 29);
+      for (let i = 0; i < 10; i++) { const a = -t * 12 + i * 0.628; R(c, "#8a4a2a", 128 + Math.cos(a) * 20, 44 + Math.sin(a) * 20, 2, 2); }
+      disc(c, STEELDD, 128, 44, 3);
+      R(c, STEEL, 92, 76, 70, 5); R(c, "#dfe6ec", 92, 76, 70, 1);
+      if (w) { const bx = 112 + Math.sin(t * 2) * 6; R(c, "#e6bf86", bx - 18, 60, 22, 16); dust(c, t, 128, 76, -0.2, 0.8, 16, "#c89a6a"); }
+    },
+    circular_saw(c, t, w) {
+      backdrop(c); R(c, "#5a3a22", 30, 80, 8, 26); R(c, "#5a3a22", 162, 80, 8, 26);
+      const x = w ? 30 + sweep(t, 3) * 100 : 80;
+      board(c, 20, 66, 160, 10, [x + 30, 10]);
+      blade(c, x + 30, 72, 18, t * 18, 18);
+      c.fillStyle = YEL; c.beginPath(); c.arc(x + 30, 66, 22, Math.PI, Math.PI * 2); c.fill(); R(c, "#d8a020", x + 8, 62, 44, 4);
+      R(c, STEELD, x + 4, 62, 54, 4); R(c, "#3a3a3a", x + 40, 34, 26, 8); R(c, "#3a3a3a", x + 58, 34, 8, 20); R(c, RED, x + 54, 42, 4, 6);
+      dust(c, t, x + 12, 70, -1.2, -0.2, 16);
+    },
+    recip_saw(c, t, w) {
+      backdrop(c);
+      R(c, "#8a6a48", 110, 10, 16, 100); R(c, "#6a4a30", 110, 10, 2, 100);         // an old stud in the wall
+      for (let y = 30; y < 100; y += 22) R(c, "#5a3a20", 112, y, 12, 2);
+      const st = Math.sin(t * 30) * 5, y0 = w ? 30 + sweep(t, 4) * 50 : 55;
+      R(c, "#d9732b", 30, y0 - 8, 54, 16); R(c, "#f08a40", 30, y0 - 8, 54, 2); R(c, "#3a3a3a", 14, y0 - 10, 18, 22); R(c, RED, 26, y0 + 4, 4, 6);
+      R(c, STEELD, 84, y0 - 6, 6, 12); R(c, STEEL, 90 + st, y0 - 2, 40, 4);
+      for (let i = 0; i < 40; i += 3) R(c, STEELD, 90 + st + i, y0 + 2, 2, 1);
+      dust(c, t, 116, y0, 0.3, 0.6, 14, "#d0b080");
+    },
+    brad_nailer(c, t, w) {
+      backdrop(c); R(c, "#7a5232", 20, 76, 160, 8); board(c, 30, 66, 140, 10);
+      const ph = (t * 1.4) % 1, x = 50 + Math.floor(t * 1.4) % 5 * 22;
+      for (let i = 0; i < Math.floor(t * 1.4) % 5; i++) R(c, STEELDD, 52 + i * 22, 70, 2, 2);   // nail heads already set
+      const kick = ph < 0.08 ? -3 : 0;
+      R(c, "#c0392b", x - 6, 34 + kick, 30, 16); R(c, "#e05a4a", x - 6, 34 + kick, 30, 2); R(c, STEELDD, x - 2, 50 + kick, 6, 16); R(c, STEEL, x + 4, 50 + kick, 20, 4);
+      R(c, "#3a3a3a", x + 22, 36 + kick, 8, 24);
+      c.strokeStyle = YEL; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 26, 60); c.quadraticCurveTo(x + 50, 100, 190, 96); c.stroke();   // air hose
+      if (ph < 0.08) { R(c, "#fff6c8", x - 6, 64, 3, 1); R(c, "#fff6c8", x + 8, 64, 3, 1); }
+    },
+    hand_router(c, t, w) {
+      backdrop(c); R(c, "#7a5232", 20, 76, 160, 8);
+      board(c, 30, 64, 140, 12);
+      const x = w ? 40 + sweep(t, 3.5) * 110 : 95;
+      R(c, "#a07040", 30, 64, Math.max(0, x - 30), 3);                              // routed profile along the edge
+      R(c, "rgba(200,230,250,0.6)", x - 24, 54, 48, 8); R(c, STEELD, x - 24, 60, 48, 3);
+      R(c, "#3a6a9a", x - 12, 18, 24, 36); R(c, "#5a8aba", x - 12, 18, 24, 3); for (let y = 24; y < 50; y += 5) R(c, "#2a5a8a", x - 10, y, 20, 1);
+      disc(c, "#d9892b", x - 22, 40, 7); disc(c, "#d9892b", x + 22, 40, 7);
+      const a = Math.floor(t * 30) % 2; R(c, a ? STEEL : "#dfe6ec", x - 2, 62, 4, 6);
+      dust(c, t, x - 4, 66, -0.8, 0.2, 14);
+    },
+    router_table(c, t, w) {
+      backdrop(c);
+      R(c, "#7a5232", 40, 80, 120, 26); R(c, "#d8c8a0", 20, 70, 160, 10); R(c, "#f0e6c8", 20, 70, 160, 2);
+      R(c, STEELD, 20, 52, 160, 18); R(c, STEEL, 20, 52, 160, 2); R(c, "#1c1c1c", 92, 54, 16, 16);   // fence with bit opening
+      const a = Math.floor(t * 30) % 3; R(c, ["#dfe6ec", STEEL, STEELD][a], 96, 64, 8, 6);
+      R(c, YEL, 60, 60, 18, 10); R(c, YEL, 122, 60, 18, 10);                         // featherboards
+      if (w) { const bx = 170 - sweep(t, 3.2) * 150; board(c, bx - 40, 62, 50, 8); R(c, "#e8d070", bx - 10, 50, 14, 10); dust(c, t, 100, 66, 0.6, -0.6, 12); }
+    },
+    wood_lathe(c, t, w) {
+      backdrop(c);
+      R(c, STEELD, 10, 70, 180, 10); R(c, STEEL, 10, 70, 180, 2); R(c, STEELDD, 20, 80, 10, 26); R(c, STEELDD, 170, 80, 10, 26);
+      R(c, "#3d4a42", 12, 26, 36, 44); R(c, "#566853", 12, 26, 36, 4); R(c, "#3d4a42", 156, 38, 30, 32); R(c, STEEL, 146, 50, 10, 6);
+      // spinning maple blank: the stripes slide to show it turning
+      R(c, "#d8b07a", 50, 36, 96, 34);
+      for (let i = 0; i < 6; i++) { const yy = 36 + ((i * 6 + t * 90) % 34); R(c, "#b8864e", 50, Math.round(yy), 96, 2); }
+      const shaped = w ? Math.min(1, (t % 6) / 5) : 0.5;
+      c.fillStyle = "#3a2c22";   // the backdrop colour carves the bowl curve into the blank
+      c.beginPath(); c.moveTo(50, 36); for (let x = 0; x <= 96; x += 4) c.lineTo(50 + x, 36 + (1 - Math.sin(x / 96 * Math.PI)) * 10 * shaped); c.lineTo(146, 36); c.fill();
+      c.beginPath(); c.moveTo(50, 70); for (let x = 0; x <= 96; x += 4) c.lineTo(50 + x, 70 - (1 - Math.sin(x / 96 * Math.PI)) * 10 * shaped); c.lineTo(146, 70); c.fill();
+      R(c, STEELD, 70, 74, 60, 4);                                                   // tool rest
+      R(c, STEEL, 96, 60, 4, 16); R(c, "#7a4a2a", 96, 76, 4, 22);                     // gouge
+      dust(c, t, 98, 62, 0.8, -0.8, 18, "#f0d8a8");
+    },
     // hand tools in use (Layout Bench steps)
     saw(c, t) {
       backdrop(c); R(c, "#7a5232", 30, 72, 140, 8); R(c, "#5a3a22", 40, 80, 6, 26); R(c, "#5a3a22", 154, 80, 6, 26);
@@ -178,7 +285,8 @@ ACM.ShopFX = (function () {
     }
   };
   const USE = { tape_measure: "measure", framing_square: "measure", crosscut_saw: "saw", back_saw: "saw", japanese_back_saw: "saw", hammer: "hammer", cordless_drill: "drill", screwdriver: "screwdriver" };
-  const MACHINES = { table_saw: 1, mitre_saw: 1, jointer: 1, planer: 1, band_saw: 1, dust_collector: 1, sawmachine: 1 };
+  const MACHINES = { table_saw: 1, mitre_saw: 1, jointer: 1, planer: 1, band_saw: 1, dust_collector: 1, sawmachine: 1,
+    jigsaw: 1, drill_press: 1, scroll_saw: 1, belt_sander: 1, circular_saw: 1, recip_saw: 1, brad_nailer: 1, hand_router: 1, router_table: 1, wood_lathe: 1 };
 
   /* ---------------------------------------------------------------- the Tech Ed cards */
   const INFO = {
@@ -217,12 +325,71 @@ ACM.ShopFX = (function () {
       dangers: ["Kickback and flying debris.", "Rolling logs and the moving carriage.", "Extreme noise."],
       safe: ["Only trained sawyers run the headsaw.", "Logs are held tight by carriage dogs.", "Lockout before any blade change or repair."],
       ppe: "Hard hat, safety glasses, hearing protection and steel-toed boots." },
+    jigsaw: { title: "Jigsaw", permit: "jigsaw", does: "A narrow blade moves up and down very fast, cutting curves, circles and cut-outs in boards and plywood. It is light enough to bring to the work.",
+      stage: "Rough shaping: cutting curved outlines and openings after layout, before the edges are sanded or routed.",
+      dangers: ["The blade sticking out below the work.", "The saw bucking if the blade touches the wood when it starts.", "Cutting into something hidden underneath."],
+      safe: ["Remove the battery or unplug to change blades.", "Clamp the work; keep your free hand out of the blade's path.", "Shoe flat on the wood, blade clear at the start; check what's below."],
+      ppe: "Safety glasses." },
+    drill_press: { title: "Drill Press", permit: "drillpress", does: "A motor spins a drill bit on a quill that you lower with the feed handles. Holes come out perfectly square to the table and can stop at an exact depth.",
+      stage: "Joinery and hardware: dowel holes, Forstner pockets, axle holes and hinge cups after the parts are cut to size.",
+      dangers: ["Work spinning with the bit if it isn't clamped.", "A chuck key left in the chuck flying out.", "Long hair or sleeves caught by the spindle."],
+      safe: ["Clamp or hold small work in a vise; never by hand.", "Chuck key out before the switch goes on; unplug to change bits.", "Feed gently and stop if the work spins or the bit screams."],
+      ppe: "Safety glasses; tie back hair, no gloves." },
+    scroll_saw: { title: "Scroll Saw", permit: "scroll", does: "A very fine blade moves up and down through a small table. You turn the wood to follow tight curves, and you can thread the blade through a hole for inside cuts.",
+      stage: "Detail shaping: puzzles, toys, fretwork and lettering after the stock is cut and flattened.",
+      dangers: ["Fingers led into the blade while turning the work.", "A snapped blade.", "Small parts chattering if the hold-down is high."],
+      safe: ["Fingers at least 5 cm (2\") from the blade, wood flat on the table.", "Hold-down foot just touching the work.", "Unplug to change blades; let the blade cut at its own pace."],
+      ppe: "Safety glasses." },
+    belt_sander: { title: "Stationary Belt & Disc Sander", permit: "sander", does: "An abrasive belt and a spinning disc shape and smooth wood quickly: rounding corners, truing end grain and fairing curves.",
+      stage: "Shaping and finishing: after sawing, to bring edges to the line and smooth them before the finish goes on.",
+      dangers: ["Skin and fingertips against the abrasive.", "Small parts grabbed and thrown, especially on the up-running side of the disc.", "Fine dust and noise."],
+      safe: ["Start with the work clear; let it reach full speed.", "Use the down-running side of the disc and keep the table gap small.", "Never sand with a torn belt or missing guards; hold small parts in a jig."],
+      ppe: "Safety glasses, hearing protection and a dust mask." },
+    circular_saw: { title: "Portable Circular Saw", permit: "circular", does: "A hand-held saw with a circular blade and a spring guard. It breaks down long boards and plywood sheets where a table saw can't reach.",
+      stage: "Breaking down stock: cutting long boards and sheets to rough size before final cuts in the shop.",
+      dangers: ["Kickback if the kerf closes on the blade.", "A sticking guard leaving the blade exposed.", "Cutting the support or the cord underneath."],
+      safe: ["Support both sides so the offcut falls clear.", "Full speed before the cut; blade depth just below the board.", "Wait for the blade to stop before putting it down; never carry it by the cord."],
+      ppe: "Safety glasses and hearing protection." },
+    recip_saw: { title: "Reciprocating Saw", permit: "recip", does: "A long blade pushes and pulls through almost anything: old framing, nailed boards and pipe. It is the renovation and demolition saw.",
+      stage: "Renovation and tear-out: removing damaged wood before new parts are fitted.",
+      dangers: ["The saw jumping if the shoe isn't against the work.", "Hidden nails, wires and pipes.", "Falling pieces as the cut finishes."],
+      safe: ["Two hands, shoe pressed firmly against the wood.", "Check for wires, pipes and nails before cutting.", "Use the right blade length; support the piece being cut off."],
+      ppe: "Safety glasses, hearing protection and gloves for handling rough demolition wood." },
+    brad_nailer: { title: "Pneumatic Brad Nailer", permit: "nailer", does: "Compressed air from a compressor drives thin brad nails flush in one shot. It fastens trim, panels and siding quickly without hammer marks.",
+      stage: "Assembly: fastening parts together once they're cut and fitted, often while glue sets.",
+      dangers: ["A nail fired into a hand or another person.", "Nails glancing off knots or blowing out the side of a board.", "Air hose trips."],
+      safe: ["Never point it at anyone; finger off the trigger until you're ready.", "Free hand at least 30 cm (12\") from the nose; avoid knots.", "Disconnect the air hose to load, clear jams or when you're finished."],
+      ppe: "Safety glasses and hearing protection." },
+    hand_router: { title: "Plunge Router", permit: "router", does: "A motor spins a cutting bit at over 20,000 RPM. Guided by a bearing or fence, it cuts decorative edges, grooves, dadoes and roundovers.",
+      stage: "Joinery and edge detail: grooves for panels, then profiles and roundovers near the end before sanding.",
+      dangers: ["The bit grabbing if fed the wrong way (a climb cut).", "A loose bit coming out of the collet.", "Chips thrown at the face; noise."],
+      safe: ["Two hands, base flat, work clamped.", "Feed against the bit's rotation: left to right on an outside edge.", "Unplug before changing or adjusting the bit; start it clear of the wood."],
+      ppe: "Safety glasses and hearing protection." },
+    router_table: { title: "Router Table", permit: "routertable", does: "A router mounted upside down under a flat table with a fence. You move the wood past the bit, which is safer and more accurate for repeat cuts.",
+      stage: "Joinery: rail-and-stile joints, raised panels and moulding after the parts are milled square.",
+      dangers: ["Hands passing over the bit.", "Small parts pulled into the opening.", "Feeding the wrong way and the work being thrown."],
+      safe: ["Hands never over the bit; use featherboards and push blocks.", "Feed right to left against the fence.", "Unplug before adjusting; start with the wood clear of the bit."],
+      ppe: "Safety glasses and hearing protection." },
+    wood_lathe: { title: "Wood Lathe", permit: "lathe", does: "Spins a block of wood between centres or on a faceplate while you shape it with gouges resting on a tool rest. It makes bowls, spindles, legs and handles.",
+      stage: "Shaping: turning round parts from blanks rough-cut on the band saw, then sanding and finishing on the lathe.",
+      dangers: ["A blank coming loose and flying off.", "A catch: the gouge digging in and being pulled down.", "Clothing or hair caught by the spinning work."],
+      safe: ["Spin the work by hand first; start at the slowest speed.", "Never adjust the tool rest while it turns; keep it close to the work.", "Stand out of the line of fire when you switch on."],
+      ppe: "Face shield over safety glasses, hearing protection, sleeves rolled up and hair tied back." },
     toolrack: { title: "Hand Tools", permit: null, does: "The workshop basics: the crosscut saw cuts across the grain, the back saw's stiff spine makes fine joinery cuts, chisels pare and chop joints, the framing square marks 90° lines, and the tape measure lays everything out.",
       stage: "Layout and joinery: measuring and marking come first in every project, and hand tools fit and finish the joints at the end.",
       dangers: ["Cuts from sharp edges (a dull tool slips and is more dangerous).", "Chisels driven toward the body or hand.", "Loose work moving under the tool."],
       safe: ["Clamp the work; keep both hands behind the cutting edge.", "Keep tools sharp and store them hanging, edges protected.", "Carry chisels and saws pointing down."],
       ppe: "Safety glasses." }
   };
+
+  function iconScene(c, t, id) {
+    backdrop(c);
+    const ic = ACM.Icons && ACM.Icons.get("tool:" + id); if (!ic) return;
+    const bob = Math.round(Math.sin(t * 2) * 3);
+    c.fillStyle = "rgba(0,0,0,0.3)"; c.beginPath(); c.ellipse(100, 98, 30 - bob, 5, 0, 0, Math.PI * 2); c.fill();
+    c.drawImage(ic, 68, 22 + bob, 64, 64);
+    const g = ((t * 50) % 140) - 20; c.fillStyle = "rgba(255,255,255,0.18)"; c.fillRect(68 + g * 0.45, 22 + bob, 6, 64);
+  }
 
   /* ---------------------------------------------------------------- animation in a window */
   function animate(cv, scene, opts) {
@@ -232,7 +399,8 @@ ACM.ShopFX = (function () {
       const ov = document.getElementById("modal-overlay");
       if (!document.body.contains(cv) || (ov && ov.classList.contains("hidden"))) { if (opts && opts.onGone) opts.onGone(); return; }
       const t = (performance.now() - t0) / 1000;
-      SCENES[scene](c, t, opts ? opts.working : false, opts && opts.progress ? opts.progress(t) : null);
+      if (scene.indexOf("icon:") === 0) iconScene(c, t, scene.slice(5));
+      else SCENES[scene](c, t, opts ? opts.working : false, opts && opts.progress ? opts.progress(t) : null);
       if (opts && opts.onFrame && opts.onFrame(t) === false) return;
       requestAnimationFrame(frame);
     };
@@ -256,8 +424,19 @@ ACM.ShopFX = (function () {
     return stop;
   }
 
-  function inspect(id, game) {
-    const I = INFO[id]; if (!I) return;
+  // any other tool: a card from its own description, shown in use (hand tools) or as a slowly turning icon
+  function toolCard(id) {
+    const tl = (ACM.TOOLS || []).find((x) => x.id === id); if (!tl) return null;
+    const permit = (ACM.SAFETY || []).find((p) => p.need.includes(id));
+    const gear = (tl.requiresSafety || []).map((g) => ((ACM.TOOLS || []).find((x) => x.id === g) || { name: g }).name);
+    return { title: tl.name, permit: permit ? permit.id : null, does: tl.desc,
+      stage: tl.category === "safety" ? "Every stage: safety gear goes on before the work starts and stays on until the shop is quiet." : tl.category === "forestry" ? "Harvest: before milling, trees are felled and bucked into logs at your woodlot." : "Layout and assembly: measuring and marking at the start, fitting and fastening at the end.",
+      dangers: [tl.category === "safety" ? "Gear that is damaged, missing or worn wrong doesn't protect you." : "Slips, pinched fingers and cuts when the work isn't held firmly."],
+      safe: [tl.curriculumNote], ppe: gear.length ? gear.join(", ") + "." : "None needed beyond normal shop clothing.", scene: USE[id] || "icon:" + id };
+  }
+  function inspect(id, game, back) {
+    const I = INFO[id] || toolCard(id); if (!I) return;
+    const scene = I.scene || id;
     let permitLine = "";
     if (I.permit && ACM.Safety) {
       const ok = ACM.Safety.has(game, I.permit);
@@ -271,9 +450,10 @@ ACM.ShopFX = (function () {
         <h4>Safe use</h4><ul>${I.safe.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
         <p class="insp-ppe"><strong>PPE:</strong> ${esc(I.ppe)}</p>${permitLine}
       </div></div>
-      <div class="dialog-actions"><button class="btn-wood btn-sm" data-act="close" data-space>Done looking</button></div>`);
+      <div class="dialog-actions">${back ? `<button class="btn-wood btn-sm insp-back" data-space>← Back to the shop</button>` : `<button class="btn-wood btn-sm" data-act="close" data-space>Done looking</button>`}</div>`);
+    const bk = document.querySelector("#modal-body .insp-back"); if (bk) bk.onclick = back;
     const cv = document.querySelector("#modal-body .insp-cv");
-    if (cv) animate(cv, id, { working: false });
+    if (cv) animate(cv, scene, { working: !INFO[id] });
   }
 
   /* a short moment of the tool in use, with the window rumbling; done() runs after (or if the window is closed) */
@@ -320,5 +500,5 @@ ACM.ShopFX = (function () {
     work("Milling the log", "sawmachine", 3, done, { steps: ["Loading the log...", "Slicing off the slab...", "Sawing boards..."] });
   }
 
-  return { inspect, use, fabricate, mill, has: (id) => !!INFO[id], INFO };
+  return { inspect, use, fabricate, mill, has: (id) => !!INFO[id], canInspect: (id) => !!(INFO[id] || toolCard(id)), INFO };
 })();

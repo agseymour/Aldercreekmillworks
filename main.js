@@ -288,6 +288,7 @@ ACM.Game = (function () {
             <span class="tag">Tier ${tool.tier}★</span> <span class="tag">${tool.category.toUpperCase()}</span>
             <p class="item-meta" style="margin-top:4px;">${tool.desc}</p>
             <p class="item-meta" style="color:#78350f; margin-top:3px;"><em>${tool.curriculumNote}</em></p>
+            ${ACM.ShopFX ? `<button class="btn-wood btn-sm learn-tool-btn" data-tid="${tool.id}" style="margin-top:4px;">🔍 Learn about it</button>` : ""}
           </div>
           <div>
             ${owned
@@ -336,6 +337,10 @@ ACM.Game = (function () {
         toast(`Seymour: 'Pleasure doing business! Enjoy the ${tool.name}.'`, "good");
         openToolShop();
       };
+    });
+
+    document.querySelectorAll(".learn-tool-btn").forEach((btn) => {
+      btn.onclick = () => ACM.ShopFX.inspect(btn.dataset.tid, ACM.Game, openToolShop);
     });
 
     document.querySelectorAll(".sharpen-btn").forEach((btn) => {

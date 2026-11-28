@@ -2,14 +2,15 @@ window.ACM = window.ACM || {};
 
 /**
  * The workshop starts as a small shop (the "core"). Machines only fit once the right addition is built:
- *   mitre saw + dust collector: core | table saw + jointer: West Bay | planer + band saw: East Bay
+ *   mitre saw, dust collector, drill press, scroll saw: core | table saw, jointer, sander, router table: West Bay
+ *   planer, band saw, lathe: East Bay
  * Additions are bought at the Blueprint Desk. state.workshop = { west: bool, east: bool }.
  */
 ACM.WORKSHOP_ADDITIONS = [
-  { id: "west", name: "West Machine Bay", cost: 200, stars: 1.35, fits: ["table_saw", "jointer"],
-    blurb: "Pours a concrete slab, runs 240 V power and adds a heavy-machine bay with room for the table saw and jointer." },
-  { id: "east", name: "East Machine Bay", cost: 250, stars: 2.0, needs: "west", fits: ["planer", "band_saw"],
-    blurb: "A second bay with a dust drop and wide infeed space, for the thickness planer and the band saw." }
+  { id: "west", name: "West Machine Bay", cost: 200, stars: 1.35, fits: ["table_saw", "jointer", "belt_sander", "router_table"],
+    blurb: "Pours a concrete slab, runs 240 V power and adds a heavy-machine bay with room for the table saw, jointer, belt sander and router table." },
+  { id: "east", name: "East Machine Bay", cost: 250, stars: 2.0, needs: "west", fits: ["planer", "band_saw", "wood_lathe"],
+    blurb: "A second bay with a dust drop and wide infeed space, for the thickness planer, the band saw and the lathe." }
 ];
 ACM.Workshop = (function () {
   const adds = () => ACM.WORKSHOP_ADDITIONS;

@@ -147,7 +147,7 @@ ACM.TOOLS = [
     starter: false,
     maxDurability: 25,
     sharpenCost: 35,
-    requiresSafety: ["safety_glasses", "ear_muffs", "push_blocks"],
+    requiresSafety: ["safety_glasses", "ear_muffs", "push_blocks", "dust_collector", "fire_extinguisher"],
     desc: "Flattens one face of rough-sawn lumber (including trees harvested from your Woodlot!) and squares one edge to 90°.",
     curriculumNote: "Step 1 of S4S milling: always flatten a face on the jointer BEFORE using the thickness planer."
   },
@@ -160,7 +160,7 @@ ACM.TOOLS = [
     starter: false,
     maxDurability: 25,
     sharpenCost: 35,
-    requiresSafety: ["safety_glasses", "ear_muffs"],
+    requiresSafety: ["safety_glasses", "ear_muffs", "dust_collector", "fire_extinguisher"],
     desc: "Planes the opposite face parallel to the jointed reference face to bring rough boards to uniform thickness.",
     curriculumNote: "Take light passes (1/16\" max) and never stand directly behind the board in case of kickback."
   },
@@ -173,7 +173,7 @@ ACM.TOOLS = [
     starter: false,
     maxDurability: 28,
     sharpenCost: 30,
-    requiresSafety: ["safety_glasses", "ear_muffs", "push_blocks", "riving_knife"],
+    requiresSafety: ["safety_glasses", "ear_muffs", "push_blocks", "riving_knife", "dust_collector", "fire_extinguisher"],
     desc: "Rips lumber to exact width against the rip fence and cuts crisp dadoes and rabbets.",
     curriculumNote: "Never use the rip fence and mitre gauge together without a clearance block—trapped offcuts cause kickback."
   },
@@ -188,7 +188,7 @@ ACM.TOOLS = [
     starter: false,
     maxDurability: 24,
     sharpenCost: 25,
-    requiresSafety: ["safety_glasses", "ear_muffs"],
+    requiresSafety: ["safety_glasses", "ear_muffs", "dust_collector", "fire_extinguisher"],
     desc: "Continuous loop blade cuts smooth curves, chair rockers, and resaws thick planks into bookmatched panels.",
     curriculumNote: "Set the upper blade guide 1/4\" above the workpiece and make relief cuts on tight curves."
   },
@@ -204,6 +204,138 @@ ACM.TOOLS = [
     requiresSafety: ["safety_glasses"],
     desc: "Ultra-thin 0.3mm impulse-hardened blade cuts on the pull stroke for 1/64\" dovetail and heirloom precision.",
     curriculumNote: "Pull-stroke tension keeps the thin blade straight—never force or twist it mid-cut or it will snap."
+  },
+
+  // --- SHOP POWER TOOLS (each one has its own safety permit) ---
+  {
+    id: "jigsaw",
+    name: "Cordless Jigsaw",
+    category: "tool",
+    tier: 1,
+    price: 65,
+    starter: false,
+    maxDurability: 20,
+    sharpenCost: 12,
+    requiresSafety: ["safety_glasses"],
+    desc: "A narrow up-and-down blade cuts curves and cut-outs in boards and plywood, right where the work sits.",
+    curriculumNote: "Remove the battery to change blades and keep the blade clear of the wood when you pull the trigger."
+  },
+  {
+    id: "drill_press",
+    name: "Floor-Standing Drill Press",
+    category: "tool",
+    tier: 2,
+    price: 220,
+    starter: false,
+    maxDurability: 40,
+    sharpenCost: 15,
+    requiresSafety: ["safety_glasses"],
+    desc: "Bores perfectly vertical holes to an exact depth: dowel holes, Forstner pockets and wheel axles.",
+    curriculumNote: "Clamp the work, and the chuck key comes OUT before the switch goes on."
+  },
+  {
+    id: "scroll_saw",
+    name: "Variable-Speed Scroll Saw",
+    category: "tool",
+    tier: 2,
+    price: 160,
+    starter: false,
+    maxDurability: 16,
+    sharpenCost: 10,
+    requiresSafety: ["safety_glasses"],
+    desc: "A fine blade cuts tight curves and inside fretwork for toys, puzzles and lettering.",
+    curriculumNote: "Let the blade cut at its own pace; keep fingers 5 cm (2\") from the blade."
+  },
+  {
+    id: "belt_sander",
+    name: "Stationary Belt & Disc Sander",
+    category: "tool",
+    tier: 2,
+    price: 150,
+    starter: false,
+    maxDurability: 22,
+    sharpenCost: 14,
+    requiresSafety: ["safety_glasses", "ear_muffs"],
+    desc: "A running abrasive belt and disc shape edges, round corners and smooth end grain fast.",
+    curriculumNote: "Sand on the down-running side of the disc and keep a gap no bigger than 3 mm (1/8\") at the table."
+  },
+  {
+    id: "circular_saw",
+    name: "Portable Circular Saw",
+    category: "tool",
+    tier: 2,
+    price: 120,
+    starter: false,
+    maxDurability: 22,
+    sharpenCost: 18,
+    requiresSafety: ["safety_glasses", "ear_muffs"],
+    desc: "A hand-held circular blade for breaking down long boards and sheets of plywood on site.",
+    curriculumNote: "Check beneath the cut, let the guard close, and wait for the blade to stop before setting it down."
+  },
+  {
+    id: "recip_saw",
+    name: "Reciprocating Saw",
+    category: "tool",
+    tier: 2,
+    price: 110,
+    starter: false,
+    maxDurability: 18,
+    sharpenCost: 12,
+    requiresSafety: ["safety_glasses", "ear_muffs"],
+    desc: "A demolition saw with a long push-pull blade: cuts through old framing, nails and rotten boards.",
+    curriculumNote: "Two hands, base plate firm against the wood, and watch for hidden nails and wires."
+  },
+  {
+    id: "brad_nailer",
+    name: "Pneumatic Brad Nailer & Compressor",
+    category: "tool",
+    tier: 2,
+    price: 140,
+    starter: false,
+    maxDurability: 999,
+    sharpenCost: 0,
+    requiresSafety: ["safety_glasses", "ear_muffs"],
+    desc: "Compressed air drives thin brad nails flush in one shot, for trim, panels and quick framing.",
+    curriculumNote: "Never point it at anyone; disconnect the air hose to load or clear a jam."
+  },
+  {
+    id: "hand_router",
+    name: "Plunge Router",
+    category: "tool",
+    tier: 3,
+    price: 150,
+    starter: false,
+    maxDurability: 20,
+    sharpenCost: 22,
+    requiresSafety: ["safety_glasses", "ear_muffs"],
+    desc: "A high-speed spinning bit cuts profiles, grooves and roundovers along edges and faces.",
+    curriculumNote: "Feed against the bit's rotation (left to right on an outside edge) and unplug to change bits."
+  },
+  {
+    id: "router_table",
+    name: "Router Table",
+    category: "tool",
+    tier: 3,
+    price: 210,
+    starter: false,
+    maxDurability: 24,
+    sharpenCost: 22,
+    requiresSafety: ["safety_glasses", "ear_muffs", "push_blocks", "dust_collector", "fire_extinguisher"],
+    desc: "A router mounted upside down under a table with a fence, for raised panels, rails and stiles and repeat profiles.",
+    curriculumNote: "Hands never pass over the bit; use featherboards and push blocks on small parts."
+  },
+  {
+    id: "wood_lathe",
+    name: "Wood Lathe",
+    category: "tool",
+    tier: 4,
+    price: 320,
+    starter: false,
+    maxDurability: 26,
+    sharpenCost: 18,
+    requiresSafety: ["safety_glasses", "ear_muffs", "dust_collector", "fire_extinguisher"],
+    desc: "Spins a blank between centres or on a faceplate while you shape it with turning gouges: bowls, spindles, handles.",
+    curriculumNote: "Spin the blank by hand first, start slow, and never adjust the tool rest while it turns."
   },
 
   // --- SAFETY GEAR & SHOP UPGRADES ---
@@ -256,20 +388,20 @@ ACM.TOOLS = [
     maxDurability: 999,
     sharpenCost: 0,
     requiresSafety: [],
-    desc: "Wall-mounted ABC extinguisher that prevents fine sawdust fires from gutting your workshop.",
+    desc: "Wall-mounted ABC extinguisher that prevents fine sawdust fires from gutting your workshop. Required before running any Tier 3 or higher machine.",
     curriculumNote: "Fine wood dust suspended in air or near overheated bearings is a serious fire hazard."
   },
   {
     id: "dust_collector",
     name: "2HP Cyclone Dust Collector",
     category: "safety",
-    tier: 4,
+    tier: 3,
     price: 180,
     starter: false,
     maxDurability: 999,
     sharpenCost: 0,
     requiresSafety: [],
-    desc: "Captures 99% of fine sawdust at the machine source, keeping your Sawdust Hazard Meter near zero.",
+    desc: "Captures 99% of fine sawdust at the machine source, keeping your Sawdust Hazard Meter near zero. Required before running the jointer, planer, table saw, band saw, router table or lathe.",
     curriculumNote: "Improves air quality and drastically reduces shop fire risk."
   }
 ];

@@ -153,6 +153,57 @@ ACM.Icons = (function () {
       case "dust_collector":
         B(7, 1, 18, 10, STEEL); P(STEELL, 8, 3, 16, 1); P(DARK, 10, 6, 12, 1); B(8, 11, 16, 16, "#d9d2b8"); for (let y = 13; y < 26; y += 3) P("#b6ae92", 8, y, 16, 1); P("#f2eedc", 10, 12, 2, 14);
         B(24, 5, 8, 5, STEELD); P(DARK, 29, 6, 1, 3); B(6, 27, 6, 3, DARK); B(20, 27, 6, 3, DARK); P(RED, 20, 3, 3, 3); break;
+      case "jigsaw": {   // teal body with a D-handle on top, shoe plate and a narrow blade poking down
+        const TEAL = "#2a8a8a";
+        B(4, 6, 22, 5, TEAL); B(4, 10, 5, 8, TEAL); B(21, 10, 5, 8, TEAL); P(DARK, 9, 10, 12, 5); B(6, 15, 18, 6, TEAL);
+        for (let i = 0; i < 3; i++) P(shade(TEAL, 0.6), 18 + i * 2, 16, 1, 4); B(10, 9, 3, 3, RED);
+        B(3, 21, 24, 3, STEEL); P(STEELL, 4, 21, 22, 1); B(8, 24, 2, 7, STEELD); for (let y = 25; y < 31; y += 2) P(STEELL, 7, y, 1, 1);
+        B(23, 17, 6, 4, "#3a3a3a"); P(YEL, 24, 18, 3, 1); break; }
+      case "drill_press": {   // column, head with pulley cover, feed handles, table and base
+        B(13, 7, 4, 20, STEEL); P(STEELL, 13, 7, 1, 20); B(6, 2, 20, 8, BLUE); P(shade(BLUE, 1.3), 7, 3, 18, 1); B(22, 3, 5, 5, shade(BLUE, 0.8));
+        B(9, 10, 5, 4, STEELD); B(10, 14, 3, 4, STEEL); P(STEELL, 11, 18, 1, 3);
+        P(STEELD, 16, 11, 10, 1); P(STEELD, 18, 9, 1, 6); E(26, 11, 1, 1, RED); E(18, 8, 1, 1, RED);
+        B(5, 21, 14, 3, STEEL); P(STEELL, 5, 21, 14, 1); B(8, 19, 8, 2, WOOD);
+        B(4, 27, 22, 4, STEELD); P(STEEL, 5, 27, 20, 1); break; }
+      case "scroll_saw": {   // long C-arm over a small tilting table, a thin vertical blade
+        const G = "#c8962a";
+        B(4, 4, 24, 4, G); B(24, 4, 4, 18, G); B(4, 4, 4, 6, G); P(shade(G, 1.3), 5, 5, 22, 1);
+        P(STEELL, 6, 10, 1, 12); P(STEELD, 7, 10, 1, 12);
+        B(1, 18, 18, 3, STEEL); P(STEELL, 1, 18, 18, 1); B(5, 14, 8, 4, CLEAR);
+        B(8, 21, 22, 6, shade(G, 0.85)); P(RED, 25, 23, 3, 2); B(6, 27, 26, 4, DARK); P(WOOD, 10, 16, 6, 2); break; }
+      case "belt_sander": {   // upright belt on the left, round disc on the right, both on a base
+        B(3, 3, 10, 22, STEELD); B(4, 4, 8, 20, "#a0522d"); for (let y = 5; y < 24; y += 2) P(shade("#a0522d", 0.7), 5, y, 6, 1);
+        E(22, 13, 8, 8, STEELD); E(22, 13, 7, 7, "#b5653a"); for (let a = 0; a < 6; a++) P(shade("#b5653a", 0.7), 22 + Math.round(Math.cos(a) * 4), 13 + Math.round(Math.sin(a) * 4), 1, 1);
+        E(22, 13, 1, 1, DARK); B(14, 21, 16, 2, STEEL); P(STEELL, 14, 21, 16, 1);
+        B(2, 25, 29, 5, BLUE); P(shade(BLUE, 1.3), 3, 25, 27, 1); P(RED, 5, 27, 3, 2); break; }
+      case "circular_saw": {   // round blade guard, top handle with trigger, flat shoe
+        E(13, 17, 10, 10, STEELD); E(13, 17, 9, 9, STEEL); E(13, 17, 6, 6, "#d0d8e0"); for (let a = 0; a < 12; a++) P(DARK, 13 + Math.round(Math.cos(a / 12 * 6.28) * 9), 17 + Math.round(Math.sin(a / 12 * 6.28) * 9), 1, 1);
+        E(13, 17, 2, 2, DARK); B(4, 6, 18, 6, YEL); P(shade(YEL, 1.3), 5, 7, 16, 1);
+        B(19, 4, 10, 4, "#3a3a3a"); B(26, 4, 4, 10, "#3a3a3a"); P(RED, 24, 8, 2, 3);
+        B(1, 26, 28, 3, STEELD); P(STEEL, 2, 26, 26, 1); break; }
+      case "recip_saw": {   // long barrel body, rubber grip at the back, shoe and a long blade out front
+        const O = "#d9732b";
+        B(9, 10, 16, 8, O); P(shade(O, 1.3), 10, 11, 14, 1); for (let i = 0; i < 4; i++) P(shade(O, 0.6), 13 + i * 3, 12, 1, 5);
+        B(23, 8, 7, 14, "#3a3a3a"); P(DARK, 25, 12, 3, 6); P(RED, 23, 17, 2, 3);
+        B(5, 9, 4, 10, STEELD); B(1, 12, 8, 3, STEEL); P(STEELL, 1, 12, 8, 1); for (let x = 1; x < 8; x += 2) P(STEELD, x, 15, 1, 1);
+        B(6, 19, 4, 4, STEELD); break; }
+      case "brad_nailer": {   // nailer body with the magazine strip below, plus a little air hose coil
+        B(4, 6, 16, 9, "#c0392b"); P(shade("#c0392b", 1.3), 5, 7, 14, 1); B(2, 9, 4, 12, STEELD); P(STEEL, 3, 20, 2, 2);
+        B(17, 13, 5, 12, DARK); B(4, 21, 18, 3, STEEL); for (let x = 5; x < 21; x += 2) P(STEELL, x, 21, 1, 1);
+        P(RED, 15, 15, 2, 4); E(26, 26, 4, 3, YEL); E(26, 26, 2, 1, shade(YEL, 0.6)); P(YEL, 21, 24, 3, 1); break; }
+      case "hand_router": {   // round base, motor housing with two knobs, a bit peeking below
+        B(9, 3, 14, 18, "#3a6a9a"); P(shade("#3a6a9a", 1.3), 10, 4, 12, 1); for (let y = 6; y < 18; y += 3) P(shade("#3a6a9a", 0.65), 11, y, 10, 1);
+        E(5, 17, 4, 4, "#d9892b"); E(27, 17, 4, 4, "#d9892b"); E(5, 16, 2, 2, shade("#d9892b", 1.3)); E(27, 16, 2, 2, shade("#d9892b", 1.3));
+        B(4, 21, 24, 5, CLEAR); P("#fff", 6, 22, 6, 1); B(4, 25, 24, 2, STEELD); B(15, 27, 3, 4, STEEL); P(STEELL, 15, 28, 1, 2); break; }
+      case "router_table": {   // flat top with a fence and a bit poking through, splayed legs
+        B(1, 10, 30, 5, "#d8c8a0"); P("#f0e6c8", 2, 10, 28, 1); B(4, 6, 24, 4, STEELD); P(STEEL, 5, 6, 22, 1); P(DARK, 14, 6, 4, 4);
+        E(16, 11, 2, 1, STEEL); B(5, 15, 22, 8, "#7a5232"); P(RED, 22, 17, 3, 3);
+        B(3, 23, 3, 8, STEELD); B(26, 23, 3, 8, STEELD); B(5, 28, 22, 2, STEELD); break; }
+      case "wood_lathe": {   // long bed, headstock on the left, tailstock on the right, a spindle turning between
+        B(0, 18, 32, 4, STEELD); P(STEEL, 1, 18, 30, 1); B(1, 6, 8, 12, "#4a5a52"); P(shade("#4a5a52", 1.3), 2, 7, 6, 1); E(5, 11, 2, 2, STEEL);
+        B(25, 9, 6, 9, "#4a5a52"); P(STEELD, 23, 12, 2, 2);
+        B(9, 9, 14, 6, WOOD); P(shade(WOOD, 1.3), 9, 10, 14, 1); P(shade(WOOD, 0.7), 13, 9, 1, 6); P(shade(WOOD, 0.7), 18, 9, 1, 6); B(11, 15, 4, 3, STEEL);
+        B(3, 22, 4, 9, DARK); B(25, 22, 4, 9, DARK); P(RED, 3, 15, 2, 2); break; }
       default: B(6, 6, 20, 20, STEEL); P(STEELD, 10, 10, 12, 12);
     }
   }
