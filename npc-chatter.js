@@ -1,0 +1,190 @@
+window.ACM = window.ACM || {};
+
+/**
+ * ACM.Chatter: what a neighbour might bring up in conversation right now.
+ * It reads the game's event log and state (recent accomplishments, what's happening today, upcoming goals)
+ * and returns candidate lines in that neighbour's voice. main.js decides how often to use them: rarely at
+ * first, then more and more as the friendship grows.
+ *
+ * candidates(npc, ctx) -> [{ key, text, w }]   (text is HTML-safe; key is used to avoid repeats)
+ * ctx: { state, hearts, mission, projectById, npcById, esc, permitsNeeded(toolId) }
+ */
+ACM.Chatter = (function () {
+  /* each neighbour's interests (their topics get extra weight) and a few phrases in their voice */
+  const VOICE = {
+    seymour: { likes: ["tools", "safety", "build", "workshop"], warm: ["Ah, my favourite customer.", "There's the sharpest woodworker in Alder Creek."], close: "Keep your edges keen." },
+    routledge: { likes: ["trees", "mill", "plant", "fell"], warm: ["Well, if it isn't my best supplier.", "Good to see you, friend."], close: "Patience pays." },
+    clara: { likes: ["food", "people", "deliver", "energy"], warm: ["There you are! I saved you the window seat.", "My favourite regular!"], close: "Now go eat something." },
+    mateo: { likes: ["food", "forage", "cash", "deliver"], warm: ["Hey, partner!", "Just the person I wanted to see."], close: "Good business is good neighbours." },
+    macleod: { likes: ["trees", "plant", "weather", "squirrel"], warm: ["Hey there, trail buddy.", "Good to see a friendly face out here."], close: "Leave the woods better than you found them." },
+    alverez: { likes: ["learning", "safety", "measure", "design"], warm: ["My star pupil!", "Ah, just who I hoped to see."], close: "Safe hands first, clever hands second." },
+    doucet: { likes: ["boat", "weather", "deliver", "build"], warm: ["Ahoy, shipmate!", "Well met, matey."], close: "Fair winds." },
+    gable: { likes: ["plant", "forage", "trees", "season"], warm: ["Oh, how lovely to see you, dear.", "There's my favourite neighbour."], close: "Mind you eat your fruit." }
+  };
+
+  const recentDays = 3;
+
+  function candidates(npc, ctx) {
+    const st = ctx.state, esc = ctx.esc, h = ctx.hearts, out = [];
+    const V = VOICE[npc.id] || { likes: [], warm: ["Good to see you."], close: "" };
+    const day = st.dayCount || 1;
+    const pick = (arr, salt) => arr[Math.abs(hashStr(npc.id + day + salt)) % arr.length];
+    const add = (key, topic, w, text) => out.push({ key, text, w: w * (V.likes.includes(topic) ? 2 : 1) });
+    const evs = (st.events || []).filter((e) => e.d >= day - recentDays);
+    const last = (t, f) => { for (let i = evs.length - 1; i >= 0; i--) if (evs[i].t === t && (!f || f(evs[i]))) return evs[i]; return null; };
+    const count = (t, f) => evs.filter((e) => e.t === t && (!f || f(e))).length;
+    const clientName = (pj) => esc(String(pj.client || "").replace(/\s*\(.*\)\s*/, ""));
+    const isMine = (pj) => pj && npc.clientKey && String(pj.client || "").indexOf(npc.clientKey) >= 0;
+
+    /* ---------------- recent accomplishments ---------------- */
+    const dl = last("deliver");
+    if (dl) {
+      const pj = ctx.projectById(dl.pid);
+      if (pj) {
+        const t = esc(pj.title), q = dl.quality;
+        if (isMine(pj)) add("dlv_mine_" + dl.pid + dl.d, "deliver", 5, pick([
+          `I still can't stop admiring the ${t} you made me.${q === "Excellent" ? " Not a single flaw. I've checked!" : ""}`,
+          `Everyone who visits asks about my new ${t}. I tell them exactly who built it.`
+        ], "dm"));
+        else add("dlv_" + dl.pid + dl.d, "deliver", 3, pick([
+          `Word around the village is you delivered a ${t} to ${clientName(pj)}.${q === "Excellent" ? " They say it's flawless." : q === "Rough" ? " Every maker has a rough one now and then. The next will be better." : ""}`,
+          `${clientName(pj)} has been showing off that ${t} of yours.${q === "Excellent" ? " Fine work." : " You're building quite a name."}`
+        ], "d"));
+      }
+    }
+    const sf = last("safety");
+    if (sf) {
+      const p = (ACM.SAFETY || []).find((x) => x.id === sf.id), nm = p ? esc(p.name) : "safety";
+      if (sf.ok) add("safe_ok_" + sf.id, "safety", 3, pick([
+        `I heard you earned your ${nm} permit. Good. That's the kind of thing that keeps all ten fingers on your hands.`,
+        `Congratulations on passing the ${nm} test! The machines respect people who respect them.`
+      ], "s"));
+      else add("safe_no_" + sf.id + sf.d, "safety", 3, `The ${nm} test is a tough one. Read over the tips and give it another go; nobody gets everything first time.`);
+    }
+    const ex = last("exam");
+    if (ex) add("exam_" + ex.tier + ex.d, "learning", 3, ex.pass
+      ? `I heard you passed the Tier ${ex.tier} trade exam. That's real knowledge, not just luck.`
+      : `Tier ${ex.tier} exam didn't go your way? Study the questions you missed. You'll get it.`);
+    const qOk = count("quiz", (e) => e.ok);
+    if (qOk >= 3) add("quiz_" + day, "learning", 2, `You've been answering trade questions at the Blueprint Desk. ${qOk} right lately, I hear. Knowledge is the best tool in the shop.`);
+    const ms = count("measure", (e) => e.ok);
+    if (ms >= 3) add("meas_" + day, "measure", 2, `Somebody said your layout marks have been dead on. Measuring well is half of woodworking.`);
+    const dz = last("design");
+    if (dz) add("design_" + dz.d, "design", 3, `You designed a piece of your own from scratch? That's how real craftspeople are made.`);
+    const ws = last("workshop");
+    if (ws) {
+      const a = (ACM.WORKSHOP_ADDITIONS || []).find((x) => x.id === ws.add);
+      add("ws_" + ws.add, "workshop", 4, `The new ${a ? esc(a.name) : "machine bay"} on your workshop looks solid. Your grandparents would be proud to see that place growing again.`);
+    }
+    if (last("boat_built")) add("boat_built", "boat", npc.id === "doucet" ? 8 : 3, npc.id === "doucet"
+      ? `That row boat rides the river like she was born there. You've made an old captain very happy.`
+      : `I saw that row boat of yours out on the river. Captain Doucet hasn't stopped smiling since.`);
+    const pl = count("plant");
+    if (pl >= 2) add("plant_" + day, "plant", 2, `You've planted ${pl} saplings these past few days. The woods will thank you in a few seasons.`);
+    const fl = count("fell");
+    if (fl >= 3) add("fell_" + day, "fell", 2, `I can hear your axe ringing from here. ${fl} trees down lately! ${npc.id === "macleod" || npc.id === "routledge" ? "Remember to plant as many as you cut." : "Mind your energy."}`);
+    const ml = last("mill");
+    if (ml) add("mill_" + ml.d, "mill", 2, `You've been milling your own logs into boards. Nothing beats lumber you cut yourself.`);
+    const fg = count("forage");
+    if (fg >= 2) add("forage_" + day, "forage", 2, `You've been foraging, I hear. ${npc.id === "mateo" ? "If you ever have extra berries, I'll make room on the shelf." : "Fresh from the woods tastes best."}`);
+    const sq = last("squirrel");
+    if (sq) add("squirrel_" + sq.d, "squirrel", 3, last("squirrel_escape")
+      ? `Is it true a giant squirrel chased you? And you got away! I'd have run too.`
+      : `Everyone's talking about that giant squirrel. Are you all right?`);
+    const fire = last("hazard", (e) => e.type === "sawdust_fire");
+    if (fire) add("fire_" + fire.d, "safety", 4, fire.extinguisher
+      ? `Heard about the sawdust fire. Good thing you had an extinguisher handy. Sweep up often!`
+      : `A sawdust fire in your shop? Please, get a fire extinguisher from Seymour and keep the floor swept.`);
+    const sty = last("story", (e) => e.ev === "piece" || e.ev === "tea");
+    if (sty) add("story_" + sty.d, "people", 3, `People say you've been helping restore the old house, piece by piece. It means a lot to this village.`);
+    const pk = last("perk", (e) => e.npc !== npc.id);
+    if (pk) { const other = ctx.npcById(pk.npc); if (other) add("perk_" + pk.npc + pk.perk, "people", 2, `${esc(other.name)} tells me you two have become good friends. That's how a village is supposed to work.`); }
+    if (st.stars >= 2 && st.stars < 2.15) add("stars2", "deliver", 2, `A two-star rating already? You're going places.`);
+    if (st.stars >= 3 && st.stars < 3.15) add("stars3", "deliver", 3, `Three stars! People drive in from the next town to ask about your work.`);
+
+    /* ---------------- what's happening ---------------- */
+    const w = st.weather;
+    if (w === "Rain") add("w_rain_" + day, "weather", 1, pick([`Rainy day. Good for the saplings, bad for drying lumber. Keep your boards under cover.`, `Listen to that rain. A fine day to be inside sharpening something.`], "r"));
+    else if (w === "Snow") add("w_snow_" + day, "weather", 1, `Snow again! Watch your footing near the river, and keep your shop warm so the glue sets.`);
+    else if (w === "Breezy") add("w_wind_" + day, "weather", 1, `Breezy one today. ${npc.id === "doucet" ? "Good sailing wind, that." : "Hold on to your hat."}`);
+    if (day % 4 === 1 && day > 1) add("season_" + day, "season", 2, `First day of ${esc(st.season)}! ${{ Spring: "Everything's waking up.", Summer: "Long days for long projects.", Autumn: "The maples are putting on a show.", Winter: "Time to stack the firewood." }[st.season] || ""}`);
+    if ((st.timeMin || 0) >= 1140) add("late_" + day, "energy", 1, `Working late again? Get some rest. Tired hands make mistakes.`);
+    if ((st.energy || 150) < 40) add("tired_" + day, "energy", 2, `You look worn out. ${npc.id === "clara" ? "Sit down, I'll bring you a bowl of chowder." : "Get something to eat at Clara's before you touch a saw."}`);
+
+    /* ---------------- upcoming goals ---------------- */
+    const mi = ctx.mission && ctx.mission();
+    if (mi && mi.key === "job" && mi.job) {
+      const t = esc(mi.job.title);
+      if (mi.missingTool) {
+        const tn = ((ACM.TOOLS || []).find((x) => x.id === mi.missingTool) || {}).name || "tool";
+        add("need_tool_" + mi.missingTool, "tools", 3, npc.id === "seymour"
+          ? `For that ${t} you'll need a ${esc(tn)}. I've got one on the shelf with your name on it.`
+          : `Seymour's the one to see about a ${esc(tn)} for that ${t}.`);
+      } else add("job_" + mi.job.id, "build", 2, isMine(mi.job)
+        ? `How's my ${t} coming along? No rush. I'd rather have it right than fast.`
+        : pick([`How's the ${t} for ${clientName(mi.job)} coming? ${stripTags(mi.html).replace(/^.*Next:\s*/, "Next up, ").replace(/\.$/, ".")}`, `Still working on that ${t}? Measure twice, cut once.`], "j"));
+    } else if (mi && mi.key === "hand" && mi.job) {
+      const t = esc(mi.job.title);
+      add("hand_" + mi.job.id, "deliver", 4, isMine(mi.job)
+        ? `Is that my ${t} I see? I've been looking forward to it!`
+        : `I heard your ${t} is finished. Don't keep ${clientName(mi.job)} waiting!`);
+    } else if (mi && mi.key === "boat") add("goal_boat", "boat", npc.id === "doucet" ? 6 : 2, npc.id === "doucet"
+      ? `Now that your rating's up, I've a favour to ask. Check the Town Board for my row boat commission.`
+      : `Captain Doucet's been hoping someone would build him a row boat. Have you seen it on the Town Board?`);
+    else if (mi && mi.key === "board") add("goal_board_" + day, "deliver", 1, `Have you checked the Town Board lately? There's always somebody needing something built.`);
+    else if (mi && mi.key === "story") add("goal_story", "people", 2, `The old house is waiting for you, you know. One careful piece at a time.`);
+    // machines owned without the permit to use them
+    if (ctx.permitsNeeded) for (const tid of st.ownedTools || []) {
+      const need = ctx.permitsNeeded(tid);
+      if (need && need.length) {
+        const tn = ((ACM.TOOLS || []).find((x) => x.id === tid) || {}).name || "machine";
+        add("permit_" + tid, "safety", 3, `You've got a ${esc(tn)} but no ${esc(need[need.length - 1])} permit yet. Take the safety test before you switch it on.`);
+        break;
+      }
+    }
+    const nextBay = (ACM.WORKSHOP_ADDITIONS || []).find((a) => !(st.workshop || {})[a.id] && (!a.needs || (st.workshop || {})[a.needs]));
+    if (nextBay && st.cash >= nextBay.cost && st.stars >= nextBay.stars) add("bay_" + nextBay.id, "workshop", 2, `You've got the cash and the reputation for the ${esc(nextBay.name)} now. More room, more machines!`);
+    const tier = Math.max(1, Math.floor(st.stars + 0.35)), nextAt = tier + 0.65;
+    if (tier < 5 && nextAt - st.stars <= 0.3) add("tier_" + tier, "deliver", 2, `You're only ${(nextAt - st.stars).toFixed(2)} stars from Tier ${tier + 1} commissions. One more good job should do it.`);
+
+    // close friends sometimes open with a warm word, and sign off in their own way
+    if (h >= 8) out.forEach((c, i) => { if ((hashStr(c.key + day) & 3) === 0) c.text = pick(V.warm, "w" + i) + " " + c.text; else if ((hashStr(c.key) & 7) === 1 && V.close) c.text += " " + V.close; });
+    return out;
+  }
+
+  /* everyday small talk between friends when there's no particular news: varies with season and time of day */
+  const IDLE = {
+    seymour: ["Sold three hammers this morning. Folks are fixing things again; I like to see it.", "I sharpened every plane in the shop yesterday. Couldn't help myself.", "If you ever want a second opinion on a cut, you know where I am."],
+    routledge: ["The mill's been humming all day. Good sound, that.", "I counted the rings on a stump this morning: ninety-one. Older than me, barely.", "Walnut's my favourite to saw. Smells like a pantry."],
+    clara: ["The lunch rush was wild today. Everyone wanted chowder.", "I'm trying a new blueberry scone. You'll be my taste tester.", "This café hears every bit of news in the village. Ask me anything."],
+    mateo: ["The cod came in fresh this morning. Best catch all week.", "I rearranged the shelves again. Don't tell anyone, it's a hobby.", "A good grocer knows everybody's order. Yours is coming along."],
+    macleod: ["Saw a heron on the creek at dawn. Stood there like a statue.", "The trails are in good shape. A few more saplings by the bridge would be nice.", "Quiet in the woods today. Just the wind and the woodpeckers."],
+    alverez: ["The children built paper bridges today. Two held a full textbook!", "I'm marking tests tonight. Wish me luck.", "Every good question deserves a careful answer. Same with every good board."],
+    doucet: ["River's running high. Reminds me of the Bay of Fundy tides.", "I patched a net this morning. Old hands still remember.", "A calm day on the water is worth a week ashore."],
+    gable: ["The orchard bees are busy today. So am I, it seems.", "I made a pie this morning. There might be a slice with your name on it.", "Prune in winter, pick in autumn. The trees keep better time than any clock."]
+  };
+  const SEASONAL = { Spring: "Everything's coming up green this week.", Summer: "Long evenings this time of year. Good for working late.", Autumn: "The leaves are turning faster than I can sweep them.", Winter: "Cold one. Keep the stove going in your shop." };
+  function idle(npc, ctx) {
+    const st = ctx.state, out = (IDLE[npc.id] || []).slice();
+    if (SEASONAL[st.season]) out.push(SEASONAL[st.season]);
+    out.push((st.timeMin || 0) < 600 ? "Early start today? Good. The best work happens in the morning." : (st.timeMin || 0) >= 1080 ? "Nearly evening. Don't forget to eat something." : "Nice to take a break and chat in the middle of the day.");
+    return out;
+  }
+
+  /* greetings that warm up with the friendship */
+  function greeting(npc, ctx, again) {
+    const h = ctx.hearts, nm = ctx.esc(ctx.state.shopName || "friend"), V = VOICE[npc.id] || { warm: ["Good to see you."] };
+    const day = ctx.state.dayCount || 1, k = Math.abs(hashStr(npc.id + day + (again ? "a" : "")));
+    if (again) return h >= 6 ? ["Back so soon? I'm glad.", "Twice in one day! What else is new?", "Come to chat some more?"][k % 3] : "Good to see you again. Anything I can do for you?";
+    if (h >= 8) return [V.warm[k % V.warm.length], `${nm}! Come in, come in.`, `Always a pleasure, ${nm}.`][k % 3];
+    if (h >= 6) return [`Good to see you, ${nm}!`, `Well hello, ${nm}. How's the shop?`, `${nm}! What have you been up to?`][k % 3];
+    if (h >= 3) return [`Hello again, ${nm}.`, `Good day, ${nm}.`, `Ah, ${nm}. How are things?`][k % 3];
+    return "Hello again, " + nm + ".";
+  }
+
+  function firstName(npc) { return String(npc.name || "").split(" ").pop(); }
+  function stripTags(h) { return String(h || "").replace(/<[^>]+>/g, ""); }
+  function hashStr(s) { let x = 0; for (let i = 0; i < s.length; i++) x = (Math.imul(x, 31) + s.charCodeAt(i)) | 0; return x; }
+
+  return { candidates, greeting, idle, VOICE };
+})();

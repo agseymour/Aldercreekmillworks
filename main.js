@@ -1167,6 +1167,14 @@ ACM.Game = (function () {
     else state.lumberStock[key]--;
   }
 
+  /* What a neighbour says when you chat. Repair lines and newly unlocked heart-level stories come first.
+     After that, the closer the friendship, the more they talk about what you've just done, what's going on
+     and what's next (ACM.Chatter), and the less they repeat the small talk from when you first met. */
+  function chatterCtx(h) {
+    return { state, hearts: h, mission, projectById, npcById, esc: escapeHtml,
+      permitsNeeded: (tid) => (ACM.Safety && ACM.Safety.missingFor ? ACM.Safety.missingFor(ACM.Game, tid) : []) };
+  }
+  const hashLine = (l) => { let x = 0; for (let i = 0; i < l.length; i++) x = (Math.imul(x, 31) + l.charCodeAt(i)) | 0; return x; };
   function pickLine(npc, r) {
     const h = ACM.NPC_HELPERS.heartsFor(r.pts);
     // lines about something the player has (or hasn't yet) repaired come first, once per state
@@ -1179,13 +1187,35 @@ ACM.Game = (function () {
     if (h >= 3) pools.push(["friend", npc.friend]);
     if (h >= 6) pools.push(["close", npc.close]);
     if (h >= 8) pools.push(["deep", npc.deep]);
-    for (let p = pools.length - 1; p >= 0; p--) {
+    // a story line that a new heart level just unlocked is shared once, before anything else
+    for (let p = pools.length - 1; p >= 1; p--) {
       const [cat, arr] = pools[p];
-      const unseen = arr.map((_, i) => i).filter((i) => !r.seen[cat + i]);
-      if (unseen.length) { const i = unseen[0]; r.seen[cat + i] = 1; return arr[i]; }
+      const i = arr.findIndex((_, k) => !r.seen[cat + k]);
+      if (i >= 0) { r.seen[cat + i] = 1; return arr[i]; }
     }
-    const all = pools.flatMap(([, a]) => a);
-    return all[Math.floor(Math.random() * all.length)];
+    // topical chatter, more of it as the friendship grows; nothing repeated within a few days
+    r.said = (r.said || []).filter((x) => x.d >= state.dayCount - 3);
+    const share = h < 2 ? 0.15 : h < 4 ? 0.4 : h < 6 ? 0.6 : h < 8 ? 0.75 : 0.85;
+    if (ACM.Chatter && Math.random() < share) {
+      const fresh = ACM.Chatter.candidates(npc, chatterCtx(h)).filter((c) => !r.said.some((x) => x.k === c.key));
+      if (fresh.length) {
+        let roll = Math.random() * fresh.reduce((t, c) => t + c.w, 0), pick = fresh[0];
+        for (const c of fresh) { roll -= c.w; if (roll <= 0) { pick = c; break; } }
+        r.said.push({ k: pick.key, d: state.dayCount });
+        return pick.text;
+      }
+    }
+    // their own lines: unheard small talk first; once you're close they stop repeating first-meeting talk
+    const unseenTalk = npc.talk.findIndex((_, k) => !r.seen["talk" + k]);
+    if (unseenTalk >= 0 && h < 6) { r.seen["talk" + unseenTalk] = 1; return npc.talk[unseenTalk]; }
+    // friends mix in everyday small talk so the same few stories don't come round again and again
+    const all = (h >= 6 ? pools.slice(1) : pools).flatMap(([, a]) => a).concat(h >= 3 && ACM.Chatter ? ACM.Chatter.idle(npc, chatterCtx(h)) : []);
+    const keep = Math.min(4, all.length - 1);
+    r.recent = (r.recent || []).slice(-keep);
+    const own = all.filter((l) => !r.recent.includes(hashLine(l)));
+    const line = own.length ? own[Math.floor(Math.random() * own.length)] : all[0] || npc.talk[0];
+    r.recent.push(hashLine(line));
+    return line;
   }
 
   function npcJobs(npc) {
@@ -1206,7 +1236,8 @@ ACM.Game = (function () {
         logEvent("meet", { npc: id });
         if (id === "seymour") tutDone("meet_seymour");
         if (id === "clara") tutDone("meet_clara");
-      } else speech = r.talkDay === state.dayCount ? "Good to see you again. Anything I can do for you?" : "Hello again, " + escapeHtml(state.shopName) + ".";
+      } else speech = ACM.Chatter ? ACM.Chatter.greeting(npc, chatterCtx(h), r.talkDay === state.dayCount)
+        : r.talkDay === state.dayCount ? "Good to see you again. Anything I can do for you?" : "Hello again, " + escapeHtml(state.shopName) + ".";
     }
     let body = `<div class="npc-dialog"><div class="npc-portrait"><canvas id="npc-portrait" width="84" height="110"></canvas></div>
       <div style="flex:1;"><div><strong>${escapeHtml(npc.name)}</strong> <span class="item-meta">${escapeHtml(npc.role)}</span></div>
