@@ -461,10 +461,12 @@ ACM.ShopFX = (function () {
     const game = ACM.Game;
     if (!game || !SCENES[scene]) { done(); return; }
     let finished = false;
-    const finish = () => { if (finished) return; finished = true; stopNoise(); const box = document.getElementById("modal-box"); if (box) box.classList.remove("rumble", "rumble-hard"); done(); };
+    // the window can't be closed until the work is done (no skipping the build with Esc or the X)
+    const finish = () => { if (finished) return; finished = true; api.locked = false; stopNoise(); const box = document.getElementById("modal-box"); if (box) box.classList.remove("rumble", "rumble-hard", "fx-locked"); done(); };
     game.openModal(title, `<div class="work-fx"><canvas class="insp-cv" width="${W}" height="${H}"></canvas>
       <div class="work-bar"><i></i></div><p class="work-step item-meta">${esc((opts && opts.steps && opts.steps[0]) || "")}</p></div>`);
-    const box = document.getElementById("modal-box"); if (box) box.classList.add(MACHINES[opts && opts.sound || scene] ? "rumble-hard" : "rumble");
+    const box = document.getElementById("modal-box"); if (box) box.classList.add(MACHINES[opts && opts.sound || scene] ? "rumble-hard" : "rumble", "fx-locked");
+    api.locked = true;
     const stopNoise = noise(opts && opts.sound || scene, secs);
     if (!(opts && opts.quiet) && !MACHINES[opts && opts.sound || scene] && ACM.Audio) ACM.Audio.sfx("chop");
     const cv = document.querySelector("#modal-body .insp-cv"), bar = document.querySelector("#modal-body .work-bar i"), step = document.querySelector("#modal-body .work-step");
@@ -477,7 +479,7 @@ ACM.ShopFX = (function () {
         if (bar) bar.style.width = (k * 100).toFixed(1) + "%";
         if (step && opts && opts.steps) step.textContent = opts.steps[Math.min(opts.steps.length - 1, Math.floor(k * opts.steps.length))];
         if (!MACHINES[scene] && ACM.Audio && Math.floor(t * 2.2) !== Math.floor((t - 0.017) * 2.2) && scene !== "measure") ACM.Audio.sfx("chop");
-        if (t >= secs) { game.closeModal(); finish(); return false; }
+        if (t >= secs) { api.locked = false; game.closeModal(); finish(); return false; }
       }
     });
   }
@@ -500,5 +502,6 @@ ACM.ShopFX = (function () {
     work("Milling the log", "sawmachine", 3, done, { steps: ["Loading the log...", "Slicing off the slab...", "Sawing boards..."] });
   }
 
-  return { inspect, use, fabricate, mill, has: (id) => !!INFO[id], canInspect: (id) => !!(INFO[id] || toolCard(id)), INFO };
+  const api = { locked: false, inspect, use, fabricate, mill, has: (id) => !!INFO[id], canInspect: (id) => !!(INFO[id] || toolCard(id)), INFO };
+  return api;
 })();

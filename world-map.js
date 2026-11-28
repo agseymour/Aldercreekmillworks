@@ -165,7 +165,7 @@ ACM.Map = (function () {
     { tool: 'band_saw', x: 23, y: 14, w: 2, h: 2, zone: 'east' },
     { tool: 'drill_press', x: 18, y: 14, w: 1, h: 2, zone: 'core' },
     { tool: 'scroll_saw', x: 13, y: 15, w: 2, h: 1, zone: 'core' },
-    { tool: 'belt_sander', x: 6, y: 6, w: 2, h: 2, zone: 'west' },
+    { tool: 'belt_sander', x: 19, y: 12, w: 2, h: 2, zone: 'core' },
     { tool: 'router_table', x: 8, y: 7, w: 2, h: 1, zone: 'west' },
     { tool: 'wood_lathe', x: 23, y: 7, w: 3, h: 1, zone: 'east' }
   ];
