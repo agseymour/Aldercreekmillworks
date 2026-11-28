@@ -348,9 +348,10 @@ ACM.World = (function () {
     else player.facing = dy > 0 ? "down" : "up";
   }
 
-  /* Holding E (or Enter / Space) keeps swinging the axe at the tree in front of you, at the same pace as
-     single presses (one chop per CHOP_MS). It only repeats chopping, never planting or other actions. */
-  const CHOP_MS = 320;
+  /* Holding E (or Enter / Space) keeps swinging the axe at the tree in front of you, one chop per CHOP_MS
+     (the same limit tapping has in main.js), so a 6-chop pine falls 4 s after the first swing.
+     It only repeats chopping, never planting or other actions. */
+  const CHOP_MS = 800;
   let nextHeldChop = 0;
   function holdToChop(state) {
     const held = keys.e || keys.KeyE || keys.enter || keys[" "];
@@ -362,8 +363,11 @@ ACM.World = (function () {
     if ((state.energy || 0) < 2) return;                              // out of energy: stop quietly instead of repeating the warning
     const ft = frontTile(), info = treeInfoAt(ft.tx, ft.ty);
     if (!info || (info.stage != null && info.stage < 2)) return;    // full-grown trees only; young ones are dug up with a single press
-    nextHeldChop = now + CHOP_MS;
+    const k = ft.ty * W + ft.tx, before = (state.chops || {})[k] || 0;
     doTileAction(ft.tx, ft.ty);
+    const swung = ((state.chops || {})[k] || 0) !== before || !treeInfoAt(ft.tx, ft.ty);
+    // keep a steady beat so frame timing doesn't add up; if the swing landed a hair early and was refused, try again next frame
+    nextHeldChop = swung ? (now - nextHeldChop < 60 ? nextHeldChop : now) + CHOP_MS : now;
   }
 
   function doTileAction(tx, ty) {

@@ -741,13 +741,14 @@ ACM.Game = (function () {
   // Felling takes several chops: harder woods take longer, each chop costs a little energy and time.
   const CHOPS = { pine: 6, cedar: 7, birch: 7, maple: 9, oak: 10, cherry: 9, walnut: 11 };
   let lastChop = 0;
+  const CHOP_SWING_MS = 800;   // a pine (6 chops) falls 4 s after the first swing
   function fellTree(tx, ty, info) {
     if (!state.ownedTools.includes("felling_axe")) { toast("You need a felling axe to cut trees.", "bad"); return; }
     if (!requireHeld("felling_axe")) return;
     const L = ACM.LOGS[info.type];
     if (!L) { toast("That tree isn't worth cutting.", "bad"); return; }
     const now = Date.now();
-    if (now - lastChop < 300) return;          // one swing at a time (0.3 s)
+    if (now - lastChop < CHOP_SWING_MS - 40) return;   // one swing every 0.8 s, whether E is tapped or held
     const ce = Math.max(1, Math.round(2 * perkFx().fellEnergy));
     if (!needEnergy(ce)) return;
     lastChop = now;
