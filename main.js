@@ -76,7 +76,7 @@ ACM.Game = (function () {
     sawdustHazard: 0,
     safetyIncidents: 0,
     legacyTitle: "Apprentice Woodworker",
-    ownedTools: ["tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"],
+    ownedTools: ["eyeballs", "tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"],
     toolDurability: { crosscut_saw: 18 },
     lumberStock: { pine_s4s: 3 },
     saplingBag: { sapling_pine: 2 },
@@ -245,6 +245,7 @@ ACM.Game = (function () {
 
   function openModal(title, bodyHtml) {
     if (ACM.World && ACM.World.clearKeys) ACM.World.clearKeys();
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf");
     document.getElementById("modal-title").textContent = title;
     document.getElementById("modal-body").innerHTML = bodyHtml;
     document.getElementById("modal-overlay").classList.remove("hidden");
@@ -253,6 +254,7 @@ ACM.Game = (function () {
 
   function closeModal() {
     document.getElementById("modal-overlay").classList.add("hidden");
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf");
     if (ACM.Calculator) ACM.Calculator.hide();
     if (ACM.World) {
       if (ACM.World.clearKeys) ACM.World.clearKeys();
@@ -299,7 +301,7 @@ ACM.Game = (function () {
         </div>`;
     };
     const forSale = ACM.TOOLS.filter((t) => !state.ownedTools.includes(t.id) && t.tier <= state.certifiedTier);
-    const mine = ACM.TOOLS.filter((t) => state.ownedTools.includes(t.id));
+    const mine = ACM.TOOLS.filter((t) => state.ownedTools.includes(t.id) && !t.noShop);
     const nextTier = ACM.TOOLS.filter((t) => t.tier === state.certifiedTier + 1 && !state.ownedTools.includes(t.id));
     const teaser = nextTier.length
       ? `<p class="item-meta">Pass the Tier ${state.certifiedTier + 1}★ exam and Seymour will stock ${nextTier.length} more tool${nextTier.length > 1 ? "s" : ""}.</p><div class="card-grid">${nextTier.map((t) => ACM.Reveal.locked(t.name, `Requires the Tier ${t.tier}★ exam.`)).join("")}</div>`
@@ -703,7 +705,8 @@ ACM.Game = (function () {
         <div class="item-card"><div class="item-title">The forest</div><p class="item-meta">Wild trees standing: <strong>${alive}</strong> of ${cap} (the valley's limit)<br>Young wild trees: ${state.wild.filter((t) => t.stage < 2).length}<br>Stumps waiting to regrow: ${felledN}</p></div>
         <div class="item-card"><div class="item-title">Your stewardship</div><p class="item-meta">Trees felled: <strong>${f}</strong> · Trees planted: <strong>${p}</strong><br>MacLeod's verdict: <strong>${rating}</strong></p></div>
         <div class="item-card"><div class="item-title">Seasonal forage</div><p class="item-meta">Spring: morel mushrooms<br>Summer: blueberries, raspberries, some chanterelles<br>Autumn: cranberries, raspberries, chanterelles<br>Winter: nothing. Pack provisions!</p></div>
-      </div>`);
+      </div>
+      ${ACM.Eggs ? `<div class="map-margin"><span>Scribbled in the margins:</span>${ACM.Eggs.marginNotes().map((n) => `<em>${escapeHtml(n)}</em>`).join("")}</div>` : ""}`);
   }
   function enterBuilding(bid) {
     const def = ACM.INTERIORS[bid];
@@ -1215,6 +1218,11 @@ ACM.Game = (function () {
         return pick.text;
       }
     }
+    // the whole village gossips about the ghost in the burned house, even with people they barely know
+    if (ACM.Chatter && Math.random() < 0.2) {
+      const g = ACM.Chatter.candidates(npc, chatterCtx(h)).filter((c) => c.key.indexOf("ghost_") === 0 && !r.said.some((x) => x.k === c.key));
+      if (g.length) { const c = g[Math.floor(Math.random() * g.length)]; r.said.push({ k: c.key, d: state.dayCount }); return c.text; }
+    }
     // their own lines: unheard small talk first; once you're close they stop repeating first-meeting talk
     const unseenTalk = npc.talk.findIndex((_, k) => !r.seen["talk" + k]);
     if (unseenTalk >= 0 && h < 6) { r.seen["talk" + unseenTalk] = 1; return npc.talk[unseenTalk]; }
@@ -1489,6 +1497,11 @@ ACM.Game = (function () {
       if (i < 0) { state.slots.push(...new Array(12).fill(null)); i = state.slots.length - 12; }
       state.slots[i] = k;
     });
+    if (!state.eyesFirst && items.has("tool:eyeballs")) {
+      const at = state.slots.indexOf("tool:eyeballs");
+      if (at > 0) { state.slots.splice(at, 1); state.slots.splice(0, 0, "tool:eyeballs"); }
+      state.eyesFirst = true; state.sel = 0;
+    }
     return items;
   }
 
@@ -1639,6 +1652,7 @@ ACM.Game = (function () {
     openModal("Controls", `<table class="ctl-table"><tbody>
       <tr><td>${k("W")}${k("A")}${k("S")}${k("D")}</td><td>Move (or click the ground to walk there; hold ${k("Shift")} to hurry)</td></tr>
       <tr><td>${k("E")}</td><td>Interact: talk, enter a door, pick forage, fell a tree (hold to keep chopping), plant, use a station</td></tr>
+      <tr><td>👀</td><td>Hold your <strong>Eyeballs</strong> (slot 1) to look around. Select the tape measure or framing square to find things to measure.</td></tr>
       <tr><td>${k("1")}–${k("0")} ${k("-")} ${k("=")}</td><td>Pick a hotbar slot (the bar under the map)</td></tr>
       <tr><td>${k("←")}${k("→")} ${k("Q")} wheel</td><td>Cycle the selected hotbar slot</td></tr>
       <tr><td>${k("F")}</td><td>Eat the selected food (or a snack from your pack)</td></tr>
@@ -2080,7 +2094,7 @@ ACM.Game = (function () {
     if (typeof state.dayCount !== "number") state.dayCount = 1;
     if (!state.season) state.season = "Spring";
     if (!state.weather) state.weather = "Sunny";
-    ["tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"].forEach((tid) => {
+    ["eyeballs", "tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"].forEach((tid) => {
       if (!state.ownedTools.includes(tid)) state.ownedTools.push(tid);
     });
   }
@@ -2301,6 +2315,8 @@ ACM.Game = (function () {
 
     ACM.World.init(canvas, (sid) => handleStationInteract.call(ACM.Game, sid), {
       onTileAction: handleTileAction,
+      onSecret: (info) => { if (ACM.Eggs) ACM.Eggs.open(info, ACM.Game); },
+      isSecret: (building, kind) => !!(ACM.Eggs && ACM.Eggs.isSecret(building, kind)),
       getPlantSapling: selectedSaplingId,
       getPlantLabel: plantLabel,
       canPlant: plantCheck,

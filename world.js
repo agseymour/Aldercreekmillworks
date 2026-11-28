@@ -107,9 +107,9 @@ ACM.World = (function () {
       npc = { def: NPC_DEFS.find((n) => n.id === def.npc.id), id: def.npc.id, tx: def.npc.x, ty: def.npc.y, px: def.npc.x * T + 16, py: def.npc.y * T + 24, face: "down", walking: false, hidden: false };
       if (!npc.def) npc = null;
     }
-    const stations = def.stations.map((s) => ({ id: s.id, shortLabel: s.label, prompt: s.prompt, ix: s.sx, iy: s.sy, sx: s.sx * T + 16, sy: s.sy * T + 16, hit: s.hit }));
+    const stations = def.stations.map((s) => ({ id: s.id, shortLabel: s.label, prompt: s.prompt, ix: s.sx, iy: s.sy, sx: s.sx * T + 16, sy: s.sy * T + 16, hit: s.hit, measure: !!s.measure }));
     stations.push({ id: "exit", shortLabel: "Leave", prompt: "Leave " + def.name, ix: def.exit, iy: def.h - 1, sx: def.exit * T + 16, sy: (def.h - 1) * T + 16, hit: { x: def.exit, y: def.h - 1, w: 1, h: 1 } });
-    scene = { id, def, grid, npc, stations, ret: { x: player.x, y: player.y }, ticks: 0 };
+    scene = { id, def, grid, npc, stations, ret: { x: player.x, y: player.y }, ticks: 0, seed: Math.floor(Math.random() * 1e9) };
     cancelWalk();
     player.x = def.exit * T + 16;
     player.y = (def.h - 2) * T + 16;
@@ -608,8 +608,49 @@ ACM.World = (function () {
     return { tx: pt.tx + f[0], ty: pt.ty + f[1] };
   }
 
+  /* Hidden extras inside buildings (pupils' papers, bookshelves...). They never become the active station, so
+     no marker or prompt gives them away: you find them by facing one and pressing E, or by clicking it. */
+  const inRect = (tx, ty, r) => r && tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h;
+  function secretAt(tx, ty) {
+    if (!handlers.onSecret || !handlers.isSecret) return null;
+    // a working station on the same spot always wins (the hidden extra must never block it)
+    if ((scene ? scene.stations : M.stations).some((s) => !s.measure && inRect(tx, ty, s.hit))) return null;
+    if (scene) {
+      const objs = scene.def.objs;
+      for (let i = 0; i < objs.length; i++) {
+        const o = objs[i];
+        if (handlers.isSecret(scene.id, o.t) && inRect(tx, ty, o)) return { kind: o.t, obj: o, index: i, seed: scene.seed, building: scene.id };
+      }
+      return null;
+    }
+    const day = (curState.dayCount || 1) * 7919;
+    for (let i = 0; i < M.props.length; i++) {
+      const p = M.props[i];
+      if (p.tx === tx && p.ty === ty && handlers.isSecret("outdoor", p.kind)) return { kind: p.kind, obj: p, index: i, seed: day, building: "outdoor" };
+    }
+    for (let i = 0; i < M.furniture.length; i++) {
+      const f = M.furniture[i];
+      if (handlers.isSecret("outdoor", f.kind) && inRect(tx, ty, f)) return { kind: f.kind, obj: f, index: 100 + i, seed: day, building: "outdoor" };
+    }
+    return null;
+  }
+  /* measuring spots only come alive with the matching tool in hand (tape measure or framing square);
+     with the eyeballs, or anything else, they stay quiet so the player isn't always measuring */
+  function measureToolFor(s) {
+    const m = (ACM.MEASURE || []).find((x) => "measure:" + x.id === s.id);
+    return m && m.kind === "tape" ? "tool:tape_measure" : "tool:framing_square";
+  }
+  const holdsFor = (s) => ((curState.slots || [])[curState.sel || 0]) === measureToolFor(s);
+
+  // a measuring challenge on the same object comes first, until the player has measured it correctly
+  function measureFirst(tx, ty) {
+    return (scene ? scene.stations : M.stations).some((s) => s.measure && holdsFor(s) && inRect(tx, ty, s.hit)
+      && !((curState.measured || {})[String(s.id).replace(/^measure:/, "")] || {}).ok);
+  }
+
   function stationAtWorld(wx, wy) {
     return (scene ? scene.stations : M.stations).find((s) => {
+      if (s.measure && !holdsFor(s)) return false;
       const hit = s.hit;
       const inRect = hit && wx >= hit.x * T - 6 && wx <= (hit.x + hit.w) * T + 6 && wy >= hit.y * T - 6 && wy <= (hit.y + hit.h) * T + 6;
       return inRect || Math.hypot(wx - s.sx, wy - s.sy) < 40;
@@ -637,7 +678,11 @@ ACM.World = (function () {
         if (e.repeat) return;
         if (k === "e" || code === "KeyE" || k === "enter" || k === " ") {
           nextHeldChop = performance.now() + CHOP_MS;
-          if (activeStation) {
+          const ftS = frontTile(), sec = secretAt(ftS.tx, ftS.ty);
+          const npcThere = activeStation && activeStation.npc && Math.floor(activeStation.sx / T) === ftS.tx && Math.floor((activeStation.sy + 30) / T) === ftS.ty;
+          if (sec && !npcThere && !measureFirst(ftS.tx, ftS.ty)) {
+            clearKeys(); handlers.onSecret(sec);
+          } else if (activeStation) {
             clearKeys();
             handlers.onInteract(activeStation.id);
           } else if (!scene) {
@@ -707,6 +752,8 @@ ACM.World = (function () {
         return;
       }
 
+      const sc = secretAt(tx, ty);
+      if (sc && !measureFirst(tx, ty) && Math.hypot(player.x - (tx * T + 16), player.y - (ty * T + 16)) < 76) { clearKeys(); handlers.onSecret(sc); return; }
       const st = stationAtWorld(p.x, p.y);
       if (st) {
         if (Math.hypot(player.x - st.sx, player.y - st.sy) < STATION_RANGE) { clearKeys(); handlers.onInteract(st.id); return; }
@@ -903,6 +950,7 @@ ACM.World = (function () {
       const d = Math.hypot(player.x - s.sx, player.y - s.sy);
       // measuring spots are optional extras: a door, bench or villager in range takes priority over one
       // (the hardware crate sits right beside Seymour's door and used to steal the E press)
+      if (s.measure && !holdsFor(s)) return;
       const score = s.measure ? d + 48 : d;
       if (d < STATION_RANGE && score < minScore) { minScore = score; nearest = s; }
     });

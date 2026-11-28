@@ -24,6 +24,59 @@ ACM.Chatter = (function () {
 
   const recentDays = 3;
 
+  /* the friendly ghost in the burned house: what each neighbour has noticed. What they say changes as the
+     player restores the old kitchen: early = eerie, mid = hopeful, late = at peace. */
+  const GHOST = {
+    seymour: {
+      early: ["Some nights I lock up the shop and hear humming up at the old house. Same tune your grandmother used to hum.",
+        "A box of nails went missing off my porch, then turned up next morning sorted by size. Ghosts are tidy, apparently."],
+      mid: ["Since you started on the old house, the humming's got louder. Happier, I'd say."],
+      late: ["Haven't heard the humming since you finished the kitchen. Feels like someone said thank you and went home."]
+    },
+    routledge: {
+      early: ["Found cedar shavings on the gatepost of the burned house this morning. Fresh ones. Nobody's worked wood there in years.",
+        "My dog won't walk past that house. Sits down and stares at the upstairs window till I carry him on."],
+      mid: ["The shavings on that gatepost have started curling the right way. Like whoever it is approves of your work."],
+      late: ["Walked my dog past the old house yesterday. He trotted right by, tail wagging. First time in years."]
+    },
+    clara: {
+      early: ["Someone leaves a teacup on my back step every full moon. Always rinsed. Always from your grandmother's good set.",
+        "The lights in the old house flicker on sometimes, just at suppertime. Like someone's still cooking."],
+      mid: ["The teacups have started coming back with a little sprig of alder in them. I've been keeping them in a jar."],
+      late: ["The last teacup came with a note tucked under it. Just 'Thank you.' The handwriting looked very old."]
+    },
+    mateo: {
+      early: ["Kids dare each other to knock on the burned house door. Nobody has ever finished knocking.",
+        "A jar of pickles went missing from my stall and a dollar appeared in its place. A 1962 dollar."],
+      mid: ["Funny thing: the ghost's been paying for pickles in brand-new coins lately. Keeping up with the times."],
+      late: ["No more mystery dollars. I almost miss them. Almost."]
+    },
+    macleod: {
+      early: ["There's a path worn through the grass to that house, but never any footprints. I've checked after rain.",
+        "Something rearranged the trail markers by the old house so they all point to the kitchen door. Twice."],
+      mid: ["The trail markers by the old house point to your workshop now. Make of that what you will."],
+      late: ["The path to the old house has grown over with clover. Whoever walked it doesn't need to any more."]
+    },
+    alverez: {
+      early: ["A pupil swears the ghost corrected the spelling on a note she left at the gate. I've seen the note. It was correct.",
+        "We did a class survey: eleven say the ghost is real, three say it isn't, and six were too nervous to answer."],
+      mid: ["The children say the ghost has started leaving wood shavings shaped like little stars. I'm told it's encouragement."],
+      late: ["The children have stopped daring each other at the old house. Now they just wave at the window on the way past."]
+    },
+    doucet: {
+      early: ["Sailors know a friendly spirit when they meet one. That house has one. Keeps watch, like a lighthouse keeper.",
+        "On foggy nights you can see a lantern in the upstairs window of that house. Steady as a harbour light."],
+      mid: ["That lantern in the old house burns brighter these nights. Something's glad you're there."],
+      late: ["Lantern's out in the old house now. Not gone dark, mind. More like a keeper finally off watch."]
+    },
+    gable: {
+      early: ["I leave a pie on the gatepost of that house every Sunday. It's always gone by Monday, and the plate comes back washed.",
+        "Your grandmother and I traded recipes for forty years. I think she's still trying to get my pastry secret."],
+      mid: ["Last Monday the pie plate came back with a recipe card on it. Your grandmother's apple crumble. I'd know that writing anywhere."],
+      late: ["I still leave a pie on Sundays. Now it's still there Monday, and I take it home and share it. Feels right, somehow."]
+    }
+  };
+
   function candidates(npc, ctx) {
     const st = ctx.state, esc = ctx.esc, h = ctx.hearts, out = [];
     const V = VOICE[npc.id] || { likes: [], warm: ["Good to see you."], close: "" };
@@ -119,6 +172,13 @@ ACM.Chatter = (function () {
       add("voyage_hint", "boat", 10, "The tide turns hard at Cape Split around sunset. Push off from your dock and let the river carry you to the bay. Don't fight her. You'll see what I mean.");
     } else if (npc.id === "doucet" && st.voyage && day - st.voyage.day <= 3) {
       add("voyage_after_" + st.voyage.day, "boat", 4, "Dreams of the sea, eh? I had them for forty years. Some of them were true.");
+    }
+
+    /* ---------------- the ghost in the burned house ---------------- */
+    const G = GHOST[npc.id];
+    if (G) {
+      const stg = (st.story && st.story.stage) || 0, phase = stg >= 5 ? "late" : stg >= 2 ? "mid" : "early";
+      G[phase].forEach((line, i) => add("ghost_" + npc.id + "_" + phase + i, "people", 3, line));
     }
 
     /* ---------------- what's happening ---------------- */

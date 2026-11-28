@@ -118,6 +118,11 @@ ACM.Guide = (function () {
     }
     if (p.mute || p.n >= 2 || s.timeMin < p.slots[p.n] || s.timeMin > 1080 || modalOpen()) return;
     p.n++;
+    // now and then, a lost hiker texts the wrong number (no more than once every few days)
+    if (ACM.Eggs && Math.random() < 0.12 && (p.last.wrong == null || s.dayCount - p.last.wrong >= 4)) {
+      sendText({ from: "unknown", text: ACM.Eggs.wrongNumber(s.dayCount * 131 + p.n) }, "wrong");
+      return;
+    }
     const ms = G().mission(), key = ms && ms.key;
     if (!key || (p.last[key] != null && s.dayCount - p.last[key] < 2)) return;   // don't repeat the same nudge within 2 days
     const msg = compose(ms);

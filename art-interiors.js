@@ -242,6 +242,13 @@ ACM.ArtInteriors = (function () {
       case "drafting": R(c, "rgba(0,0,0,0.2)", x + 3, y + h - 3, w - 2, 6); R(c, WOOD_D, x + 4, y + 22, 6, h - 22); R(c, WOOD_D, x + w - 10, y + 22, 6, h - 22); R(c, WOOD_L, x, y + 8, w, 6); R(c, "#dfe9f3", x + 3, y + 3, w - 6, 16); R(c, "#9fb9d4", x + 3, y + 3, w - 6, 1); for (let gx = 9; gx < w - 6; gx += 6) R(c, "#b7cde2", x + gx, y + 4, 1, 14); for (let gy = 8; gy < 18; gy += 5) R(c, "#b7cde2", x + 4, y + gy, w - 8, 1); R(c, "#b42b2b", x + 12, y + 9, 16, 2); R(c, "#2f5d8a", x + 12, y + 9, 2, 8); R(c, "#2f5d8a", x + 12, y + 15, 16, 2); R(c, "#e8c547", x + w - 12, y + 12, 8, 2); break;
       case "desk": R(c, "rgba(0,0,0,0.2)", x + 4, y + h - 3, w, 6); R(c, WOOD_D, x, y + 8, w, h - 8); R(c, WOOD_L, x, y + 4, w, 8); R(c, "#f2ead3", x + 14, y + 4, 18, 6); R(c, "#8a2f2f", x + w - 20, y + 3, 10, 7); R(c, "#2f5d8a", x + w - 30, y + 4, 8, 6); break;
       case "pupil_desk": R(c, "rgba(0,0,0,0.2)", x + 2, y + 26, w, 5); R(c, WOOD_L, x + 2, y + 8, w - 4, 10); R(c, WOOD_D, x + 4, y + 18, 4, 10); R(c, WOOD_D, x + w - 8, y + 18, 4, 10); R(c, "#f2ead3", x + 10, y + 9, 12, 6); R(c, WOOD, x + 6, y + 26, w - 12, 5); break;
+      case "menu":
+        // a small chalk menu board in a wooden frame, hung on the café wall
+        R(c, WOOD_D, x + 4, y + 10, w - 8, h - 16); R(c, "#2a3a32", x + 7, y + 13, w - 14, h - 22);
+        R(c, "#e8eef3", x + 18, y + 17, w - 36, 2);
+        for (let i = 0; i < 4; i++) { R(c, "#dfe6e8", x + 12, y + 24 + i * 7, 14 + (i * 7) % 12, 1); R(c, "#f2d27a", x + w - 22, y + 24 + i * 7, 6, 1); }
+        R(c, "#c9a06a", x + 4, y + 10, w - 8, 2); R(c, WOOD_DD, x + w / 2 - 6, y + 5, 12, 2); R(c, WOOD_DD, x + w / 2 - 1, y + 5, 2, 6);
+        break;
       case "chalkboard": R(c, WOOD_D, x, y + 12, w, h - 14); R(c, "#2a3d34", x + 4, y + 16, w - 8, h - 22); R(c, "#e8eef3", x + 12, y + 24, 30, 2); R(c, "#e8eef3", x + 12, y + 32, 52, 2); R(c, "#e8eef3", x + 12, y + 40, 22, 2); R(c, "#e8eef3", x + w - 54, y + 26, 8, 8); break;
       case "board": R(c, WOOD_D, x, y + 8, w, h - 10); R(c, "#c9a06a", x + 4, y + 12, w - 8, h - 18); [[10, 16, "#f6ecd0"], [40, 20, "#f2dca0"], [72, 16, "#f6ecd0"], [100, 22, "#e8d4a8"]].forEach(([dx, dy, col]) => { if (dx < w - 20) { R(c, col, x + dx, y + dy, 18, 20); R(c, "#c0392b", x + dx + 8, y + dy - 1, 3, 3); } }); break;
       case "flag": R(c, WOOD_DD, x + 14, y + 6, 3, h); R(c, "#2f5d8a", x + 17, y + 8, 16, 22); R(c, "#f2ead3", x + 21, y + 14, 8, 8); break;
