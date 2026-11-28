@@ -38,6 +38,19 @@ ACM.Guide = (function () {
     document.getElementById("viewport-wrap").appendChild(el);
     const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 400); };
     el.querySelector("#bl-ok").onclick = close;
+    // Enter clears the bulletin (and doesn't also interact with whatever the player is facing)
+    const onKey = (e) => {
+      if (e.key !== "Enter" || e.repeat) return;
+      if (!document.body.contains(el) || el.classList.contains("out")) { window.removeEventListener("keydown", onKey, true); return; }
+      const ov = document.getElementById("modal-overlay");
+      if (ov && !ov.classList.contains("hidden")) return;                        // a window on top gets Enter first
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.removeEventListener("keydown", onKey, true);
+      close();
+    };
+    window.addEventListener("keydown", onKey, true);
     setTimeout(close, 16000);
     if (ACM.Audio) ACM.Audio.sfx("good");
   }

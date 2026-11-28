@@ -1644,6 +1644,7 @@ ACM.Game = (function () {
       <tr><td>${k("F")}</td><td>Eat the selected food (or a snack from your pack)</td></tr>
       <tr><td>${k("I")} ${k("Tab")}</td><td>Open the backpack: arrows move the cursor, ${k("Enter")} picks up and swaps items</td></tr>
       <tr><td>${k("Esc")}</td><td>Close any window</td></tr>
+      <tr><td>${k("Enter")} ${k("Space")}</td><td>Clear a message (like the morning bulletin) or press a window's main button</td></tr>
       <tr><td>${k("↑")}${k("↓")}${k("←")}${k("→")}</td><td>In menus: move between buttons and options, ${k("Enter")} chooses</td></tr>
       <tr><td>${k("Esc")}</td><td>Pause the game (press again to resume)</td></tr>
       <tr><td>${k("P")}</td><td>Open your phone (texts from neighbours about what to do next)</td></tr>
@@ -2352,6 +2353,25 @@ ACM.Game = (function () {
       }
       if (b) { e.preventDefault(); b.click(); } else e.preventDefault();
     }
+    // Enter in windows: the same main button as Space; on a plain message (one button, e.g. OK / Got it) it clears it.
+    // Windows with answers to pick (quizzes, safety tests, yes/no) are left alone so Enter can't answer for you.
+    function modalEnter(e) {
+      if (e.repeat || document.getElementById("fx-canvas")) return;
+      const a = document.activeElement, body = document.getElementById("modal-body");
+      if (a && a.tagName === "BUTTON" && body.contains(a)) return;                   // a focused button activates itself
+      if (body.querySelector(".quiz-opt-btn, [data-ans], input, textarea, select")) return;
+      const ok = (b) => b && !b.disabled && b.offsetParent !== null;
+      let b = Array.from(body.querySelectorAll("[data-space]")).find(ok);
+      if (!b) {
+        const golds = Array.from(body.querySelectorAll(".btn-brass")).filter((x) => ok(x) && x.dataset.act !== "close");
+        if (golds.length === 1) b = golds[0];
+      }
+      if (!b) {
+        const all = Array.from(body.querySelectorAll("button")).filter(ok);
+        if (all.length === 1) b = all[0];
+      }
+      if (b) { e.preventDefault(); b.click(); }
+    }
     // after a mouse click, a button shouldn't keep the focus (so Space doesn't repeat the last click)
     document.getElementById("modal-body").addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("button"); if (b && e.detail > 0) setTimeout(() => b.blur(), 0); });
 
@@ -2374,6 +2394,7 @@ ACM.Game = (function () {
           return;
         }
         if (k === " ") { modalSpace(e); return; }
+        if (k === "Enter") { modalEnter(e); return; }
         {
           const lk2 = k.toLowerCase(), body = document.getElementById("modal-body");
           const opts = Array.from(body.querySelectorAll(".quiz-opt-btn")).filter((b) => !b.disabled);

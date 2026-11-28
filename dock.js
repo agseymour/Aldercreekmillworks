@@ -77,5 +77,5 @@ ACM.Dock = (function () {
     }, 2700);
   }
 
-  return { open, launched };
+  return { open, launched, voyage };
 })();
