@@ -5,6 +5,28 @@ ACM.ArtInteriors = (function () {
   const T = 32;
   const R = (c, col, x, y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
   const WOOD = "#a9774a", WOOD_D = "#6b4423", WOOD_L = "#c9a06a", WOOD_DD = "#4a2f18";
+  const hsh = (x, y, s) => (ACM.Map ? ACM.Map.hash(x, y, s) : ((Math.sin(x * 12.9898 + y * 78.233 + s) * 43758.5453) % 1 + 1) % 1);
+  const hexA = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const mixA = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  /* 6 tones, cool darks and warm lights */
+  const toneCache = {};
+  function tones(hex) {
+    if (toneCache[hex]) return toneCache[hex];
+    const b = hexA(hex), dk = (f) => mixA([b[0] * f, b[1] * f, b[2] * f], [24, 26, 52], (1 - f) * 0.45), lt = (t) => mixA(b, [255, 246, 214], t);
+    return (toneCache[hex] = [dk(0.45), dk(0.62), dk(0.8), b, lt(0.16), lt(0.34)]);
+  }
+  /* per-pixel paint of a rectangle on an untransformed canvas */
+  function pixI(c, x0, y0, w, h, fn) {
+    x0 = Math.round(x0); y0 = Math.round(y0); w = Math.round(w); h = Math.round(h);
+    const cx0 = Math.max(0, x0), cy0 = Math.max(0, y0), cx1 = Math.min(c.canvas.width, x0 + w), cy1 = Math.min(c.canvas.height, y0 + h);
+    if (cx1 <= cx0 || cy1 <= cy0) return;
+    const img = c.getImageData(cx0, cy0, cx1 - cx0, cy1 - cy0), d = img.data, iw = cx1 - cx0;
+    for (let y = cy0; y < cy1; y++) for (let x = cx0; x < cx1; x++) {
+      const col = fn(x, y); if (!col) continue;
+      const i = ((y - cy0) * iw + (x - cx0)) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+    c.putImageData(img, cx0, cy0);
+  }
 
   function windowColors(hour) {
     if (hour >= 7.5 && hour < 17.5) return ["#a9d6f2", "#d8eefb"];
@@ -14,51 +36,116 @@ ACM.ArtInteriors = (function () {
   }
 
   function drawFloor(c, def, w, h) {
-    for (let y = 2; y < h; y++) for (let x = 0; x < w; x++) {
-      const px = x * T, py = y * T;
-      if (def.floor === "tile") {
-        R(c, (x + y) % 2 ? "#e4d9c0" : "#d6c9aa", px, py, T, T);
-        R(c, "rgba(0,0,0,0.06)", px, py, T, 1); R(c, "rgba(0,0,0,0.06)", px, py, 1, T);
-      } else if (def.floor === "dirt") {
-        R(c, "#8b6b45", px, py, T, T);
-        R(c, "#7a5c39", px + ((x * 7 + y * 3) % 20), py + ((x * 5 + y * 11) % 22), 6, 3);
-      } else {
-        R(c, (y % 2) ? "#b88a58" : "#c19564", px, py, T, T);
-        R(c, "rgba(60,35,15,0.35)", px, py + 15, T, 1);
-        R(c, "rgba(60,35,15,0.25)", px + ((x * 13 + y * 7) % 24) + 4, py, 1, 15);
-        R(c, "rgba(60,35,15,0.25)", px + ((x * 5 + y * 17) % 24) + 4, py + 16, 1, 16);
-      }
+    const W = w * T, H = h * T;
+    if (def.floor === "tile") {
+      const A = tones("#e4d9c0"), B = tones("#d2c4a2");
+      pixI(c, 0, 2 * T, W, H - 2 * T, (x, y) => {
+        const lx = x % 16, ly = y % 16, P = ((x >> 4) + (y >> 4)) % 2 ? A : B;
+        if (lx === 0 || ly === 0) return tones("#b8aa8a")[2];                                   // grout
+        if (lx === 1 || ly === 1) return P[4];
+        if (lx === 15 || ly === 15) return P[2];
+        return (lx + ly) % 13 === 0 && lx < 9 ? P[5] : P[hsh(x, y, 601) > 0.92 ? 2 : 3];      // glaze sheen
+      });
+    } else if (def.floor === "dirt") {
+      const D = tones("#8b6b45");
+      pixI(c, 0, 2 * T, W, H - 2 * T, (x, y) => {
+        let t = 3 + (hsh(x >> 3, y >> 3, 602) > 0.6 ? 1 : 0) - (hsh(x >> 2, y >> 2, 603) < 0.25 ? 1 : 0);
+        const pb = hsh(x >> 1, y >> 1, 604); if (pb > 0.975) t = 5; else if (pb > 0.955) t = 1;
+        return D[t];
+      });
+    } else {
+      // planks, 8px wide boards running across the room with staggered butt joints, grain, nail heads
+      const P = tones("#bb8c5a");
+      pixI(c, 0, 2 * T, W, H - 2 * T, (x, y) => {
+        const row = Math.floor(y / 8), by = y % 8, off = Math.floor(hsh(row, 0, 605) * 48), bx = (x + off) % 48;
+        if (by === 7) return P[1];
+        if (bx === 0) return P[1];
+        if ((bx === 3 || bx === 44) && by === 3) return P[1];                                  // nails
+        let t = by === 0 ? 4 : 3;
+        if (hsh(Math.floor((x + off) / 48), row, 606) > 0.7) t = by === 0 ? 4 : 2;             // a darker board here and there
+        if (t >= 2 && hsh(x >> 2, y, 607 + row) > 0.92) t--;
+        return P[t];
+      });
     }
   }
 
   function drawWalls(c, def, w, h, hour) {
-    // back wall
-    R(c, def.wall, 0, 0, w * T, 2 * T);
-    for (let x = 0; x < w; x++) { R(c, "rgba(0,0,0,0.08)", x * T, 0, 1, 2 * T); }
-    R(c, "rgba(255,255,255,0.08)", 0, 0, w * T, 3);
-    R(c, def.wallTrim, 0, 2 * T - 8, w * T, 4);
-    R(c, "rgba(0,0,0,0.25)", 0, 2 * T - 4, w * T, 4);
-    // windows
-    const [g1, g2] = windowColors(hour);
+    const W = w * T, H = h * T, Wl = tones(def.wall), Tr = tones(def.wallTrim), Wd = tones("#7a5232"), Dk = tones(WOOD_DD);
+    // back wall: textured plaster above a wood wainscot with a trim rail
+    pixI(c, 0, 0, W, 2 * T, (x, y) => {
+      if (y >= 2 * T - 4) return Dk[y === 2 * T - 4 ? 2 : 1];                                  // baseboard shadow
+      if (y >= 2 * T - 8) return Tr[y === 2 * T - 8 ? 5 : 3];                                   // baseboard
+      if (y >= 2 * T - 26) {                                                                     // wainscot
+        const bx = x % 10;
+        if (y === 2 * T - 26) return Tr[4];
+        if (y === 2 * T - 25) return Tr[2];
+        return Wd[bx === 0 ? 1 : bx === 1 ? 4 : hsh(x, y >> 2, 610) > 0.86 ? 2 : 3];
+      }
+      let t = 3 + (hsh(x >> 3, y >> 2, 611) > 0.9 ? 1 : 0) - (hsh(x, y, 612) < 0.025 ? 1 : 0);
+      if (y < 3) t = 4;
+      return Wl[t];
+    });
+    // windows, coloured by the time of day
+    const [g1, g2] = windowColors(hour), G1 = hexA(g1), G2 = hexA(g2);
     (def.windows || []).forEach((wx) => {
       const x = wx * T + 4, y = 10;
-      R(c, WOOD_DD, x - 3, y - 3, 30, 38);
-      R(c, g1, x, y, 24, 32); R(c, g2, x, y, 24, 14);
-      R(c, WOOD_DD, x + 11, y, 2, 32); R(c, WOOD_DD, x, y + 15, 24, 2);
-      R(c, def.wallTrim, x - 4, y + 34, 32, 3);
+      pixI(c, x - 3, y - 3, 30, 38, (px, py) => {
+        const lx = px - x, ly = py - y;
+        if (lx < 0 || ly < 0 || lx >= 24 || ly >= 32) return Dk[lx < 0 && ly >= 0 ? 4 : ly < 0 ? 5 : 1];   // frame
+        if (lx === 11 || lx === 12 || ly === 15 || ly === 16) return Dk[lx === 11 || ly === 15 ? 4 : 2];
+        let col = mixA(G2, G1, Math.min(1, ly / 26));
+        if ((lx + ly) % 10 === 0 || ((lx + ly) % 10 === 1 && ly < 16)) col = mixA(col, [255, 255, 255], 0.5);
+        if (lx === 0 || ly === 0 || ly === 17 || lx === 13) col = mixA(col, [0, 0, 0], 0.15);
+        return col;
+      });
+      pixI(c, x - 4, y + 34, 32, 3, (px, py) => Tr[py === y + 34 ? 5 : py === y + 35 ? 3 : 1]);
     });
-    // side walls and front wall
-    R(c, WOOD_DD, 0, 2 * T, 6, (h - 2) * T);
-    R(c, WOOD_DD, w * T - 6, 2 * T, 6, (h - 2) * T);
-    R(c, "rgba(0,0,0,0.18)", 6, 2 * T, 8, (h - 2) * T);
-    R(c, "rgba(0,0,0,0.18)", w * T - 14, 2 * T, 8, (h - 2) * T);
+    // side walls (plank posts) and the soft shadow they cast on the floor
+    pixI(c, 0, 2 * T, 6, H - 2 * T, (x) => Dk[x === 5 ? 4 : x === 0 ? 0 : 2]);
+    pixI(c, W - 6, 2 * T, 6, H - 2 * T, (x) => Dk[x === W - 6 ? 1 : x === W - 1 ? 0 : 2]);
+    const gL = c.createLinearGradient(6, 0, 22, 0); gL.addColorStop(0, "rgba(20,12,30,0.32)"); gL.addColorStop(1, "rgba(20,12,30,0)");
+    c.fillStyle = gL; c.fillRect(6, 2 * T, 16, H - 2 * T);
+    const gR = c.createLinearGradient(W - 6, 0, W - 22, 0); gR.addColorStop(0, "rgba(20,12,30,0.32)"); gR.addColorStop(1, "rgba(20,12,30,0)");
+    c.fillStyle = gR; c.fillRect(W - 22, 2 * T, 16, H - 2 * T);
+    const gT = c.createLinearGradient(0, 2 * T, 0, 2 * T + 18); gT.addColorStop(0, "rgba(20,12,30,0.3)"); gT.addColorStop(1, "rgba(20,12,30,0)");
+    c.fillStyle = gT; c.fillRect(6, 2 * T, W - 12, 18);
+    // front wall
     const fy = (h - 1) * T;
-    for (let x = 0; x < w; x++) { if (x === def.exit) continue; R(c, def.wall, x * T, fy + 8, T, T - 8); R(c, def.wallTrim, x * T, fy + 8, T, 3); R(c, "rgba(0,0,0,0.25)", x * T, fy + 11, T, 3); }
-    // door
+    for (let x = 0; x < w; x++) {
+      if (x === def.exit) continue;
+      pixI(c, x * T, fy + 8, T, T - 8, (px, py) => {
+        const ly = py - (fy + 8);
+        if (ly < 3) return Tr[ly === 0 ? 5 : ly === 1 ? 4 : 2];
+        if (ly < 6) return Dk[1];
+        return Wl[hsh(px >> 2, py >> 2, 613) > 0.8 ? 2 : 3];
+      });
+    }
+    // door: daylight spilling in, framed
     const dx = def.exit * T;
     R(c, "#e8d49a", dx + 2, fy + 8, T - 4, T - 8);
     R(c, "rgba(255,240,170,0.5)", dx + 4, fy + 6, T - 8, T - 6);
-    R(c, WOOD_DD, dx - 2, fy + 4, 4, T - 4); R(c, WOOD_DD, dx + T - 2, fy + 4, 4, T - 4); R(c, WOOD_DD, dx - 2, fy + 2, T + 4, 4);
+    pixI(c, dx - 2, fy + 2, T + 4, 4, (px, py) => Dk[py === fy + 2 ? 4 : 2]);
+    pixI(c, dx - 2, fy + 4, 4, T - 4, (px) => Dk[px === dx - 2 ? 4 : 1]);
+    pixI(c, dx + T - 2, fy + 4, 4, T - 4, (px) => Dk[px === dx + T - 2 ? 3 : 0]);
+  }
+
+  /* sunlight falling through each window onto the floor: warm white by day, amber in the evening, pink at dawn */
+  function windowLight(c, def, hour) {
+    const col = hour >= 7.5 && hour < 17.5 ? "255,246,214" : hour >= 17.5 && hour < 20 ? "255,176,96" : hour >= 5.5 && hour < 7.5 ? "255,196,176" : null;
+    if (!col) return;
+    const slant = hour < 12 ? 10 : -10;
+    c.save(); c.globalCompositeOperation = "lighter";
+    (def.windows || []).forEach((wx) => {
+      const x = wx * T + 4, y0 = 2 * T, len = 2.2 * T;
+      const g = c.createLinearGradient(0, y0, 0, y0 + len); g.addColorStop(0, "rgba(" + col + ",0.22)"); g.addColorStop(1, "rgba(" + col + ",0)");
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(x, y0); c.lineTo(x + 24, y0); c.lineTo(x + 24 + slant * 2.2, y0 + len); c.lineTo(x + slant * 2.2, y0 + len); c.closePath(); c.fill();
+      // the muntin cross shows as darker bars in the patch
+      c.globalCompositeOperation = "source-over"; c.fillStyle = "rgba(40,24,10,0.08)";
+      c.beginPath(); c.moveTo(x + 11, y0); c.lineTo(x + 13, y0); c.lineTo(x + 13 + slant * 2.2, y0 + len); c.lineTo(x + 11 + slant * 2.2, y0 + len); c.closePath(); c.fill();
+      c.globalCompositeOperation = "lighter";
+    });
+    c.restore();
   }
 
   function shelfItems(c, o, kind) {
@@ -99,10 +186,39 @@ ACM.ArtInteriors = (function () {
     }
   }
 
+  /* Furniture is painted once into a sprite, run through the shared finishing pass (light falloff, bevels,
+     hue-shifted shading, tinted outline) and reused; the saw machine keeps drawing live because its blade spins. */
+  const objCache = new WeakMap(), PADX = 20, PADT = 28, PADB = 14;
   function drawObject(c, o, tick) {
+    if (o.t === "sawmachine" || o.t === "rug" || !ACM.Icons || !ACM.Icons.finish) return paintObject(c, o, tick);
+    const sig = (o.fix && ACM.Repairs ? (ACM.Repairs.fixed(o.fix) ? "f" : "b") : "-");
+    let e = objCache.get(o);
+    if (!e || e.sig !== sig) {
+      const cv = document.createElement("canvas"); cv.width = o.w * T + PADX * 2; cv.height = o.h * T + PADT + PADB;
+      const cx = cv.getContext("2d"); cx.imageSmoothingEnabled = false;
+      cx.translate(PADX - o.x * T, PADT - o.y * T);
+      paintObject(cx, o, 0);
+      e = { sig, cv: ACM.Icons.finish(cv) };
+      objCache.set(o, e);
+    }
+    c.drawImage(e.cv, o.x * T - PADX, o.y * T - PADT);
+  }
+
+  function paintObject(c, o, tick) {
     const x = o.x * T, y = o.y * T, w = o.w * T, h = o.h * T;
     switch (o.t) {
-      case "rug": R(c, o.c || "#8a2f2f", x, y, w, h); R(c, "rgba(255,255,255,0.15)", x + 3, y + 3, w - 6, 2); R(c, "rgba(255,255,255,0.15)", x + 3, y + h - 5, w - 6, 2); R(c, "rgba(255,255,255,0.12)", x + 8, y + 8, w - 16, h - 16); R(c, o.c || "#8a2f2f", x + 10, y + 10, w - 20, h - 20); break;
+      case "rug": {
+        // woven rug: border, inner band, weave texture and fringe
+        const Rg = tones(o.c || "#8a2f2f");
+        pixI(c, x, y, w, h, (px, py) => {
+          const lx = px - x, ly = py - y, edge = Math.min(lx, ly, w - 1 - lx, h - 1 - ly), weave = ((px + (py >> 1)) & 1);
+          if ((ly === 0 || ly === h - 1) && lx % 3 === 0) return Rg[5];                            // fringe
+          if (edge < 3) return Rg[1 + weave];
+          if (edge === 6 || edge === 7) return Rg[4 + (((lx + ly) >> 2) & 1) * 0];
+          if (edge < 10) return Rg[2];
+          return Rg[3 - (weave && hsh(px, py, 614) > 0.6 ? 1 : 0) + (hsh(px >> 2, py >> 2, 615) > 0.9 ? 1 : 0)];
+        });
+        break; }
       case "counter":
         R(c, "rgba(0,0,0,0.2)", x + 2, y + h - 2, w, 5);
         R(c, WOOD_D, x, y + 6, w, h - 6); R(c, WOOD, x, y + 6, w, 4);
@@ -169,6 +285,7 @@ ACM.ArtInteriors = (function () {
     c.imageSmoothingEnabled = false;
     drawFloor(c, def, def.w, def.h);
     drawWalls(c, def, def.w, def.h, hour);
+    windowLight(c, def, hour);
     // flat decor first (rugs); wall-mounted items too
     def.objs.forEach((o) => { if (o.t === "rug") drawObject(c, o, 0); });
   }

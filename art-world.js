@@ -106,16 +106,25 @@ ACM.ArtWorld = (function () {
       return;
     }
     if (t === TYPE.BRIDGE) {
-      R(c, p.water, x, y, T, T);
-      R(c, "#a8794a", x, y, T, T);
-      for (let i = 0; i < T; i += 8) {
-        R(c, i % 16 ? "#b98a56" : "#a37244", x + i, y, 8, T);
-        R(c, "#6e4a2a", x + i, y, 1, T);
-      }
+      // deck planks with gaps, grain and nails; heavy rails with posts on the open sides
+      const D = ramp5("#6e4a2a", "#a8794a", "#c9a06a"), Rl = ramp5("#3a2414", "#5a3a22", "#7e5632");
       const top = tileT(tx, ty - 1) !== TYPE.BRIDGE, bot = tileT(tx, ty + 1) !== TYPE.BRIDGE;
-      if (top) { R(c, "#5a3a22", x, y, T, 7); R(c, "#7e5632", x, y, T, 2); R(c, "#3a2414", x + 12, y, 5, 9); }
-      if (bot) { R(c, "#5a3a22", x, y + T - 7, T, 7); R(c, "#7e5632", x, y + T - 7, T, 2); R(c, "#3a2414", x + 12, y + T - 9, 5, 9); R(c, "rgba(0,0,0,0.25)", x, y + T, T, 0); }
-      if (season === "Winter") { R(c, "#f2f7fb", x, y + (top ? 7 : 0), T, 3); }
+      const px1 = (col, xx, yy) => { c.fillStyle = "rgb(" + (col[0] | 0) + "," + (col[1] | 0) + "," + (col[2] | 0) + ")"; c.fillRect(x + xx, y + yy, 1, 1); };
+      for (let yy = 0; yy < T; yy++) for (let xx = 0; xx < T; xx++) {
+        const bx = (x + xx) % 8, k = Math.floor((x + xx) / 8);
+        let tn = bx === 0 ? 0 : bx === 1 ? 3 : bx === 7 ? 1 : 2;
+        if (tn === 2 && hash(x + xx, (y + yy) >> 2, 520 + k) > 0.84) tn = 1;
+        if (tn === 2 && hash(k, ty, 521) > 0.8) tn = 3;                 // a newer, paler plank here and there
+        if ((yy === 9 || yy === 22) && bx === 4) { px1([196, 200, 206], xx, yy); continue; }
+        px1(D[tn], xx, yy);
+      }
+      const rail = (ry) => {
+        for (let yy = 0; yy < 7; yy++) for (let xx = 0; xx < T; xx++) px1(Rl[yy === 0 ? 4 : yy === 1 ? 3 : yy === 6 ? 0 : (hash(x + xx >> 2, yy, 522) > 0.85 ? 1 : 2)], xx, ry + yy);
+        for (let yy = -2; yy < 9; yy++) for (let xx = 12; xx < 17; xx++) if (ry + yy >= 0 && ry + yy < T) px1(Rl[xx === 12 ? 3 : xx === 16 ? 0 : yy < 0 ? 4 : 1], xx, ry + yy);
+      };
+      if (top) rail(0);
+      if (bot) { rail(T - 7); R(c, "rgba(0,0,0,0.25)", x, y + T - 1, T, 1); }
+      if (season === "Winter") { R(c, "#f2f7fb", x, y + (top ? 7 : 0), T, 2); R(c, "#d6e3ee", x, y + (top ? 9 : 2), T, 1); if (top) R(c, "#f2f7fb", x, y, T, 1); }
       return;
     }
     if (t === TYPE.COBBLE) {
@@ -156,71 +165,98 @@ ACM.ArtWorld = (function () {
     }
   }
 
+  /* per-pixel helper for cached canvases: fn(x, y) -> [r,g,b] | null, in the context's translated space */
+  function pixW(c, x0, y0, w, h, fn) {
+    const m = c.getTransform(), X = Math.round(x0 + m.e), Y = Math.round(y0 + m.f);
+    const cx0 = Math.max(0, X), cy0 = Math.max(0, Y), cx1 = Math.min(c.canvas.width, X + w), cy1 = Math.min(c.canvas.height, Y + h);
+    if (cx1 <= cx0 || cy1 <= cy0) return;
+    const img = c.getImageData(cx0, cy0, cx1 - cx0, cy1 - cy0), d = img.data, iw = cx1 - cx0;
+    for (let yy = cy0; yy < cy1; yy++) for (let xx = cx0; xx < cx1; xx++) {
+      const col = fn(xx - m.e, yy - m.f); if (!col) continue;
+      const i = ((yy - cy0) * iw + (xx - cx0)) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+    c.putImageData(img, cx0, cy0);
+  }
+  const PL = () => RMP("#8a5d37"), BM = () => RMP("#4d321d");
+  // board-and-batten planks: gap, lit edge, grain, the odd knot
+  const plankPx = (x, y, P) => {
+    const bx = ((x % 8) + 8) % 8, k = Math.floor(x / 8);
+    let t = bx === 0 ? 0 : bx === 1 ? 3 : bx === 7 ? 1 : 2;
+    if (t === 2 && hash(x, y >> 2, 530) > 0.86) t = 1;
+    if (t === 2 && hash(k, y >> 3, 531) > 0.97) t = 0;
+    return P[t];
+  };
+  const beamPx = (x, y, y0, h, P) => { const r = y - y0; return P[r === 0 ? 4 : r === 1 ? 3 : r === h - 1 ? 0 : hash(x >> 2, r, 532) > 0.85 ? 1 : 2]; };
+  function glassPx(lx, ly, w, h) {
+    const t = ly / h, g = (lx + ly) % 9 === 0;
+    return g ? [236, 246, 252] : [Math.round(200 - 110 * t), Math.round(228 - 90 * t), Math.round(240 - 70 * t)];
+  }
+
   function drawWallTile(c, w, p) {
-    const x = w.tx * T, y = w.ty * T;
-    const plank = "#8a5d37", dark = "#5c3b22", light = "#b3834f";
+    const x = w.tx * T, y = w.ty * T, Pp = PL(), Pb = BM(), win = p === "Winter";
     if (w.kind === "north") {
-      R(c, "#3d2616", x, y, T, T);
-      R(c, "#4d321d", x, y, T, 10);
-      R(c, "#2d1b0f", x, y + 10, T, 3);
-      R(c, "#6b4a2c", x, y + 13, T, 19);
-      for (let i = 0; i < T; i += 8) R(c, dark, x + i, y + 13, 1, 19);
-      if (p === "Winter") R(c, "#eef5fa", x, y, T, 4);
+      pixW(c, x, y, T, T, (px, py) => {
+        const r = py - y;
+        if (r < 10) return beamPx(px, py, y, 10, Pb);
+        if (r < 13) return RMP("#2d1b0f")[r === 10 ? 1 : 0];
+        return plankPx(px, py, RMP("#6b4a2c"));
+      });
+      if (win) { R(c, "#eef5fa", x, y, T, 3); R(c, "#d6e3ee", x, y + 3, T, 1); }
     } else if (w.kind === "north2") {
-      R(c, plank, x, y, T, T);
-      for (let i = 0; i < T; i += 8) { R(c, i % 16 ? light : plank, x + i, y, 8, T - 8); R(c, dark, x + i, y, 1, T - 8); }
-      R(c, "#4d321d", x, y + T - 9, T, 9);
-      R(c, "#6b4a2c", x, y + T - 9, T, 2);
-      R(c, "rgba(0,0,0,0.18)", x, y, T, 3);
-      if ([9, 10, 19, 20].includes(w.tx)) {
-        const wx = x + (w.tx % 2 ? 2 : 0);
-        R(c, "#e6cf9b", x + 3, y + 2, 26, 18);
-        R(c, "#9fcbe0", x + 5, y + 4, 22, 14);
-        R(c, "#cfe9f5", x + 5, y + 4, 22, 5);
-        R(c, "#e6cf9b", x + 15, y + 4, 2, 14);
-        R(c, "#e6cf9b", x + 5, y + 10, 22, 2);
-      }
+      const glass = [9, 10, 19, 20].includes(w.tx);
+      pixW(c, x, y, T, T, (px, py) => {
+        const r = py - y, lx = px - x;
+        if (r >= T - 9) return beamPx(px, py, y + T - 9, 9, Pb);
+        if (glass && lx >= 3 && lx < 29 && r >= 2 && r < 20) {
+          const fr = RMP("#e6cf9b");
+          if (lx === 3 || r === 2) return fr[4];
+          if (lx === 28 || r === 19) return fr[1];
+          if (lx < 5 || lx >= 27 || r < 4 || r >= 18 || lx === 15 || lx === 16 || r === 10 || r === 11) return fr[lx === 15 || r === 10 ? 3 : 2];
+          return glassPx(lx - 5, r - 4, 22, 14);
+        }
+        const col = plankPx(px, py, Pp);
+        return r < 3 ? col.map((v) => v * 0.8) : col;
+      });
     } else if (w.kind === "south") {
-      R(c, plank, x, y, T, T);
-      for (let i = 0; i < T; i += 8) { R(c, i % 16 ? light : plank, x + i, y + 6, 8, T - 6); R(c, dark, x + i, y + 6, 1, T - 6); }
-      R(c, "#4d321d", x, y, T, 9);
-      R(c, "#2d1b0f", x, y + 9, T, 2);
-      R(c, "#4d321d", x, y + T - 6, T, 6);
-      if (w.post) R(c, "#3d2616", x + (w.tx === 14 ? T - 8 : 0), y, 8, T);
-      if (p === "Winter") R(c, "#eef5fa", x, y, T, 3);
-      if (w.tx % 4 === 1 && !w.post && (w.tx < 12 || w.tx > 19)) {
-        R(c, "#e6cf9b", x + 3, y + 11, 26, 14);
-        R(c, "#9fcbe0", x + 5, y + 13, 22, 10);
-        R(c, "#e6cf9b", x + 15, y + 13, 2, 10);
-      }
-    } else if (w.kind === "west") {
-      R(c, "#3d2616", x, y, 10, T);
-      R(c, plank, x + 10, y, T - 10, T);
-      for (let i = 0; i < T; i += 8) R(c, dark, x + 10, y + i + 7, T - 10, 1);
-      R(c, "rgba(0,0,0,0.2)", x + 10, y, 4, T);
-    } else if (w.kind === "east") {
-      R(c, "#3d2616", x + T - 10, y, 10, T);
-      R(c, plank, x, y, T - 10, T);
-      for (let i = 0; i < T; i += 8) R(c, dark, x, y + i + 7, T - 10, 1);
-      R(c, "rgba(0,0,0,0.2)", x + T - 14, y, 4, T);
+      const glass = w.tx % 4 === 1 && !w.post && (w.tx < 12 || w.tx > 19);
+      pixW(c, x, y, T, T, (px, py) => {
+        const r = py - y, lx = px - x;
+        if (r < 9) return beamPx(px, py, y, 9, Pb);
+        if (r < 11) return RMP("#2d1b0f")[r === 9 ? 1 : 0];
+        if (r >= T - 6) return beamPx(px, py, y + T - 6, 6, Pb);
+        if (w.post && (w.tx === 14 ? lx >= T - 8 : lx < 8)) return RMP("#3d2616")[w.tx === 14 ? (lx === T - 8 ? 3 : 2) : (lx === 7 ? 0 : 2)];
+        if (glass && lx >= 3 && lx < 29 && r >= 11 && r < 25) {
+          const fr = RMP("#e6cf9b");
+          if (lx < 5 || lx >= 27 || r < 13 || r >= 23 || lx === 15 || lx === 16) return fr[lx === 3 || r === 11 ? 4 : lx === 28 || r === 24 ? 1 : 2];
+          return glassPx(lx - 5, r - 13, 22, 10);
+        }
+        return plankPx(px, py, Pp);
+      });
+      if (win) { R(c, "#eef5fa", x, y, T, 2); R(c, "#d6e3ee", x, y + 2, T, 1); }
+    } else if (w.kind === "west" || w.kind === "east") {
+      const west = w.kind === "west";
+      pixW(c, x, y, T, T, (px, py) => {
+        const lx = px - x;
+        const inPost = west ? lx < 10 : lx >= T - 10;
+        if (inPost) { const q = west ? lx : T - 1 - lx; return RMP("#3d2616")[q === 0 ? 0 : q === 9 ? (west ? 1 : 3) : q < 3 ? 1 : 2]; }
+        // horizontal siding on the side walls, lit from above
+        const r = (py - y) % 8;
+        let t = r === 7 ? 0 : r === 0 ? 3 : 2;
+        if (t === 2 && hash(px >> 2, py, 533) > 0.86) t = 1;
+        const col = Pp[t];
+        const sd = west ? lx - 10 : T - 10 - lx;
+        return sd < 4 ? col.map((v) => v * (0.72 + sd * 0.06)) : col;
+      });
     }
   }
 
   /* extra ground detail: light/dark meadow patches, grass tufts, flower clumps, pebbles, moss on cobbles, seasonal litter */
-  function dressGround(c, season, p) {
+  function dressGround(c, season, p, tx0, ty0, tx1, ty1) {
     const hs = M.hash, Wd = M.W, G = TYPE.GRASS;
     const flowerCols = season === "Spring" ? ["#ff8fb3", "#fff3b0", "#ffffff", "#c7a6ff", "#ffd447"] : season === "Summer" ? ["#ffd447", "#ff7a6b", "#ffffff", "#7ec8ff"] : season === "Autumn" ? ["#e8a23a", "#c0562f", "#d9b36a"] : ["#dfeaf3"];
-    for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < Wd; tx++) {
+    for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) {
       const t = M.tiles[ty * Wd + tx], x = tx * T, y = ty * T;
       if (t === G) {
-        // soft round meadow patches so the lawn isn't one flat tone
-        const pv = hs(tx, ty, 71);
-        if (pv < 0.05 || pv > 0.95) {
-          const r = 40 + hs(tx, ty, 72) * 50, cx = x + 16, cy = y + 16, light = pv < 0.5;
-          const g = c.createRadialGradient(cx, cy, 2, cx, cy, r);
-          g.addColorStop(0, light ? "rgba(255,255,190,0.10)" : "rgba(10,70,30,0.11)"); g.addColorStop(1, "rgba(0,0,0,0)");
-          c.fillStyle = g; c.fillRect(cx - r, cy - r, r * 2, r * 2);
-        }
         // grass tufts: three short blades
         for (let k = 0; k < 3; k++) {
           if (hs(tx, ty, 80 + k) > 0.34) continue;
@@ -251,16 +287,173 @@ ACM.ArtWorld = (function () {
     }
   }
 
+  /* ---------------- per-pixel ground ----------------
+     Grass, path, sand, cobble and water are painted pixel by pixel from world-space noise, so patches
+     flow across tile borders and the edges between materials are organic instead of tile-shaped.
+     Bridges, the workshop floor and scorched ground keep their tile drawings on top. */
+  function noiseField(cw, ch, seed) {
+    const f = new Float32Array(cw * ch);
+    for (let i = 0; i < f.length; i++) f[i] = hash(i % cw, (i / cw) | 0, seed);
+    return f;
+  }
+  function sampler(field, cw, ch, cell) {
+    return (px, py) => {
+      const fx = px / cell, fy = py / cell, x0 = Math.floor(fx), y0 = Math.floor(fy);
+      let u = fx - x0, v = fy - y0; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+      const xa = Math.min(cw - 1, x0), xb = Math.min(cw - 1, x0 + 1), ya = Math.min(ch - 1, y0), yb = Math.min(ch - 1, y0 + 1);
+      const a = field[ya * cw + xa], b = field[ya * cw + xb], c = field[yb * cw + xa], d = field[yb * cw + xb];
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    };
+  }
+
+  let fields = null;
+  function paintGroundPixels(c, season, p, tx0, ty0, tx1, ty1) {
+    const PW = W * T, PH = H * T, RW0 = (tx1 - tx0) * T, RH0 = (ty1 - ty0) * T, OX = tx0 * T, OY = ty0 * T;
+    const img = c.createImageData(RW0, RH0), D = img.data;
+    if (!fields) fields = {
+      big: sampler(noiseField(PW / 96 + 2, PH / 96 + 2, 301), PW / 96 + 2, PH / 96 + 2, 96),
+      mid: sampler(noiseField(PW / 24 + 2, PH / 24 + 2, 302), PW / 24 + 2, PH / 24 + 2, 24),
+      sml: sampler(noiseField(PW / 6 + 2, PH / 6 + 2, 303), PW / 6 + 2, PH / 6 + 2, 6)
+    };
+    const { big, mid, sml } = fields;
+    const RG = season === "Winter" ? [hx("#a9bccd"), hx(p.dark), hx(p.grass), hx(p.alt), hx("#f6fafd")] : ramp5(p.dark, p.grass, p.alt), RP = ramp5(p.pathD, p.path, shade(p.path, 0.18));
+    const RS = ramp5(shade(p.sand, -0.22), p.sand, shade(p.sand, 0.16)), RC = ramp5(shade(p.cobble, -0.32), p.cobble, shade(p.cobble, 0.22));
+    const RW = ramp5(p.waterD, p.water, p.waterL), WET = hx(shade(p.sand, -0.28));
+    const winter = season === "Winter";
+    const put = (i, col) => { D[i] = col[0]; D[i + 1] = col[1]; D[i + 2] = col[2]; D[i + 3] = 255; };
+    const q = (l, x, y) => { const b = (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.47) * 0.5; return Math.max(0, Math.min(4, Math.floor(l * 4.6 + b))); };
+    const G = TYPE.GRASS, WA = TYPE.WATER, BR = TYPE.BRIDGE;
+    // distance (px) from a pixel to the nearest neighbouring tile that matches pred
+    const distTo = (tx, ty, lx, ly, pred) => {
+      let d = 99;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        if (!pred(tileT(tx + dx, ty + dy))) continue;
+        const ax = dx < 0 ? lx + 0.5 : dx > 0 ? T - lx - 0.5 : 0, ay = dy < 0 ? ly + 0.5 : dy > 0 ? T - ly - 0.5 : 0;
+        const v = dx && dy ? Math.hypot(ax, ay) : dx ? ax : ay;
+        if (v < d) d = v;
+      }
+      return d;
+    };
+    const isGrass = (t) => t === G, notWater = (t) => t !== WA && t !== BR, isWater = (t) => t === WA || t === BR;
+
+    for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) {
+      const t = tileT(tx, ty);
+      if (t === TYPE.FLOOR || t === TYPE.SCORCH || t === BR) continue;    // drawn by drawTile
+      const nearGrass = t !== G && t !== WA && [[0, -1], [0, 1], [-1, 0], [1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => tileT(tx + dx, ty + dy) === G);
+      const nearWater = t !== WA && [[0, -1], [0, 1], [-1, 0], [1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => isWater(tileT(tx + dx, ty + dy)));
+      const nearBank = t === WA && [[0, -1], [0, 1], [-1, 0], [1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([dx, dy]) => notWater(tileT(tx + dx, ty + dy)));
+      for (let ly = 0; ly < T; ly++) for (let lx = 0; lx < T; lx++) {
+        const px = tx * T + lx, py = ty * T + ly, i = ((py - OY) * RW0 + (px - OX)) * 4;
+        let mat = t;
+        if (nearGrass) {
+          // grass creeps over the edge along a ragged line
+          const dg = distTo(tx, ty, lx, ly, isGrass), reach = 2 + sml(px, py) * 6 + (hash(px >> 1, py >> 1, 304) < 0.2 ? 2 : 0);
+          if (dg < reach) mat = G;
+        }
+        if (mat === G) {
+          const amp = winter ? 0.45 : 1;
+          let l = 0.5 + ((big(px, py) - 0.5) * 0.5 + (mid(px, py) - 0.5) * 0.3 + (sml(px, py) - 0.5) * 0.12) * amp;
+          // short grass blades: a light tip with a dark root under it (sparse, so the lawn stays calm)
+          const bs = hash(px, (py + ((px * 7) & 3)) >> 2, 305);
+          if (bs > 0.94) l += (((py + ((px * 7) & 3)) & 3) === 0 ? 0.2 : 0.07) * amp;
+          else if (bs < 0.035) l -= 0.15 * amp;
+          if (t !== G) l -= 0.08;                       // fringe a touch darker where it overhangs
+          l = Math.max(0.2, Math.min(0.84, l));
+          // organic (noise) rather than ordered dithering, so big patches don't show a checkerboard
+          put(i, RG[Math.max(0, Math.min(4, Math.floor(l * 4.6 + (hash(px >> 1, py, 320) - 0.5) * 0.45)))]);
+          continue;
+        }
+        if (mat === TYPE.PATH) {
+          let l = 0.5 + (mid(px, py) - 0.5) * 0.5 + (hash(px, py, 306) - 0.5) * 0.18;
+          const pb = hash(px >> 1, py >> 1, 307);
+          if (pb > 0.975) l += 0.35; else if (pb > 0.955) l -= 0.3;        // pebbles and pits
+          if (nearGrass && distTo(tx, ty, lx, ly, isGrass) < 9) l -= 0.12;   // packed edge
+          put(i, RP[q(l, px, py)]);
+          continue;
+        }
+        if (mat === TYPE.SAND) {
+          let l = 0.52 + (mid(px, py) - 0.5) * 0.35 + (hash(px, py, 308) - 0.5) * 0.2;
+          l += Math.sin(px * 0.12 + py * 0.55 + mid(px, py) * 7) * 0.08;      // wind ripples
+          const dw = nearWater ? distTo(tx, ty, lx, ly, isWater) : 99;
+          if (dw < 6 + sml(px, py) * 4 && !winter) { const k = Math.max(0, 1 - dw / 10); const col = RS[q(l - 0.2, px, py)]; put(i, [col[0] + (WET[0] - col[0]) * k, col[1] + (WET[1] - col[1]) * k, col[2] + (WET[2] - col[2]) * k]); continue; }
+          put(i, RS[q(l, px, py)]);
+          continue;
+        }
+        if (mat === TYPE.COBBLE) {
+          // jittered-grid stones, lit from the upper left, with mortar lines
+          const cs = 9, gx = Math.floor(px / cs), gy = Math.floor(py / cs);
+          let d1 = 1e9, d2 = 1e9, bx = 0, by = 0, id = 0;
+          for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+            const cx = (gx + ox) * cs + 1.5 + hash(gx + ox, gy + oy, 309) * (cs - 3), cy = (gy + oy) * cs + 1.5 + hash(gx + ox, gy + oy, 310) * (cs - 3);
+            const d = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+            if (d < d1) { d2 = d1; d1 = d; bx = px - cx; by = py - cy; id = hash(gx + ox, gy + oy, 311); } else if (d < d2) d2 = d;
+          }
+          const edge = Math.sqrt(d2) - Math.sqrt(d1);
+          if (edge < 1.3) { put(i, RC[0]); continue; }
+          let l = 0.55 + (id - 0.5) * 0.3 - (bx + by) * 0.045 + (hash(px, py, 312) - 0.5) * 0.08;
+          if (edge < 2.3 && (bx > 0 || by > 0)) l -= 0.18;
+          put(i, RC[q(l, px, py)]);
+          continue;
+        }
+        if (mat === WA) {
+          const db = nearBank ? distTo(tx, ty, lx, ly, notWater) : 99;
+          let l = 0.42 + (mid(px, py) - 0.5) * 0.18;
+          if (db < 2) l = winter ? 0.75 : 0.95;                       // foam line / ice rim
+          else if (db < 7 + sml(px, py) * 4) l += 0.22;               // shallows
+          // ripple lines drifting across the current
+          const rw = (py + Math.round(Math.sin(px * 0.07 + ty) * 2.2)) % 11;
+          if (rw === 0 && hash(px >> 3, py, 313) > 0.35) l += 0.22;
+          else if (rw === 1 && hash(px >> 3, py - 1, 313) > 0.35) l -= 0.1;
+          if (winter && hash(px >> 2, py >> 2, 314) > 0.985) l -= 0.3;   // cracks in the ice
+          put(i, RW[q(l, px, py)]);
+        }
+      }
+    }
+    c.putImageData(img, OX, OY);
+  }
+
+  /* The ground is painted lazily in 8x8-tile chunks: the ones in view first (ensureGround), then a few
+     more each frame in the background (warmGround), so there's no long pause at load or season change. */
+  const CH = 8, CW = Math.ceil(W / CH), CHH = Math.ceil(H / CH);
   function getGround(season) {
-    if (groundCache[season]) return groundCache[season];
-    const p = PAL[season] || PAL.Spring;
-    const cv = mk(W * T, H * T);
-    const c = cv.getContext("2d");
+    let g = groundCache[season];
+    if (!g) g = groundCache[season] = { cv: mk(W * T, H * T), done: new Uint8Array(CW * CHH), left: CW * CHH };
+    return g.cv;
+  }
+  function paintChunk(season, cx, cy) {
+    const g = groundCache[season], k = cy * CW + cx;
+    if (g.done[k]) return;
+    g.done[k] = 1; g.left--;
+    const p = PAL[season] || PAL.Spring, c = g.cv.getContext("2d");
     c.imageSmoothingEnabled = false;
-    for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) drawTile(c, tx, ty, season, p);
-    dressGround(c, season, p);
-    groundCache[season] = cv;
-    return cv;
+    const tx0 = cx * CH, ty0 = cy * CH, tx1 = Math.min(W, tx0 + CH), ty1 = Math.min(H, ty0 + CH);
+    paintGroundPixels(c, season, p, tx0, ty0, tx1, ty1);
+    for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) {
+      const t = M.tiles[ty * W + tx];
+      if (t === TYPE.FLOOR || t === TYPE.SCORCH || t === TYPE.BRIDGE) drawTile(c, tx, ty, season, p);
+    }
+    dressGround(c, season, p, tx0, ty0, tx1, ty1);
+  }
+  function ensureGround(season, x, y, w, h) {
+    getGround(season);
+    const cx0 = Math.max(0, Math.floor(x / (CH * T))), cy0 = Math.max(0, Math.floor(y / (CH * T)));
+    const cx1 = Math.min(CW - 1, Math.floor((x + w) / (CH * T))), cy1 = Math.min(CHH - 1, Math.floor((y + h) / (CH * T)));
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) paintChunk(season, cx, cy);
+    return groundCache[season].cv;
+  }
+  // paint up to n more chunks, nearest to (x, y) first
+  let warmTick = 0;
+  function warmGround(season, x, y, n) {
+    const g = groundCache[season]; if (!g || !g.left) return;
+    if (++warmTick % 3) return;      // a chunk costs ~10ms; spread them out so walking stays smooth
+    const ccx = x / (CH * T), ccy = y / (CH * T);
+    for (let k = 0; k < n && g.left; k++) {
+      let best = -1, bd = 1e9;
+      for (let i = 0; i < g.done.length; i++) if (!g.done[i]) { const d = Math.hypot((i % CW) + 0.5 - ccx, ((i / CW) | 0) + 0.5 - ccy); if (d < bd) { bd = d; best = i; } }
+      if (best < 0) return;
+      paintChunk(season, best % CW, (best / CW) | 0);
+    }
   }
 
 
@@ -279,9 +472,13 @@ ACM.ArtWorld = (function () {
       const inside = tx > bMin && tx < bMax && ty >= 6 && ty <= 16, wall = (tx === bMin || tx === bMax) || ty <= 5 || ty === 17;
       const inFoot = tx >= bMin && tx <= bMax;
       if (inFoot && (inside || wall)) continue;
-      const x = tx * T, y = ty * T;
-      R(c, season === "Winter" ? "#d8dde2" : "#8b7352", x, y, T, T);
-      for (let i = 0; i < 6; i++) R(c, season === "Winter" ? "#c3cad1" : (i % 2 ? "#7a6445" : "#a08a64"), x + Math.floor(hs(tx, ty, 300 + i) * 28), y + Math.floor(hs(tx, ty, 310 + i) * 28), 3, 2);
+      const x = tx * T, y = ty * T, D = RMP(season === "Winter" ? "#d4dae0" : "#8b7352");
+      pixW(c, x, y, T, T, (px, py) => {
+        let l = 0.5 + (hash(px >> 3, py >> 3, 534) - 0.5) * 0.25 + (hash(px, py, 535) - 0.5) * 0.2;
+        const pb = hash(px >> 1, py >> 1, 536); if (pb > 0.975) l += 0.3; else if (pb > 0.955) l -= 0.28;
+        if (((px + py * 2) % 13 === 0) && hash(px >> 4, py >> 4, 537) > 0.5) l -= 0.12;     // boot-scuffed lines
+        return D[Math.max(0, Math.min(4, Math.floor(l * 4.6)))];
+      });
     }
     const lots = [];
     if (!z.west) lots.push([4, 9]);
@@ -289,19 +486,48 @@ ACM.ArtWorld = (function () {
     lots.forEach(([x0, x1]) => {
       const a0 = x0 * T + 6, a1 = (x1 + 1) * T - 6;
       for (let x = a0; x < a1; x += 5) { R(c, "#e8d9ae", x, 6 * T + 10, 3, 1); R(c, "#e8d9ae", x, 16 * T + 6, 3, 1); }
-      [[x0 * T + 8, 6 * T + 4], [(x1 + 1) * T - 10, 6 * T + 4], [x0 * T + 8, 16 * T], [(x1 + 1) * T - 10, 16 * T]].forEach(([sx, sy]) => { R(c, "#7b5431", sx, sy, 3, 14); R(c, "#e2b04a", sx, sy, 3, 3); });
+      [[x0 * T + 8, 6 * T + 4], [(x1 + 1) * T - 10, 6 * T + 4], [x0 * T + 8, 16 * T], [(x1 + 1) * T - 10, 16 * T]].forEach(([sx, sy]) => {
+        R(c, "rgba(0,0,0,0.25)", sx + 2, sy + 13, 4, 2);
+        pixW(c, sx, sy, 3, 14, (px, py) => RMP("#7b5431")[px === sx ? 3 : px === sx + 2 ? 1 : 2]);
+        pixW(c, sx, sy, 3, 3, (px, py) => RMP("#e2b04a")[py === sy ? 4 : 2]);
+      });
       const cx = Math.round((x0 + x1 + 1) / 2 * T) - 28, cy = 10 * T;
-      R(c, "#5a3a1c", cx + 26, cy + 26, 4, 22); R(c, "#7b5431", cx, cy, 56, 30); R(c, "#a9824a", cx + 2, cy + 2, 52, 26);
-      R(c, "#3b2813", cx + 8, cy + 8, 40, 3); R(c, "#3b2813", cx + 12, cy + 14, 32, 3); R(c, "#3b2813", cx + 16, cy + 20, 24, 3);
+      // "future bay" sign: post, framed board, chalked plan lines
+      R(c, "rgba(0,0,0,0.25)", cx + 24, cy + 46, 10, 3);
+      pixW(c, cx + 26, cy + 26, 4, 22, (px) => RMP("#5a3a1c")[px === cx + 26 ? 3 : px === cx + 29 ? 0 : 2]);
+      pixW(c, cx, cy, 56, 30, (px, py) => {
+        const lx = px - cx, ly = py - cy, F = RMP("#7b5431"), Bd = RMP("#a9824a");
+        if (lx < 2 || ly < 2 || lx >= 54 || ly >= 28) return F[lx === 0 || ly === 0 ? 3 : lx === 55 || ly === 29 ? 0 : 2];
+        if ((ly === 8 || ly === 9) && lx >= 8 && lx < 48) return [236, 228, 206];
+        if ((ly === 14 || ly === 15) && lx >= 12 && lx < 44) return [236, 228, 206];
+        if ((ly === 20 || ly === 21) && lx >= 16 && lx < 40) return [236, 228, 206];
+        return Bd[(lx >> 3) % 2 ? 2 : (hash(px, py >> 2, 538) > 0.85 ? 1 : 3)];
+      });
       // a little pile of lumber and cinder blocks waiting for the build
-      R(c, "#c49656", cx - 8, cy + 36, 24, 5); R(c, "#a77a44", cx - 6, cy + 41, 24, 5); R(c, "#8a8f98", cx + 66, cy + 40, 10, 8); R(c, "#6e7780", cx + 66, cy + 40, 10, 2);
+      [[cx - 8, cy + 36, "#c49656"], [cx - 6, cy + 41, "#a77a44"], [cx - 4, cy + 31, "#b88a4c"]].forEach(([bx, by, col]) => {
+        pixW(c, bx, by, 24, 5, (px, py) => { const P = RMP(col), r = py - by; if (px === bx + 23) return RMP("#e6c890")[(r + 1) % 2 ? 3 : 2]; return P[r === 0 ? 3 : r === 4 ? 0 : hash(px >> 2, py, 539) > 0.8 ? 1 : 2]; });
+      });
+      [[cx + 66, cy + 40], [cx + 77, cy + 40], [cx + 71, cy + 32]].forEach(([bx, by]) => pixW(c, bx, by, 10, 8, (px, py) => {
+        const lx = px - bx, ly = py - by, S = RMP("#8a8f98");
+        if ((lx >= 2 && lx < 4 || lx >= 6 && lx < 8) && ly >= 3 && ly < 7) return S[0];
+        return S[ly === 0 ? 4 : ly < 2 ? 3 : lx === 9 || ly === 7 ? 1 : 2];
+      }));
     });
     // walls of the footprint
     M.wallsFor(z).forEach((w) => drawWallTile(c, w, season));
     // doormat and rug (the rug always sits in the core)
-    R(c, "#7a2d2d", 15 * T + 2, 16 * T + 8, T * 2 - 4, 16); R(c, "#a94a3d", 15 * T + 5, 16 * T + 11, T * 2 - 10, 10);
-    R(c, "#5b3f6b", 13 * T, 13 * T + 8, 6 * T, 40); R(c, "#7a5a8c", 13 * T + 4, 13 * T + 12, 6 * T - 8, 32);
-    for (let i = 0; i < 6 * T - 12; i += 8) R(c, "#d9b36a", 13 * T + 6 + i, 13 * T + 26, 4, 4);
+    // woven doormat and the braided rug
+    const woven = (x0, y0, w, h, base, border, band) => pixW(c, x0, y0, w, h, (px, py) => {
+      const lx = px - x0, ly = py - y0, edge = Math.min(lx, ly, w - 1 - lx, h - 1 - ly);
+      const weave = ((px + (py >> 1)) & 1) ? 1 : 0;
+      if (edge === 0) return RMP(border)[1];
+      if (edge < 4) return RMP(border)[2 + weave];
+      if (band && Math.abs(ly - h / 2) < 2 && ((lx >> 2) & 1)) return RMP(band)[3 + weave * 0];
+      if (band && (Math.abs(ly - h / 2) === 3)) return RMP(base)[1];
+      return RMP(base)[2 + (hash(px >> 1, py, 540) > 0.8 ? 1 : 0) - (weave && hash(px, py, 541) > 0.6 ? 1 : 0)];
+    });
+    woven(15 * T + 2, 16 * T + 8, T * 2 - 4, 16, "#a94a3d", "#7a2d2d", null);
+    woven(13 * T, 13 * T + 8, 6 * T, 40, "#7a5a8c", "#5b3f6b", "#d9b36a");
     return (wsCache[k] = { cv, x: X0 * T, y: Y0 * T });
   }
 
@@ -352,100 +578,204 @@ ACM.ArtWorld = (function () {
     return set || null;
   }
 
-  function trunkColor(type) {
-    return type === "birch" ? ["#e8e4da", "#bdb8aa"] : type === "walnut" ? ["#4a3020", "#6b4630"] : ["#5a3b22", "#7a5232"];
+  /* ---------------- per-pixel tree painter ----------------
+     Trees are painted into a 64x96 buffer (anchor at 32,92) with lit-sphere leaf clumps or drooping
+     conifer tiers, 5-tone hue-shifted ramps, ordered dithering between tones and a selective outline. */
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const hx = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  function ramp5(dark, mid, light) {
+    const D = hx(dark), Mi = hx(mid), L = hx(light);
+    return [mixc(D, [18, 28, 58], 0.5), D, Mi, L, mixc(L, [255, 246, 176], 0.42)];
   }
-
-  function drawConifer(c, type, season, variant) {
-    const cedar = type === "cedar";
-    const base = cedar ? ["#2c5a49", "#1f4538", "#437a63"] : [["#2f7a4c", "#215c38", "#4ea56a"], ["#2a7046", "#1d5233", "#46996a"], ["#36824f", "#256340", "#58b074"]][variant % 3];
-    const tiers = cedar ? 5 : 4;
-    const hwMax = cedar ? 17 : 24;
-    const tierH = cedar ? 19 : 22;
-    R(c, "rgba(0,0,0,0.22)", -15, -4, 30, 6);
-    R(c, "#5a3b22", -3, -16, 6, 16);
-    R(c, "#7a5232", -3, -16, 2, 16);
-    R(c, "#3e2815", 2, -16, 1, 16); R(c, "#3e2815", -1, -12, 1, 3); R(c, "#3e2815", 0, -6, 1, 3);
-    R(c, "#5a3b22", -6, -3, 12, 3); R(c, "#7a5232", -6, -3, 3, 1);          // root flare
-    for (let i = 0; i < tiers; i++) {
-      const bottom = -12 - i * (cedar ? 15 : 16);
-      const hw = hwMax - i * (cedar ? 3 : 5);
-      for (let r = 0; r < tierH; r += 2) {
-        const half = Math.round((hw * (r + 2)) / tierH);
-        const y = bottom - tierH + r;
-        const wob = Math.floor(hash(i * 13 + r, variant, 200) * 3) - 1;
-        R(c, base[0], -half + wob, y, half * 2, 2);
-        R(c, base[1], -half + wob, y, Math.max(2, Math.round(half * 0.55)), 2);
-        R(c, base[2], Math.round(half * 0.35), y, Math.max(2, Math.round(half * 0.5)) + wob, 2);
-      }
-      R(c, base[1], -hw, bottom - 2, hw * 2, 3);
-      // serrated hem, needle flecks, sunlit tips on the left, tiny cones
-      for (let k = -hw; k < hw; k += 4) { R(c, base[1], k + ((i + variant) % 2) * 2, bottom + 1, 3, 2); }
-      for (let k = 0; k < 9 + tiers; k++) { const fx = -hw + 3 + Math.floor(hash(k, i * 7 + variant, 240) * (hw * 2 - 6)), fy = bottom - tierH + 6 + Math.floor(hash(k, i * 7 + variant, 241) * (tierH - 8)); R(c, hash(k, i, 242) < 0.5 ? base[1] : base[2], fx, fy, 2, 1); }
-      for (let r = 4; r < tierH - 4; r += 5) R(c, base[2], -Math.round(hw * (r + 2) / tierH) + 2, bottom - tierH + r, 3, 1);
-      if (i < 2 && hash(i, variant, 243) < 0.7) { R(c, "#6a4528", Math.round(hw * 0.4), bottom - 5, 2, 3); R(c, "#8a5e36", Math.round(hw * 0.4), bottom - 5, 1, 1); }
-      if (season === "Winter") {
-        for (let r = 0; r < 9; r += 2) {
-          const half = Math.round((hw * (r + 2)) / tierH);
-          R(c, "#f2f8fc", -half + 1, bottom - tierH + r, half * 2 - 2, 2);
+  function TreeBuf(s) {
+    const w = 64, h = 96, tone = new Int8Array(w * h).fill(-1), pal = new Uint8Array(w * h), col = [];
+    const idx = (x, y) => (y + 92) * w + (x + 32);
+    const inb = (x, y) => x >= -32 && x < 32 && y >= -92 && y < 4;
+    return {
+      s, tone, pal, col,
+      addRamp(r) { col.push(r); return col.length - 1; },
+      get(x, y) { return inb(x, y) ? tone[idx(x, y)] : -1; },
+      set(x, y, t, p) { if (!inb(x, y)) return; const i = idx(x, y); tone[i] = Math.max(0, Math.min(4, t)); pal[i] = p; },
+      dim(x, y, k) { if (!inb(x, y)) return; const i = idx(x, y); if (tone[i] >= 0) tone[i] = Math.max(0, tone[i] - k); },
+      q(l, x, y) { const b = (BAYER[((y + 96) & 3) * 4 + ((x + 64) & 3)] / 16 - 0.47) * 0.55; return Math.max(0, Math.min(4, Math.floor(l * 4.6 + b))); },
+      outline(excludeTop) {
+        // bottom/right silhouette pixels drop to the darkest tone; top-left edge keeps its light
+        const t2 = tone.slice();
+        for (let y = -92; y < 4; y++) for (let x = -32; x < 32; x++) {
+          const i = idx(x, y); if (t2[i] < 0) continue;
+          const e = (xx, yy) => !inb(xx, yy) || t2[idx(xx, yy)] < 0;
+          if (e(x, y + 1) || e(x + 1, y)) tone[i] = 0;
+          else if ((e(x - 1, y) || e(x, y - 1)) && !excludeTop) tone[i] = Math.min(4, t2[i] + 1);
         }
-        R(c, "#dbe8f1", -hw, bottom - 3, 8, 2);
-        R(c, "#dbe8f1", hw - 8, bottom - 3, 8, 2);
+      },
+      blit(c) {
+        const cv = mk(w, h), x = cv.getContext("2d"), img = x.createImageData(w, h);
+        for (let i = 0; i < w * h; i++) {
+          if (tone[i] < 0) continue;
+          const cc = col[pal[i]][tone[i]];
+          img.data[i * 4] = cc[0]; img.data[i * 4 + 1] = cc[1]; img.data[i * 4 + 2] = cc[2]; img.data[i * 4 + 3] = 255;
+        }
+        x.putImageData(img, 0, 0);
+        c.drawImage(cv, -32, -92);
       }
+    };
+  }
+  const LX = -0.55, LY = -0.72, LZ = 0.42;   // light from the upper left, slightly in front
+
+  function paintTrunk(B, type, s, top) {
+    const birch = type === "birch";
+    const P = B.addRamp(birch ? ramp5("#9c978a", "#d8d3c6", "#f4f1e8") : type === "walnut" ? ramp5("#2e1c12", "#4a3020", "#6b4630") : ramp5("#3a2414", "#5a3b22", "#7f5634"));
+    const hw = Math.max(2, Math.round(4 * s)), y0 = Math.round(top * s);
+    for (let y = y0; y <= 0; y++) {
+      const flare = y > -4 * s ? Math.round((4 * s + y) * 1.2) : 0;
+      for (let x = -hw - flare; x < hw + flare; x++) {
+        const nx = (x + 0.5) / (hw + flare);
+        let l = 0.62 - nx * 0.42;
+        if (!birch && hash(x + 40, Math.floor(y / 3), 77) < 0.28) l -= 0.25;          // bark grooves
+        if (!birch && hash(x, y, 78) < 0.08) l += 0.15;
+        B.set(x, y, B.q(l, x, y), P);
+      }
+      if (birch && hash(0, y, 79) < 0.22 && y < -2) { const bx = -hw + Math.floor(hash(1, y, 80) * hw); B.set(bx, y, 0, P); B.set(bx + 1, y, 0, P); B.set(bx + 2, y, 1, P); }
     }
-    const topY = -12 - (tiers - 1) * (cedar ? 15 : 16) - tierH;
-    R(c, base[1], -1, topY - 4, 3, 6);
+    // roots
+    [[-1, 1], [1, 1]].forEach(([d]) => { for (let k = 0; k < Math.round(4 * s); k++) B.set(d * (hw + 2 + k), -1 + Math.floor(k / 2), k < 2 ? 1 : 2, P); });
+    return P;
   }
 
-  function drawLeafy(c, type, season, variant) {
-    const [tc, tl] = trunkColor(type);
-    R(c, "rgba(0,0,0,0.22)", -18, -4, 36, 7);
-    R(c, tc, -4, -26, 8, 26);
-    R(c, tl, -4, -26, 3, 26);
-    R(c, tc, -7, -4, 14, 4);
-    R(c, tl, -7, -4, 4, 1); R(c, "rgba(0,0,0,0.25)", 2, -26, 2, 26);       // root flare + shaded side
-    for (let k = 0; k < 6; k++) R(c, "rgba(0,0,0,0.28)", -3 + (k % 2) * 4, -24 + k * 4, 1, 3);   // bark grooves
-    if (type !== "birch") { R(c, tc, -9, -3, 3, 3); R(c, tc, 6, -3, 3, 3); }
-    if (type === "birch") for (let i = 0; i < 5; i++) R(c, "#2a2a2a", -4 + (i % 2) * 3, -22 + i * 5, 3, 1);
+  function paintBranches(B, s, P, spread) {
+    const line = (x0, y0, x1, y1, th) => {
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let i = 0; i <= n; i++) { const t = i / n, x = Math.round(x0 + (x1 - x0) * t), y = Math.round(y0 + (y1 - y0) * t); for (let k = 0; k < th; k++) B.set(x + k, y, k === 0 ? 3 : 1, P); }
+    };
+    line(0, Math.round(-26 * s), Math.round(-16 * spread * s), Math.round(-50 * s), 2);
+    line(0, Math.round(-26 * s), Math.round(15 * spread * s), Math.round(-48 * s), 2);
+    line(0, Math.round(-30 * s), Math.round(2 * s), Math.round(-66 * s), 2);
+  }
+
+  const SHAPES = {
+    oak: { rx: 30, ry: 23, cy: -52, n: 13, cr: 0.42, top: -30 },
+    maple: { rx: 27, ry: 25, cy: -54, n: 12, cr: 0.44, top: -30 },
+    walnut: { rx: 30, ry: 20, cy: -50, n: 12, cr: 0.4, top: -30 },
+    birch: { rx: 19, ry: 29, cy: -56, n: 11, cr: 0.42, top: -34 },
+    cherry: { rx: 30, ry: 21, cy: -50, n: 13, cr: 0.42, top: -28 }
+  };
+
+  function drawLeafyRich(c, type, season, variant, s) {
+    const B = TreeBuf(s), sh = SHAPES[type] || SHAPES.oak, seed = variant * 31 + type.length * 7;
+    const tP = paintTrunk(B, type, s, sh.top + 4);
     const cols = season === "Winter" ? null : leafColors(type, season, variant);
     if (!cols) {
-      // bare branches
-      const br = type === "birch" ? "#d9d5c8" : tc;
-      beam(c, br, 0, -26, -16, -52, 4);
-      beam(c, br, 0, -26, 17, -50, 4);
-      beam(c, br, 0, -30, 2, -70, 4);
-      beam(c, br, -10, -44, -26, -58, 3);
-      beam(c, br, 11, -44, 26, -62, 3);
-      beam(c, br, 2, -56, -9, -76, 3);
-      beam(c, br, 2, -58, 13, -78, 3);
-      const snow = "#f1f7fb";
-      R(c, snow, -18, -54, 6, 3);
-      R(c, snow, 14, -52, 6, 3);
-      R(c, snow, -1, -72, 6, 3);
-      R(c, snow, -28, -60, 5, 2);
-      R(c, snow, 24, -64, 5, 2);
+      const snowP = B.addRamp(ramp5("#9fb4c8", "#dfeaf3", "#ffffff"));
+      const grow = (x, y, ang, len, th, depth) => {
+        const x1 = x + Math.cos(ang) * len, y1 = y + Math.sin(ang) * len, n = Math.max(1, Math.round(len));
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, px = Math.round(x + (x1 - x) * t), py = Math.round(y + (y1 - y) * t), w = Math.max(1, Math.round(th * (1 - t * 0.4)));
+          for (let k = 0; k < w; k++) B.set(px + k, py, k === 0 ? 3 : k === w - 1 ? 1 : 2, tP);
+          if (B.get(px, py - 1) < 0 && Math.cos(ang) !== 0 && Math.abs(Math.sin(ang)) < 0.85 && hash(px, py, 86) < 0.7) B.set(px, py - 1, 3, snowP);
+        }
+        if (depth <= 0) return;
+        const sp = 0.42 + hash(Math.round(x1), Math.round(y1), 87) * 0.25;
+        grow(x1, y1, ang - sp, len * 0.68, th * 0.62, depth - 1);
+        grow(x1, y1, ang + sp, len * 0.66, th * 0.62, depth - 1);
+      };
+      const ty = Math.round((SHAPES[type] || SHAPES.oak).top * s) + 4;
+      grow(0, ty, -Math.PI / 2 - 0.5, 14 * s, 3 * s, 3);
+      grow(1, ty, -Math.PI / 2 + 0.5, 14 * s, 3 * s, 3);
+      grow(0, ty - 2, -Math.PI / 2 + (hash(variant, 1, 88) - 0.5) * 0.3, 18 * s, 3 * s, 3);
+      B.outline(true); B.blit(c);
       return;
     }
-    const [mid, dark, light] = cols;
-    const ox = (variant - 1) * 2;
-    blob(c, dark, 0 + ox, -50, 28, 24, 2);
-    blob(c, mid, -2 + ox, -54, 26, 22, 2);
-    blob(c, mid, -14 + ox, -44, 14, 14, 2);
-    blob(c, mid, 14 + ox, -46, 14, 14, 2);
-    blob(c, light, -6 + ox, -62, 14, 10, 2);
-    blob(c, light, 10 + ox, -58, 8, 6, 2);
-    for (let i = 0; i < 16; i++) {
-      const a = hash(i, variant, 210) * Math.PI * 2;
-      const rx = 24 + hash(i, variant, 211) * 6, ry = 20 + hash(i, variant, 212) * 6;
-      R(c, i % 3 === 0 ? light : dark, Math.round(Math.cos(a) * rx / 2) * 2 + ox, -50 + Math.round(Math.sin(a) * ry / 2) * 2, 4, 4);
+    paintBranches(B, s, tP, 1);
+    const P = B.addRamp(ramp5(cols[1], cols[0], cols[2]));
+    const ox = (variant - 1) * 2 * s, cx0 = ox, cy0 = sh.cy * s, RX = sh.rx * s, RY = sh.ry * s;
+    // clumps: one core, then a ring placed around the canopy ellipse, back (high) to front (low)
+    const clumps = [{ x: cx0, y: cy0, r: Math.min(RX, RY) * 0.82 }];
+    for (let i = 0; i < sh.n; i++) {
+      const a = (i / sh.n) * Math.PI * 2 + hash(i, seed, 90) * 0.6, d = 0.45 + hash(i, seed, 91) * 0.35;
+      clumps.push({ x: cx0 + Math.cos(a) * RX * d * 0.92, y: cy0 + Math.sin(a) * RY * d * 0.86, r: Math.min(RX, RY) * (sh.cr + hash(i, seed, 92) * 0.18) });
     }
-    for (let i = 0; i < 10; i++) R(c, dark, -16 + Math.floor(hash(i, variant, 220) * 34) + ox, -34 + Math.floor(hash(i, variant, 221) * 10), 4, 2);
-    // inner shadow under the canopy, sunlit dapples top-left, serrated leaf edge, branch glimpses
-    R(c, "rgba(0,0,0,0.22)", -18 + ox, -36, 36, 4);
-    for (let i = 0; i < 14; i++) R(c, light, -20 + Math.floor(hash(i, variant, 250) * 20) + ox, -72 + Math.floor(hash(i, variant, 251) * 22), 3, 2);
-    for (let i = 0; i < 12; i++) { const a2 = Math.PI * (0.1 + hash(i, variant, 252) * 0.8); R(c, mid, Math.round(Math.cos(a2) * 29) + ox - 1, -50 + Math.round(Math.sin(a2) * 22), 3, 3); }
-    R(c, tc, -2, -38, 2, 6); R(c, tc, -8, -42, 2, 5); R(c, tc, 6, -41, 2, 5);
-    if (type === "cherry" && season === "Spring") for (let i = 0; i < 12; i++) R(c, "#ffffff", -22 + Math.floor(hash(i, 1, 230) * 46) + ox, -70 + Math.floor(hash(i, 2, 231) * 38), 2, 2);
+    clumps.sort((a, b) => a.y - b.y);
+    clumps.forEach((k, ci) => {
+      // occlusion: shade what's already painted just outside this clump's lower-right rim
+      for (let y = Math.floor(k.y - k.r - 3); y <= k.y + k.r + 3; y++) for (let x = Math.floor(k.x - k.r - 3); x <= k.x + k.r + 3; x++) {
+        const d = Math.hypot(x - k.x, y - k.y);
+        if (d > k.r && y > k.y - k.r * 0.35) { if (d < k.r + 1.3) B.dim(x, y, 2); else if (d < k.r + 2.6) B.dim(x, y, 1); }
+      }
+      for (let y = Math.floor(k.y - k.r - 1); y <= k.y + k.r + 1; y++) for (let x = Math.floor(k.x - k.r - 1); x <= k.x + k.r + 1; x++) {
+        const ang = Math.atan2(y - k.y, x - k.x), rr = k.r * (1 + 0.13 * Math.sin(ang * 5 + ci * 1.7) + 0.06 * Math.sin(ang * 11 + ci));
+        const dx = (x + 0.5 - k.x) / rr, dy = (y + 0.5 - k.y) / rr, d2 = dx * dx + dy * dy;
+        if (d2 > 1) continue;
+        const nz = Math.sqrt(1 - d2);
+        // blend the clump's own roundness with the whole canopy's form
+        const gx = (x - cx0) / RX, gy = (y - cy0) / RY, gz = Math.sqrt(Math.max(0, 1 - Math.min(1, gx * gx + gy * gy)));
+        let nx = dx * 0.75 + gx * 0.25, ny = dy * 0.75 + gy * 0.25, nzz = nz * 0.75 + gz * 0.25;
+        const nl = Math.hypot(nx, ny, nzz) || 1; nx /= nl; ny /= nl; nzz /= nl;
+        let l = (nx * LX + ny * LY + nzz * LZ) * 0.7 + 0.2;
+        // leaf texture: sparse 2px leaf glints and pockets rather than noise
+        const lh = hash((x + (y >> 1 & 1)) >> 1, y >> 1, seed + 93);
+        if (lh > 0.84) l += 0.2; else if (lh < 0.12) l -= 0.2;
+        if (y > cy0 + RY * 0.4) l -= ((y - (cy0 + RY * 0.4)) / (RY * 0.6)) * 0.16;          // underside in shade
+        B.set(x, y, B.q(l, x, y), P);
+      }
+    });
+    // stray leaves on the rim
+    for (let i = 0; i < 26; i++) {
+      const a = hash(i, seed, 95) * Math.PI * 2, x = Math.round(cx0 + Math.cos(a) * (RX + 1)), y = Math.round(cy0 + Math.sin(a) * (RY + 1));
+      if (B.get(x, y) < 0 && (B.get(x - 1, y) >= 0 || B.get(x + 1, y) >= 0 || B.get(x, y - 1) >= 0 || B.get(x, y + 1) >= 0)) B.set(x, y, Math.sin(a) < 0 ? 3 : 1, P);
+    }
+    B.outline(false);
+    // blossoms, fruit, autumn speckle
+    if (type === "cherry" && season === "Spring") {
+      const W2 = B.addRamp(ramp5("#d98aa4", "#fbd5e0", "#ffffff"));
+      for (let i = 0; i < 34; i++) { const x = Math.round(cx0 - RX + hash(i, seed, 96) * RX * 2), y = Math.round(cy0 - RY + hash(i, seed, 97) * RY * 1.6); if (B.get(x, y) >= 2) B.set(x, y, 4, W2); }
+    }
+    if (type === "cherry" && season === "Summer") {
+      const F = B.addRamp(ramp5("#5a0e18", "#a8202f", "#f06a6a"));
+      for (let i = 0; i < 9; i++) { const x = Math.round(cx0 - RX * 0.8 + hash(i, seed, 98) * RX * 1.6), y = Math.round(cy0 - RY * 0.2 + hash(i, seed, 99) * RY * 0.9); if (B.get(x, y) >= 0) { B.set(x, y, 2, F); B.set(x, y + 1, 1, F); B.set(x - 1, y, 3, F); } }
+    }
+    B.blit(c);
+  }
+
+  function drawConiferRich(c, type, season, variant, s) {
+    const B = TreeBuf(s), cedar = type === "cedar", seed = variant * 17 + (cedar ? 5 : 0);
+    paintTrunk(B, "pine", s, -16);
+    const base = cedar ? ["#2c5a49", "#1f4538", "#437a63"] : [["#2f7a4c", "#215c38", "#4ea56a"], ["#2a7046", "#1d5233", "#46996a"], ["#36824f", "#256340", "#58b074"]][variant % 3];
+    const P = B.addRamp(ramp5(base[1], base[0], base[2]));
+    const snowP = season === "Winter" ? B.addRamp(ramp5("#8fa6bc", "#d6e4ef", "#ffffff")) : -1;
+    const tiers = cedar ? 5 : 4, hwMax = (cedar ? 17 : 24) * s, tierH = (cedar ? 20 : 23) * s, step = (cedar ? 15 : 16) * s;
+    for (let i = 0; i < tiers; i++) {
+      const bottom = Math.round(-12 * s - i * step), top = Math.round(bottom - tierH), hw = hwMax - i * (cedar ? 3 : 5) * s;
+      // occlusion on the tier below, under this tier's hem
+      for (let x = Math.floor(-hw - 1); x <= hw + 1; x++) for (let k = 1; k <= 2; k++) B.dim(x, bottom + k + (Math.abs(x) % 4 === 1 ? 1 : 0), 1);
+      for (let y = top; y <= bottom + 2; y++) {
+        const t = (y - top) / (bottom - top);
+        const half = hw * Math.pow(Math.max(0, Math.min(1, t)), 0.85) + (hash(i * 31 + y, seed, 100) - 0.5) * 2;
+        for (let x = Math.floor(-half); x <= Math.ceil(half); x++) {
+          // drooping needle tufts along the hem
+          if (y > bottom) { const tuft = ((x + i * 2 + 64) % 4); if (y - bottom > (tuft === 1 ? 2 : tuft === 0 || tuft === 2 ? 1 : 0)) continue; }
+          const nx = x / Math.max(1, half);
+          let l = 0.56 + (-nx) * 0.3 * (nx < 0 ? 1.15 : 1) + (1 - t) * 0.16 - Math.max(0, (t - 0.72) / 0.28) * 0.3;
+          // needle strokes slanting down and outward
+          const sx = x < 0 ? -x : x;
+          if ((sx * 2 + (y - top) * 3 + i) % 7 === 0) l -= 0.18;
+          else if ((sx * 2 + (y - top) * 3 + i) % 7 === 3) l += 0.1;
+          l += (hash(x, y, seed + 101) - 0.5) * 0.06;
+          if (snowP >= 0 && t < (i === tiers - 1 ? 0.4 : 0.58) + (hash(x, i, 102) - 0.5) * 0.16) { B.set(x, y, B.q(0.62 + (-nx) * 0.3 - t * 0.5, x, y), snowP); continue; }
+          B.set(x, y, B.q(l, x, y), P);
+        }
+      }
+      // small cones
+      if (i < 2 && hash(i, variant, 243) < 0.7) {
+        const C = B.addRamp(ramp5("#3a2414", "#6a4528", "#8a5e36")), cx = Math.round(hw * 0.4);
+        B.set(cx, bottom - 4, 3, C); B.set(cx, bottom - 3, 2, C); B.set(cx + 1, bottom - 3, 1, C); B.set(cx, bottom - 2, 1, C);
+      }
+    }
+    // leader at the top
+    const topY = Math.round(-12 * s - (tiers - 1) * step - tierH);
+    for (let y = topY - Math.round(4 * s); y < topY + 2; y++) B.set(0, y, y < topY - 1 ? 3 : 2, P);
+    B.outline(false);
+    B.blit(c);
   }
 
   function drawSprout(c, season) {
@@ -467,260 +797,475 @@ ACM.ArtWorld = (function () {
     if (stage === 0) {
       drawSprout(c, season);
     } else {
-      if (stage === 1) c.scale(0.5, 0.5);
-      if (type === "pine" || type === "cedar") drawConifer(c, type, season, variant);
-      else drawLeafy(c, type, season, variant);
+      const k = stage === 1 ? 0.52 : 1;
+      R(c, "rgba(0,0,0,0.22)", Math.round(-16 * k), Math.round(-3 * k), Math.round(32 * k), Math.max(3, Math.round(6 * k)));
+      if (type === "pine" || type === "cedar") drawConiferRich(c, type, season, variant, k);
+      else drawLeafyRich(c, type, season, variant, k);
     }
     treeCache[key] = cv;
     return cv;
   }
 
   /* ------------------------------------------------------------------ props & scenery (direct draw) */
-  function drawProp(c, p, season, tick) {
-    const x = p.tx * T, y = p.ty * T;
-    const k = p.kind;
+  /* ------------------------------------------------------------------ props & scenery
+     Each prop is painted once into a cached sprite with a small per-pixel painter (shaded boxes, round
+     posts, log ends, leafy clumps, faceted rocks; 5-tone ramps and a selective outline), then blitted. */
+  const POX = 56, POY = 72, PW0 = 224, PH0 = 136;     // sprite canvas: local tile origin sits at (POX, POY)
+  const rampCache5 = {};
+  const RMP = (hex) => rampCache5[hex] || (rampCache5[hex] = ramp5(shade(hex, -0.32), hex, shade(hex, 0.24)));
+
+  function PBuf() {
+    const w = PW0, h = PH0, tone = new Int8Array(w * h).fill(-1), pal = new Uint8Array(w * h), cols = [], pmap = {};
+    const inb = (x, y) => x >= -POX && y >= -POY && x < w - POX && y < h - POY;
+    const id = (x, y) => (y + POY) * w + (x + POX);
+    const B = {
+      P(hex) { if (pmap[hex] == null) { cols.push(RMP(hex)); pmap[hex] = cols.length - 1; } return pmap[hex]; },
+      set(x, y, t, p) { x = Math.round(x); y = Math.round(y); if (!inb(x, y)) return; const i = id(x, y); tone[i] = Math.max(0, Math.min(4, t)); pal[i] = p; },
+      get(x, y) { return inb(x, y) ? tone[id(x, y)] : -1; },
+      q(l, x, y) { const b = (BAYER[((y + 96) & 3) * 4 + ((x + 64) & 3)] / 16 - 0.47) * 0.5; return Math.max(0, Math.min(4, Math.floor(l * 4.6 + b))); },
+      rect(x, y, w2, h2, p, t) { for (let yy = y; yy < y + h2; yy++) for (let xx = x; xx < x + w2; xx++) B.set(xx, yy, t, p); },
+      /* a lit box: top face lighter, left edge lit, right/bottom shaded; grain "h" or "v" */
+      box(x, y, w2, h2, hex, o) {
+        o = o || {}; const p = B.P(hex), top = o.top || 0;
+        for (let yy = 0; yy < h2; yy++) for (let xx = 0; xx < w2; xx++) {
+          let t = yy < top ? (yy === 0 ? 4 : 3) + (o.topLit ? 0 : 0) : 2;
+          if (yy >= top) {
+            if (xx === 0) t = 3; else if (xx === w2 - 1) t = 1; else if (yy === h2 - 1) t = 1; else if (yy === top && top) t = 1;
+            if (o.grain === "h" && t === 2 && hash(x + xx >> 2, y + yy, 501) > 0.86) t = 1;
+            if (o.grain === "v" && t === 2 && hash(x + xx, y + yy >> 2, 502) > 0.86) t = 1;
+            if (o.planks && t === 2 && (o.planks === "h" ? (yy - top) % o.pw === 0 : xx % o.pw === 0)) t = 1;
+          }
+          B.set(x + xx, y + yy, t, p);
+        }
+      },
+      /* a vertical cylinder (post, barrel, pot): lit from the left */
+      cylV(x, y, w2, h2, hex, o) {
+        o = o || {}; const p = B.P(hex);
+        for (let yy = 0; yy < h2; yy++) for (let xx = 0; xx < w2; xx++) {
+          const u = (xx + 0.5) / w2 * 2 - 1;
+          let l = 0.62 - u * 0.42 - Math.abs(u) * Math.abs(u) * 0.25;
+          if (o.grain && hash(x + xx, y + yy >> 2, 503) > 0.85) l -= 0.15;
+          B.set(x + xx, y + yy, B.q(l, x + xx, y + yy), p);
+        }
+      },
+      /* a horizontal cylinder (rail, log side): lit from above */
+      cylH(x, y, w2, h2, hex, o) {
+        o = o || {}; const p = B.P(hex);
+        for (let yy = 0; yy < h2; yy++) for (let xx = 0; xx < w2; xx++) {
+          const u = (yy + 0.5) / h2 * 2 - 1;
+          let l = 0.6 - u * 0.4;
+          if (o.grain && hash(x + xx >> 2, y + yy, 504) > 0.84) l -= 0.15;
+          B.set(x + xx, y + yy, B.q(l, x + xx, y + yy), p);
+        }
+      },
+      /* a lit ellipsoid with optional leaf texture (bushes) or speckle (rocks) */
+      ball(cx, cy, rx, ry, hex, o) {
+        o = o || {}; const p = B.P(hex);
+        for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+          const ang = Math.atan2(y - cy, x - cx), wob = o.wob ? 1 + o.wob * Math.sin(ang * 6 + (o.seed || 0)) : 1;
+          const dx = (x + 0.5 - cx) / (rx * wob), dy = (y + 0.5 - cy) / (ry * wob), d2 = dx * dx + dy * dy;
+          if (d2 > 1) continue;
+          const nz = Math.sqrt(1 - d2);
+          let l = (dx * LX + dy * LY + nz * LZ) * 0.72 + 0.28;
+          if (o.leaf) { const lh = hash((x + (y >> 1 & 1)) >> 1, y >> 1, 505 + (o.seed || 0)); if (lh > 0.84) l += 0.2; else if (lh < 0.12) l -= 0.2; }
+          if (o.facet) l += (hash(Math.floor((x - cx) / 4), Math.floor((y - cy) / 3), 506 + (o.seed || 0)) - 0.5) * 0.3;
+          B.set(x, y, B.q(l, x, y), p);
+        }
+      },
+      /* end grain: rings inside a bark rim */
+      disc(cx, cy, r, hexEnd, hexBark) {
+        const pe = B.P(hexEnd), pb = B.P(hexBark);
+        for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+          if (d > r) continue;
+          if (d > r - 1.2) { B.set(x, y, x < cx && y < cy ? 2 : 1, pb); continue; }
+          const ring = Math.floor(d * 1.25) % 2;
+          B.set(x, y, (ring ? 2 : 3) + (x < cx && y < cy ? 1 : 0), pe);
+        }
+      },
+      line(x0, y0, x1, y1, hex, t, th) {
+        const p = B.P(hex), n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+        for (let i = 0; i <= n; i++) { const k = i / n; for (let j = 0; j < (th || 1); j++) B.set(x0 + (x1 - x0) * k + j, y0 + (y1 - y0) * k, t, p); }
+      },
+      /* snow resting on whatever is the top surface of each column */
+      snowCap(x0, x1, depth) {
+        const p = B.P("#e6eef6");
+        for (let x = x0; x < x1; x++) {
+          let y = -POY; while (y < PH0 - POY && B.get(x, y) < 0) y++;
+          if (y >= PH0 - POY) continue;
+          const d = (depth || 2) + (hash(x, 0, 518) > 0.6 ? 1 : 0);
+          for (let k = 0; k < d; k++) B.set(x, y - 1 + k, k === 0 ? 4 : 3, p);
+        }
+      },
+      snow(x, y, w2) { const p = B.P("#e6eef6"); for (let xx = x; xx < x + w2; xx++) { B.set(xx, y, 4, p); B.set(xx, y + 1, 3, p); if (hash(xx, y, 507) > 0.7) B.set(xx, y + 2, 2, p); } },
+      outline() {
+        const t2 = tone.slice();
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const i = y * w + x; if (t2[i] < 0) continue;
+          const e = (xx, yy) => xx < 0 || yy < 0 || xx >= w || yy >= h || t2[yy * w + xx] < 0;
+          if (e(x, y + 1) || e(x + 1, y)) tone[i] = 0;
+          else if (e(x - 1, y) || e(x, y - 1)) tone[i] = Math.min(4, t2[i] + 1);
+        }
+      },
+      canvas(shadow) {
+        const cv = mk(w, h), x = cv.getContext("2d");
+        if (shadow) { x.fillStyle = "rgba(0,0,0,0.22)"; x.fillRect(shadow[0] + POX, shadow[1] + POY, shadow[2], shadow[3] || 4); }
+        const img = x.getImageData(0, 0, w, h), d = img.data;
+        for (let i = 0; i < w * h; i++) {
+          if (tone[i] < 0) continue;
+          const cc = cols[pal[i]][tone[i]];
+          d[i * 4] = cc[0]; d[i * 4 + 1] = cc[1]; d[i * 4 + 2] = cc[2]; d[i * 4 + 3] = 255;
+        }
+        x.putImageData(img, 0, 0);
+        return cv;
+      }
+    };
+    return B;
+  }
+
+  const WOOD = "#9a7046", WOODD = "#6e4a2a", IRON = "#3a3a42", BARK = "#5a3b22", ENDG = "#d6b07a", STONE = "#8a8478";
+
+  function paintProp(B, p, season, fx) {
+    const k = p.kind, win = season === "Winter";
+    let sh = [2, 27, 28, 4];
     if (k === "fence") {
       const right = M.fenceKeys.has(p.tx + 1 + "," + p.ty), down = M.fenceKeys.has(p.tx + "," + (p.ty + 1));
-      const wood = "#a07a4a", woodD = "#6e502e";
-      if (right) { R(c, woodD, x + 14, y + 12, T, 3); R(c, wood, x + 14, y + 11, T, 3); R(c, woodD, x + 14, y + 21, T, 3); R(c, wood, x + 14, y + 20, T, 3); }
-      if (down) { R(c, wood, x + 14, y + 14, 4, T); R(c, woodD, x + 17, y + 14, 1, T); }
-      R(c, "rgba(0,0,0,0.2)", x + 11, y + 28, 10, 3);
-      R(c, woodD, x + 12, y + 6, 8, 24);
-      R(c, wood, x + 12, y + 6, 6, 24);
-      R(c, "#c49a62", x + 12, y + 6, 8, 3);
-      if (season === "Winter") R(c, "#f2f7fb", x + 11, y + 4, 10, 3);
+      if (down) { B.cylV(14, 14, 4, T, WOOD, { grain: 1 }); }
+      if (right) { B.cylH(18, 10, T, 4, WOOD, { grain: 1 }); B.cylH(18, 19, T, 4, WOOD, { grain: 1 }); if (win) { B.snow(18, 9, T); B.snow(18, 18, T); } }
+      B.cylV(12, 6, 8, 24, WOOD, { grain: 1 });
+      B.rect(12, 5, 8, 2, B.P(WOOD), 4); B.set(13, 5, 4, B.P(WOOD));
+      if (win) B.snow(11, 3, 10);
+      sh = [11, 28, 10, 3];
     } else if (k === "lamp") {
-      R(c, "rgba(0,0,0,0.2)", x + 10, y + 28, 12, 3);
-      R(c, "#2b2b30", x + 14, y - 18, 4, 46);
-      R(c, "#2b2b30", x + 10, y - 22, 12, 6);
-      R(c, "#f5d56a", x + 12, y - 16, 8, 10);
-      R(c, "#fff3b8", x + 14, y - 14, 4, 5);
-      R(c, "#2b2b30", x + 10, y - 24, 12, 3);
-      R(c, "#2b2b30", x + 10, y + 26, 12, 4);
-    } else if (k === "planter") {
-      const fx = p.fix && ACM.Repairs.fixed(p.fix);
-      R(c, "rgba(0,0,0,0.2)", x + 1, y + 27, 30, 4);
-      R(c, fx ? "#8a5a30" : "#6a5a48", x + 2, y + 14, 28, 14); R(c, fx ? "#a8743f" : "#4a3f34", x + 2, y + 14, 28, 3);
-      if (fx) { R(c, "#3a2a18", x + 4, y + 12, 24, 4); for (let i = 0; i < 5; i++) { R(c, "#3f8c47", x + 5 + i * 5, y + 6, 2, 8); R(c, ["#e8566a", "#f2c230", "#fff", "#c27ae0", "#e8566a"][i], x + 3 + i * 5, y + 2, 5, 5); } }
-      else { R(c, "#1b120a", x + 12, y + 14, 2, 14); R(c, "#1b120a", x + 20, y + 20, 8, 2); R(c, "#6a5a48", x + 4, y + 11, 6, 3); R(c, "#4a3f34", x + 20, y + 11, 8, 3); R(c, "#6b5a3a", x + 8, y + 9, 3, 3); }
-    } else if (k === "kiosk") {
-      const fx = p.fix && ACM.Repairs.fixed(p.fix), t = fx ? 0 : 3;
-      R(c, "rgba(0,0,0,0.2)", x + 2, y + 28, 28, 4);
-      R(c, "#5a3a1c", x + 5 + t, y - 6, 4, 34); R(c, "#5a3a1c", x + 23 + t, y - 6, 4, 34);
-      R(c, "#7b5431", x + 2 + t, y - 14, 28, 6); R(c, "#3d5a40", x, y - 18 + t, 32, 6);
-      R(c, "#e8d9ae", x + 9 + t, y - 6, 14, 16); R(c, fx ? "#4e7a4a" : "#6b7a5a", x + 11 + t, y - 4, 10, 6); R(c, "#5a8ab0", x + 11 + t, y + 3, 10, 3);
-      if (fx) R(c, "rgba(200,235,250,0.45)", x + 8, y - 7, 16, 18); else { R(c, "#1b120a", x + 9 + t, y - 6, 1, 8); R(c, "#e8d9ae", x + 20 + t, y + 12, 8, 6); R(c, "#5a3a1c", x + 22, y + 26, 10, 3); }
-    } else if (k === "birdhouse") {
-      const fx = p.fix && ACM.Repairs.fixed(p.fix);
-      R(c, "#5a3a1c", x + 14, y - 4, 4, 32); R(c, "rgba(0,0,0,0.2)", x + 8, y + 28, 16, 3);
-      if (fx) { R(c, "#c9744a", x + 7, y - 14, 18, 14); R(c, "#8a3b2e", x + 4, y - 20, 24, 8); R(c, "#6e2a20", x + 4, y - 14, 24, 2); R(c, "#2a1d12", x + 13, y - 10, 6, 6); R(c, "#e2b04a", x + 14, y - 3, 4, 2); R(c, "#f2c230", x + 22, y - 24, 4, 4); R(c, "#2a1d12", x + 25, y - 23, 1, 1); }
-      else { R(c, "#8a6a45", x + 9, y - 8, 14, 10); R(c, "#6a4a2a", x + 6, y - 12, 12, 5); R(c, "#1b120a", x + 12, y - 4, 6, 5); R(c, "#1b120a", x + 18, y - 8, 2, 8); R(c, "#6a4a2a", x + 20, y + 20, 8, 4); }
-    } else if (k === "rocker") {
-      const fx = p.fix && ACM.Repairs.fixed(p.fix);
-      R(c, "rgba(0,0,0,0.2)", x + 2, y + 27, 28, 4);
-      R(c, fx ? "#a8743f" : "#8a6a45", x + 8, y - 8, 4, 24); R(c, fx ? "#a8743f" : "#8a6a45", x + 12, y - 2, 14, 4);
-      R(c, fx ? "#c49656" : "#9a7a50", x + 6, y - 10, 8, 3); R(c, fx ? "#a8743f" : "#8a6a45", x + 20, y + 2, 4, 14);
-      R(c, "#6e502e", x + 4, y + 18, fx ? 26 : 10, 3); R(c, "#6e502e", x + 6, y + 21, 22, 2);
-      if (!fx) { R(c, "#1b120a", x + 14, y - 2, 2, 5); R(c, "#6e502e", x + 22, y + 22, 8, 3); R(c, "#6a4a2a", x + 18, y + 20, 5, 3); } else { R(c, "#d9a43a", x + 12, y + 4, 10, 4); R(c, "#e6bf86", x + 8, y - 8, 1, 22); }
-    } else if (k === "totes") {
-      const fx = p.fix && ACM.Repairs.fixed(p.fix);
-      R(c, "rgba(0,0,0,0.2)", x + 2, y + 27, 28, 4); R(c, "#6e502e", x + 4, y - 8, 4, 36); R(c, "#6e502e", x + 24, y - 8, 4, 36); R(c, "#7b5431", x + 2, y - 10, 28, 4);
-      [[8, "#c0392b"], [16, "#2f7d6d"], [22, "#d9a43a"]].forEach(([dx, cc], i) => { const hang = fx || i !== 1; R(c, cc, x + dx, y - 4 + (hang ? 0 : 6), 7, 12); R(c, "#f2ead3", x + dx + 1, y + (hang ? 0 : 6), 5, 2); if (!fx && i === 1) { R(c, "#1b120a", x + dx + 2, y + 8, 1, 6); R(c, "#1b120a", x + dx + 3, y + 12, 3, 1); } });
-      if (!fx) R(c, "#c0392b", x + 2, y + 22, 8, 5);
-    } else if (k === "bench") {
-      const fx = !p.fix || ACM.Repairs.fixed(p.fix);
-      R(c, "rgba(0,0,0,0.2)", x + 2, y + 26, 28, 4);
-      R(c, "#4b3320", x + 4, y + 18, 4, 10); R(c, "#4b3320", x + 24, y + 18, 4, 10);
-      R(c, fx ? "#b08650" : "#8f6a3f", x, y + 12, T, 7); R(c, fx ? "#c9a068" : "#a9824a", x, y + 12, T, 2);
-      R(c, fx ? "#8f6a3f" : "#6e502e", x, y + 4, T, 6); R(c, fx ? "#a9824a" : "#8f6a3f", x, y + 4, T, 2);
-      if (!fx) { R(c, "#1b120a", x + 10, y + 12, 8, 7); R(c, "#1b120a", x + 20, y + 4, 2, 6); R(c, "#4b3320", x + 22, y + 24, 8, 4); R(c, "#6e502e", x + 14, y + 26, 6, 2); }
-      else { R(c, "#e2b04a", x + 2, y + 14, 2, 2); R(c, "#e2b04a", x + T - 4, y + 14, 2, 2); }
-      if (season === "Winter") R(c, "#f2f7fb", x, y + 2, T, 3);
-    } else if (k === "crate") {
-      R(c, "rgba(0,0,0,0.2)", x + 2, y + 27, 28, 4);
-      R(c, "#a77a44", x + 3, y + 8, 26, 21);
-      R(c, "#c49656", x + 3, y + 8, 26, 3);
-      R(c, "#6e4a26", x + 3, y + 8, 3, 21);
-      R(c, "#6e4a26", x + 26, y + 8, 3, 21);
-      R(c, "#6e4a26", x + 3, y + 17, 26, 3);
-      R(c, "#6e4a26", x + 3, y + 26, 26, 3);
-    } else if (k === "barrel") {
-      R(c, "rgba(0,0,0,0.2)", x + 4, y + 27, 24, 4);
-      blob(c, "#7a5230", x + 16, y + 20, 11, 10, 2);
-      R(c, "#8f6a3f", x + 6, y + 8, 20, 20);
-      R(c, "#a9824a", x + 8, y + 8, 6, 20);
-      R(c, "#3a3a40", x + 6, y + 11, 20, 2);
-      R(c, "#3a3a40", x + 6, y + 23, 20, 2);
-      R(c, "#5a3a22", x + 8, y + 6, 16, 3);
-    } else if (k === "logpile") {
-      R(c, "rgba(0,0,0,0.2)", x, y + 26, T, 5);
-      for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - (r === 2 ? 1 : 0); i++) {
-        const lx = x + 2 + i * 10 + (r === 2 ? 5 : 0), ly = y + 16 - r * 8 + (p.v || 0) % 2;
-        blob(c, "#7a5230", lx + 5, ly + 5, 5, 5, 1);
-        blob(c, "#d9b680", lx + 5, ly + 5, 3, 3, 1);
+      B.box(10, 25, 12, 5, IRON, { top: 2 });
+      B.cylV(14, -14, 4, 40, IRON);
+      B.rect(11, -18, 10, 1, B.P(IRON), 1);
+      // lantern: cap, glowing panes in a cage, finial
+      B.box(9, -25, 14, 4, IRON, { top: 2 }); B.rect(13, -28, 6, 3, B.P(IRON), 2); B.set(15, -30, 3, B.P(IRON)); B.set(16, -30, 2, B.P(IRON));
+      const g = B.P("#f2c35a");
+      for (let y = -21; y < -9; y++) for (let x = 11; x < 21; x++) {
+        if (x === 11 || x === 20 || x === 15 || y === -21 || y === -10) { B.set(x, y, x === 11 ? 2 : 1, B.P(IRON)); continue; }
+        B.set(x, y, y < -17 ? 4 : y < -13 ? 3 : 2, g);
       }
-      if (season === "Winter") R(c, "#f2f7fb", x + 2, y + 5, 26, 3);
+      B.box(10, -10, 12, 2, IRON);
+      if (win) B.snow(9, -27, 14);
+      sh = [10, 28, 12, 3];
+    } else if (k === "bench") {
+      const leg = IRON, seat = fx ? "#b08650" : "#8f6a3f";
+      B.box(4, 18, 3, 10, leg); B.box(25, 18, 3, 10, leg);
+      B.box(0, 4, T, 3, seat, { grain: "h" }); B.box(0, 7, T, 3, seat, { grain: "h" });      // back slats
+      B.box(0, 12, T, 7, seat, { top: 3, planks: "h", pw: 3, grain: "h" });                   // seat
+      if (!fx) { B.rect(10, 12, 8, 7, B.P("#1b120a"), 1); B.line(20, 4, 21, 9, "#1b120a", 1); B.box(22, 24, 8, 3, WOODD); }
+      else { B.set(2, 15, 4, B.P("#e2b04a")); B.set(T - 3, 15, 4, B.P("#e2b04a")); }
+      if (win) B.snow(0, 2, T);
+      sh = [2, 26, 28, 4];
+    } else if (k === "crate") {
+      B.box(3, 8, 26, 21, "#a77a44", { top: 4, planks: "h", pw: 6, grain: "h" });
+      const d = B.P("#6e4a26");
+      for (let i = 0; i < 17; i++) { B.set(4 + Math.round(i * 22 / 16), 12 + i, 1, d); B.set(5 + Math.round(i * 22 / 16), 12 + i, 2, d); }  // diagonal brace
+      [[5, 13], [26, 13], [5, 26], [26, 26]].forEach(([xx, yy]) => B.set(xx, yy, 4, B.P("#c8ccd2")));
+      if (win) B.snow(3, 7, 26);
+    } else if (k === "barrel") {
+      const st = B.P("#8f6a3f");
+      for (let y = 9; y < 29; y++) {
+        const bulge = Math.round(2 * Math.sin(((y - 9) / 20) * Math.PI));
+        for (let x = 6 - bulge; x < 26 + bulge; x++) {
+          const u = (x - 16) / (10 + bulge);
+          let l = 0.62 - u * 0.42 - u * u * 0.22;
+          if ((x - 6 + 64) % 5 === 0) l -= 0.18;                                   // staves
+          B.set(x, y, B.q(l, x, y), st);
+        }
+      }
+      [12, 24].forEach((hy) => { for (let x = 4; x < 28; x++) if (B.get(x, hy) >= 0) { const u = (x - 16) / 12; B.set(x, hy, B.q(0.55 - u * 0.4, x, hy), B.P("#4a4a52")); B.set(x, hy + 1, 1, B.P("#4a4a52")); } });
+      // lid
+      const lid = B.P("#7a5230");
+      for (let x = 7; x < 25; x++) for (let y = 6; y < 10; y++) { const dx = (x - 16) / 9, dy = (y - 8) / 2.2; if (dx * dx + dy * dy <= 1) B.set(x, y, y < 8 ? 3 : 2, lid); }
+      if (win) B.snow(8, 5, 16);
+      sh = [4, 27, 24, 4];
+    } else if (k === "logpile") {
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - (r === 2 ? 1 : 0); i++) {
+        const lx = 2 + i * 10 + (r === 2 ? 5 : 0), ly = 16 - r * 8 + (p.v || 0) % 2;
+        B.disc(lx + 5, ly + 5, 5, ENDG, BARK);
+      }
+      if (win) B.snowCap(2, 30, 2);
+      sh = [0, 26, T, 5];
     } else if (k === "cart") {
-      R(c, "rgba(0,0,0,0.2)", x - 2, y + 28, 36, 4);
-      R(c, "#7a5230", x - 2, y + 8, 36, 14);
-      R(c, "#9a6e3e", x - 2, y + 8, 36, 3);
-      blob(c, "#4a3626", x + 4, y + 24, 6, 6, 2);
-      blob(c, "#4a3626", x + 26, y + 24, 6, 6, 2);
-      for (let i = 0; i < 4; i++) R(c, "#c49a62", x + i * 8, y + 2, 6, 7);
+      B.box(-2, 8, 36, 14, "#7a5230", { top: 3, planks: "h", pw: 4, grain: "h" });
+      for (let i = 0; i < 4; i++) B.box(i * 8, 2, 6, 7, "#c49a62", { top: 2 });           // sacks / crates in the bed
+      [4, 26].forEach((cx) => {
+        const wp = B.P("#4a3626");
+        for (let y = 18; y <= 30; y++) for (let x = cx - 6; x <= cx + 6; x++) {
+          const d = Math.hypot(x - cx, y - 24);
+          if (d > 6.2) continue;
+          if (d > 4.8) B.set(x, y, x < cx && y < 24 ? 3 : 1, wp);                        // rim
+          else if (d < 1.5) B.set(x, y, 3, B.P("#8a8a92"));                               // hub
+          else if (Math.abs(x - cx) < 0.8 || Math.abs(y - 24) < 0.8 || Math.abs(Math.abs(x - cx) - Math.abs(y - 24)) < 0.8) B.set(x, y, 2, wp);
+        }
+      });
+      sh = [-2, 28, 36, 4];
     } else if (k === "cafetable") {
-      R(c, "rgba(0,0,0,0.2)", x + 2, y + 27, 28, 4);
-      R(c, "#4b3320", x + 14, y + 14, 4, 14);
-      blob(c, "#d9d2bf", x + 16, y + 12, 13, 5, 2);
-      blob(c, "#efe8d6", x + 16, y + 11, 11, 4, 2);
-      R(c, "#c93d2f", x + 8, y + 6, 6, 6);
-      R(c, "#2f7d6d", x + 20, y + 6, 6, 6);
+      B.cylV(14, 14, 4, 14, "#4b3320");
+      B.box(10, 26, 12, 2, "#4b3320");
+      B.ball(16, 12, 13, 5, "#e6dfcc");
+      B.cylV(8, 6, 6, 6, "#c93d2f"); B.rect(8, 6, 6, 1, B.P("#f2ead3"), 3);
+      B.cylV(20, 6, 6, 6, "#2f7d6d"); B.rect(20, 6, 6, 1, B.P("#f2ead3"), 3);
     } else if (k === "dock") {
-      // a short wooden pier reaching east over the water, with a row boat tied up once you have built one
-      const len = (p.len || 3) * 32 - 8;
-      R(c, "rgba(0,0,0,0.18)", x + 8, y + 22, len + 6, 6);
-      R(c, "#7a5632", x + 4, y + 8, len, 14);
-      for (let i = 0; i < len; i += 6) R(c, i % 12 ? "#8a6439" : "#6b4a2a", x + 4 + i, y + 8, 5, 14);
-      R(c, "#4b3320", x + 4, y + 8, len, 1); R(c, "#4b3320", x + 4, y + 21, len, 1);
-      [6, len - 4].forEach((o) => { R(c, "#3a2616", x + o, y + 3, 4, 22); R(c, "#5a3d22", x + o, y + 3, 4, 2); });
+      const len = (p.len || 3) * 32 - 8, pl = B.P("#8a6439");
+      for (let x = 0; x < len; x++) for (let y = 8; y < 22; y++) {
+        const bx = x % 6;
+        let t = bx === 5 ? 0 : bx === 0 ? 3 : 2;
+        if (t === 2 && hash(x >> 2, y, 508 + Math.floor(x / 6)) > 0.85) t = 1;
+        if (y === 8) t = Math.min(4, t + 1); if (y === 21) t = 0;
+        B.set(4 + x, y, t, pl);
+      }
+      [6, len - 4].forEach((o) => { B.cylV(o, 3, 4, 22, "#3a2616"); B.rect(o, 2, 4, 1, B.P("#5a3d22"), 4); });
       const G = ACM.Game && ACM.Game.state;
       if (G && G.boat) {
-        const bx = x + len - 30, by = y + 26;
-        R(c, "rgba(0,0,0,0.2)", bx - 2, by + 11, 46, 4);
-        R(c, "#2e1c0e", bx, by + 2, 44, 10); R(c, "#9b6b3a", bx + 2, by + 3, 40, 7); R(c, "#c4965a", bx + 2, by + 3, 40, 2);
-        R(c, "#2e1c0e", bx - 4, by - 1, 6, 4); R(c, "#2e1c0e", bx + 42, by - 1, 6, 4);
-        R(c, "#6e4a24", bx + 12, by + 4, 3, 5); R(c, "#6e4a24", bx + 28, by + 4, 3, 5);
-        R(c, "#d9d2bf", bx + 8, by - 6, 2, 9); R(c, "#4b3320", bx + 6, by - 7, 10, 2);
+        const bx = len - 30, by = 26, hull = B.P("#9b6b3a");
+        for (let x = -3; x < 47; x++) for (let y = by; y < by + 12; y++) {
+          const u = (x - 22) / 25, top = by + 1 + Math.round(u * u * 3);
+          if (y < top || y > by + 11 - Math.round(u * u * 6)) continue;
+          let t = y === top ? 4 : y < top + 3 ? 3 : y > by + 8 ? 1 : 2;
+          if (x === 12 || x === 28) t = 1;
+          B.set(bx + x, y, t, hull);
+        }
+        B.line(bx + 8, by - 6, bx + 8, by + 3, "#d9d2bf", 3, 2); B.line(bx + 6, by - 7, bx + 15, by - 7, "#4b3320", 2);
       }
+      sh = [8, 22, len + 6, 6];
     } else if (k === "sign") {
-      // one compact board: small type, sized to its text (long signs become a few short lines)
-      R(c, "rgba(0,0,0,0.2)", x + 8, y + 28, 16, 3);
-      R(c, "#4b3320", x + 14, y + 8, 4, 22);
+      B.cylV(14, 8, 4, 22, "#4b3320", { grain: 1 });
+      sh = [8, 28, 16, 3];
+    } else if (k === "well") {
+      const sp = B.P(STONE);
+      for (let y = 12; y < 30; y++) for (let x = 3; x < 29; x++) {
+        const row = Math.floor((y - 12) / 5), by = (y - 12) % 5, bx = (x - 3 + (row % 2) * 4) % 8;
+        let t = by === 0 ? 4 : by === 4 || bx === 0 ? 1 : 2 + (hash(Math.floor((x - 3 + (row % 2) * 4) / 8), row, 509) > 0.55 ? 1 : 0);
+        if (x === 28) t = Math.min(t, 1);
+        B.set(x, y, t, sp);
+      }
+      const wa = B.P("#1d3550");
+      for (let y = 13; y < 18; y++) for (let x = 6; x < 26; x++) B.set(x, y, y === 13 ? 1 : (x + y) % 9 === 0 ? 3 : 0, wa);
+      B.cylV(3, -8, 3, 21, "#4b3320"); B.cylV(26, -8, 3, 21, "#4b3320");
+      B.line(6, -4, 26, -4, "#6e502e", 2, 2);
+      B.line(15, -4, 15, 8, "#c9b48a", 3); B.box(13, 6, 5, 5, "#7a5230", { top: 1 });
+      // little shingled roof
+      const rf = B.P("#7a2d2d");
+      for (let y = -16; y < -6; y++) for (let x = -2; x < 34; x++) {
+        const inset = Math.round((y + 16) * -0.2 + 2);
+        if (x < -2 + inset - 2 || x > 33 - inset + 2) continue;
+        const r2 = (y + 16) % 3, sx = (x + (Math.floor((y + 16) / 3) % 2) * 3) % 6;
+        B.set(x, y, y === -16 ? 4 : r2 === 0 ? 1 : sx === 0 ? 2 : r2 === 2 ? 3 : 2, rf);
+      }
+      if (win) B.snow(-1, -18, 34);
+    } else if (k === "flowerbed") {
+      B.box(2, 14, 28, 12, "#6a4428", { top: 2 });
+      const soil = B.P("#3f2a18");
+      for (let y = 16; y < 22; y++) for (let x = 4; x < 28; x++) B.set(x, y, hash(x, y, 510) > 0.7 ? 2 : 1, soil);
+      if (!win) {
+        const cols = season === "Autumn" ? ["#d9742a", "#e8b030", "#b9472a"] : ["#e85d75", "#f2c94c", "#ffffff", "#c04bd9"];
+        for (let i = 0; i < 7; i++) {
+          const fx2 = 4 + i * 4, fy = 8 + (i % 2) * 3;
+          B.line(fx2 + 1, fy + 3, fx2 + 1, fy + 9, "#3f8a3a", 2); B.set(fx2, fy + 6, 3, B.P("#3f8a3a")); B.set(fx2 + 2, fy + 5, 3, B.P("#3f8a3a"));
+          B.ball(fx2 + 1.5, fy + 1.5, 2.2, 2, cols[i % cols.length]);
+        }
+      } else for (let x = 3; x < 29; x++) B.set(x, 15 + (hash(x, 0, 511) > 0.6 ? 0 : 1), 4, B.P("#e6eef6"));
+      sh = null;   // sits flat in the ground: no drop shadow
+    } else if (k === "haybale") {
+      const hy = B.P("#d2b04a");
+      for (let y = 10; y < 29; y++) for (let x = 2; x < 30; x++) {
+        let t = y < 13 ? 4 : y === 28 || x === 29 ? 1 : 2 + (x === 2 ? 1 : 0);
+        if (t === 2 && hash(x, y >> 1, 512) > 0.75) t = hash(x, y, 513) > 0.5 ? 3 : 1;          // straw strands
+        B.set(x, y, t, hy);
+      }
+      [8, 21].forEach((tx) => B.rect(tx, 10, 2, 19, B.P("#7a5a2a"), 2));
+      if (win) B.snow(2, 9, 28);
+    } else if (k === "pots") {
+      const pt = B.P("#b0653a");
+      for (let y = 18; y < 28; y++) { const inset = Math.round((y - 18) * 0.25); for (let x = 10 + inset; x < 22 - inset; x++) { const u = (x - 16) / 6; B.set(x, y, B.q(0.6 - u * 0.4, x, y), pt); } }
+      B.box(8, 15, 16, 4, "#b0653a", { top: 2 });
+      if (!win) { B.ball(16, 10, 7, 5, "#4f9d48", { leaf: 1, wob: 0.15, seed: 3 }); B.line(16, 12, 16, 16, "#3f8a3a", 1); }
+      else B.snow(8, 13, 16);
+      sh = [8, 27, 16, 3];
+    } else if (k === "board") {
+      B.cylV(8, 10, 6, 52, "#4b3320", { grain: 1 }); B.cylV(82, 10, 6, 52, "#4b3320", { grain: 1 });
+      B.box(2, -2, 92, 10, "#7a2d2d", { top: 3 });
+      B.box(6, 8, 84, 40, "#3a2414");
+      const cork = B.P("#c9b484");
+      for (let y = 10; y < 46; y++) for (let x = 8; x < 88; x++) B.set(x, y, hash(x, y, 514) > 0.8 ? 3 : hash(x, y, 515) < 0.15 ? 1 : 2, cork);
+      const notes = [[12, 14, "#fffbe8"], [30, 20, "#f6e9b8"], [54, 13, "#fffbe8"], [70, 22, "#dcecf6"], [20, 32, "#f6e9b8"], [58, 31, "#fffbe8"]];
+      notes.forEach(([nx, ny, col]) => {
+        B.box(nx, ny, 14, 12, col);
+        for (let l = 0; l < 3; l++) B.rect(nx + 2, ny + 3 + l * 3, 9 - (l === 2 ? 3 : 0), 1, B.P("#8a7a5a"), 2);
+        B.set(nx + 6, ny - 1, 3, B.P("#c0392b")); B.set(nx + 7, ny - 1, 2, B.P("#c0392b")); B.set(nx + 6, ny, 1, B.P("#c0392b"));
+      });
+      if (win) B.snow(2, -4, 92);
+      sh = [2, 58, 92, 6];
+    } else if (k === "charlog") {
+      const v = p.v || 0, ch = "#2a2320";
+      if (v === 0) { B.cylH(2, 16, 26, 9, ch, { grain: 1 }); B.disc(28, 20, 4.5, "#4a3a2e", "#1c1714"); }
+      else if (v === 1) { for (let i = 0; i < 24; i++) B.cylH(4 + i, 22 - Math.round(i * 0.75), 2, 7, ch); }
+      else { B.cylV(6, 8, 7, 20, ch, { grain: 1 }); B.cylV(16, 14, 12, 12, ch, { grain: 1 }); }
+      for (let i = 0; i < 6; i++) { const xx = 6 + Math.floor(hash(i, v, 516) * 20), yy = 12 + Math.floor(hash(i, v, 517) * 12); if (B.get(xx, yy) >= 0) B.set(xx, yy, 3, B.P("#c2562a")); }   // embers in the cracks
+      sh = [2, 24, 28, 5];
+    } else if (k === "planter") {
+      B.box(2, 14, 28, 14, fx ? "#8a5a30" : "#6a5a48", { top: 3, planks: "v", pw: 7 });
+      if (fx) {
+        for (let y = 12; y < 16; y++) for (let x = 4; x < 28; x++) B.set(x, y, 1, B.P("#3a2a18"));
+        for (let i = 0; i < 5; i++) { B.line(6 + i * 5, 6, 6 + i * 5, 13, "#3f8c47", 2); B.ball(5.5 + i * 5, 4.5, 2.6, 2.4, ["#e8566a", "#f2c230", "#ffffff", "#c27ae0", "#e8566a"][i]); }
+      } else { B.line(12, 14, 12, 27, "#1b120a", 0); B.line(20, 20, 27, 20, "#1b120a", 0); B.line(9, 11, 9, 14, "#6b5a3a", 2); B.line(22, 10, 24, 14, "#6b5a3a", 2); }
+      sh = [1, 27, 30, 4];
+    } else if (k === "kiosk") {
+      const t = fx ? 0 : 3;
+      B.cylV(5 + t, -6, 4, 34, "#5a3a1c"); B.cylV(23 + t, -6, 4, 34, "#5a3a1c");
+      B.box(2 + t, -14, 28, 6, "#7b5431", { top: 2 });
+      B.box(0, -18 + t, 32, 6, "#3d5a40", { top: 2 });
+      B.box(9 + t, -6, 14, 16, "#e8d9ae");
+      B.box(11 + t, -4, 10, 6, fx ? "#4e7a4a" : "#6b7a5a"); B.box(11 + t, 3, 10, 3, "#5a8ab0");
+      if (!fx) { B.line(9 + t, -6, 9 + t, 2, "#1b120a", 0); B.box(20 + t, 12, 8, 6, "#e8d9ae"); B.box(22, 26, 10, 3, "#5a3a1c"); }
+      sh = [2, 28, 28, 4];
+    } else if (k === "birdhouse") {
+      B.cylV(14, -4, 4, 32, "#5a3a1c", { grain: 1 });
+      if (fx) {
+        B.box(7, -14, 18, 14, "#c9744a", { planks: "v", pw: 4 });
+        for (let i = 0; i < 8; i++) { B.line(4 + i, -20 + i * 0.75 * 0, 4 + i, -14, "#8a3b2e", i < 2 ? 3 : 2); }
+        B.box(4, -20, 24, 7, "#8a3b2e", { top: 2 });
+        B.ball(16, -7, 3, 3, "#2a1d12"); B.box(14, -3, 4, 2, "#e2b04a");
+        B.ball(23.5, -22, 2.5, 2.2, "#f2c230"); B.set(25, -23, 0, B.P("#2a1d12"));
+      } else { B.box(9, -8, 14, 10, "#8a6a45"); B.box(6, -12, 12, 5, "#6a4a2a"); B.rect(12, -4, 6, 5, B.P("#1b120a"), 1); B.box(20, 20, 8, 4, "#6a4a2a"); }
+      sh = [8, 28, 16, 3];
+    } else if (k === "rocker") {
+      const wd = fx ? "#a8743f" : "#8a6a45";
+      B.cylV(8, -8, 4, 24, wd, { grain: 1 }); B.box(6, -10, 8, 3, fx ? "#c49656" : "#9a7a50", { top: 1 });
+      B.box(12, -2, 14, 4, wd, { top: 1, grain: "h" }); B.cylV(20, 2, 4, 14, wd);
+      for (let x = 4; x < (fx ? 30 : 14); x++) B.set(x, 18 + Math.round(((x - 17) / 13) ** 2 * 2), 2, B.P("#6e502e"));
+      B.line(6, 21, 28, 21, "#6e502e", 1, 1);
+      if (!fx) { B.rect(14, -2, 2, 5, B.P("#1b120a"), 1); B.box(22, 22, 8, 3, "#6e502e"); B.box(18, 20, 5, 3, "#6a4a2a"); }
+      else B.box(12, 4, 10, 4, "#d9a43a", { top: 1 });
+    } else if (k === "totes") {
+      B.cylV(4, -8, 4, 36, "#6e502e"); B.cylV(24, -8, 4, 36, "#6e502e"); B.box(2, -10, 28, 4, "#7b5431", { top: 1 });
+      [[8, "#c0392b"], [16, "#2f7d6d"], [22, "#d9a43a"]].forEach(([dx, cc], i) => {
+        const hang = fx || i !== 1, yy = -4 + (hang ? 0 : 6);
+        B.box(dx, yy, 7, 12, cc, { grain: "v" }); B.rect(dx + 1, yy + 4, 5, 2, B.P("#f2ead3"), 3);
+        if (!fx && i === 1) B.line(dx + 2, yy + 8, dx + 2, yy + 11, "#1b120a", 0);
+      });
+      if (!fx) B.box(2, 22, 8, 5, "#c0392b");
+    } else {
+      return false;   // unknown kind
+    }
+    return sh;
+  }
+
+  const propCache = {};
+  function propSprite(p, season) {
+    const fx = p.kind === "bench" ? (!p.fix || ACM.Repairs.fixed(p.fix)) : !!(p.fix && ACM.Repairs.fixed(p.fix));
+    let extra = "";
+    if (p.kind === "fence") extra = (M.fenceKeys.has(p.tx + 1 + "," + p.ty) ? "r" : "") + (M.fenceKeys.has(p.tx + "," + (p.ty + 1)) ? "d" : "");
+    else if (p.kind === "dock") extra = (p.len || 3) + (ACM.Game && ACM.Game.state && ACM.Game.state.boat ? "b" : "");
+    else if (p.kind === "sign") extra = p.text || "";
+    else if (p.kind === "logpile" || p.kind === "charlog") extra = String(p.v || 0);
+    const key = p.kind + "|" + season + "|" + (fx ? 1 : 0) + "|" + extra;
+    if (propCache[key] !== undefined) return propCache[key];
+    const B = PBuf(), sh = paintProp(B, p, season, fx);
+    if (sh === false) return (propCache[key] = null);
+    B.outline();
+    const cv = B.canvas(sh), c = cv.getContext("2d");
+    // lettering goes on after the pixels
+    if (p.kind === "sign") {
       const lines = String(p.text || "").split("  ").map((l) => l.trim()).filter(Boolean);
       c.font = 'bold 7px "Trebuchet MS", sans-serif';
-      const bw = Math.ceil(Math.max(...lines.map((l) => c.measureText(l).width))) + 8, bh = lines.length * 8 + 4, top = y + 10 - bh;
-      R(c, "#2a1a0e", x + 16 - bw / 2 - 1, top - 1, bw + 2, bh + 2);
-      R(c, "#6b4a2c", x + 16 - bw / 2, top, bw, bh);
-      R(c, "#7e5a37", x + 16 - bw / 2, top, bw, 1);
+      const bw = Math.ceil(Math.max(...lines.map((l) => c.measureText(l).width))) + 8, bh = lines.length * 8 + 4, top = 10 - bh, ox = POX + 16 - bw / 2;
+      c.fillStyle = "#2a1a0e"; c.fillRect(ox - 1, top - 1 + POY, bw + 2, bh + 2);
+      const g = c.createLinearGradient(0, top + POY, 0, top + POY + bh); g.addColorStop(0, "#8a6440"); g.addColorStop(1, "#5a3c22");
+      c.fillStyle = g; c.fillRect(ox, top + POY, bw, bh);
+      c.fillStyle = "#a07a50"; c.fillRect(ox, top + POY, bw, 1);
+      c.fillStyle = "#3a2414"; c.fillRect(ox, top + POY + bh - 1, bw, 1);
       c.fillStyle = "#f6e7bf"; c.textAlign = "center"; c.textBaseline = "top";
-      lines.forEach((ln, i) => c.fillText(ln, x + 16, top + 3 + i * 8));
-    } else if (k === "well") {
-      R(c, "rgba(0,0,0,0.2)", x + 2, y + 28, 28, 4);
-      R(c, "#8a8478", x + 3, y + 12, 26, 18);
-      for (let i = 0; i < 26; i += 8) R(c, "#6b655a", x + 3 + i, y + 12, 1, 18);
-      R(c, "#a49e90", x + 3, y + 12, 26, 3);
-      R(c, "#1d3550", x + 7, y + 14, 18, 5);
-      R(c, "#4b3320", x + 3, y - 8, 3, 22);
-      R(c, "#4b3320", x + 26, y - 8, 3, 22);
-      R(c, "#7a2d2d", x - 1, y - 14, 34, 8);
-      R(c, "#a04040", x - 1, y - 14, 34, 2);
-      R(c, "#9a8a6a", x + 15, y - 6, 2, 12);
-      if (season === "Winter") R(c, "#f2f7fb", x - 1, y - 16, 34, 3);
-    } else if (k === "flowerbed") {
-      R(c, "#5a3a22", x + 2, y + 14, 28, 12);
-      R(c, "#3f2a18", x + 2, y + 22, 28, 4);
-      const cols = season === "Winter" ? ["#ffffff", "#c9d9e6"] : season === "Autumn" ? ["#d9742a", "#e8b030", "#b9472a"] : ["#e85d75", "#f2c94c", "#ffffff", "#c04bd9"];
-      if (season !== "Winter") for (let i = 0; i < 7; i++) R(c, "#3f8a3a", x + 4 + i * 4, y + 10 + (i % 2) * 3, 2, 8);
-      for (let i = 0; i < 7; i++) R(c, cols[i % cols.length], x + 3 + i * 4, y + 8 + (i % 2) * 3 + (season === "Winter" ? 6 : 0), 4, 4);
-    } else if (k === "haybale") {
-      R(c, "rgba(0,0,0,0.2)", x + 2, y + 27, 28, 4);
-      R(c, "#d2b04a", x + 2, y + 10, 28, 19);
-      R(c, "#e6c866", x + 2, y + 10, 28, 3);
-      for (let i = 0; i < 4; i++) R(c, "#a88a30", x + 2, y + 15 + i * 4, 28, 1);
-      R(c, "#7a5a2a", x + 8, y + 10, 2, 19);
-      R(c, "#7a5a2a", x + 21, y + 10, 2, 19);
-    } else if (k === "pots") {
-      R(c, "#b0653a", x + 10, y + 18, 12, 10);
-      R(c, "#8a4a28", x + 8, y + 16, 16, 4);
-      if (season !== "Winter") {
-        R(c, "#3f8a3a", x + 14, y + 8, 4, 10);
-        R(c, "#4f9d48", x + 9, y + 10, 6, 4);
-        R(c, "#4f9d48", x + 17, y + 11, 6, 4);
-      } else R(c, "#f2f7fb", x + 8, y + 14, 16, 3);
-    } else if (k === "board") {
-      R(c, "rgba(0,0,0,0.22)", x + 2, y + 58, 92, 6);
-      R(c, "#4b3320", x + 8, y + 10, 6, 52);
-      R(c, "#4b3320", x + 82, y + 10, 6, 52);
-      R(c, "#7a2d2d", x + 2, y - 2, 92, 10);
-      R(c, "#a04040", x + 2, y - 2, 92, 3);
-      R(c, "#3a2414", x + 6, y + 8, 84, 40);
-      R(c, "#d9c9a0", x + 8, y + 10, 80, 36);
-      R(c, "#c4b080", x + 48, y + 10, 1, 36);
-      const notes = [[12, 14, "#fffbe8"], [30, 20, "#f6e9b8"], [54, 13, "#fffbe8"], [70, 22, "#dcecf6"], [20, 32, "#f6e9b8"], [58, 31, "#fffbe8"]];
-      notes.forEach(([nx, ny, col], i) => {
-        R(c, "rgba(0,0,0,0.2)", x + nx + 1, y + ny + 1, 14, 12);
-        R(c, col, x + nx, y + ny, 14, 12);
-        R(c, "#c0392b", x + nx + 6, y + ny - 1, 2, 2);
-        for (let l = 0; l < 3; l++) R(c, "#8a7a5a", x + nx + 2, y + ny + 3 + l * 3, 9 - (l === 2 ? 3 : 0), 1);
-      });
-      c.font = 'bold 8px "Trebuchet MS", sans-serif';
-      c.fillStyle = "#f6e7bf";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText("COMMISSIONS", x + 48, y + 3);
-      if (season === "Winter") R(c, "#f2f7fb", x + 2, y - 5, 92, 4);
-    } else if (k === "charlog") {
-      R(c, "rgba(0,0,0,0.25)", x + 2, y + 24, 28, 5);
-      const v = p.v || 0;
-      if (v === 0) { R(c, "#1c1714", x + 2, y + 16, 28, 9); R(c, "#38302a", x + 2, y + 16, 28, 2); R(c, "#4a3a2e", x + 24, y + 18, 5, 5); }
-      else if (v === 1) { beam(c, "#1c1714", x + 4, y + 26, x + 28, y + 8, 7); R(c, "#38302a", x + 12, y + 16, 3, 3); }
-      else { R(c, "#1c1714", x + 6, y + 8, 7, 20); R(c, "#1c1714", x + 16, y + 14, 12, 12); R(c, "#38302a", x + 6, y + 8, 2, 20); }
+      lines.forEach((ln, i) => c.fillText(ln, POX + 16, top + POY + 3 + i * 8));
+      if (season === "Winter") { c.fillStyle = "#eef5fa"; c.fillRect(ox - 1, top + POY - 3, bw + 2, 2); }
+    } else if (p.kind === "board") {
+      c.font = 'bold 8px "Trebuchet MS", sans-serif'; c.fillStyle = "#f6e7bf"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText("COMMISSIONS", POX + 48, POY + 3);
     }
+    return (propCache[key] = { cv, ox: POX, oy: POY });
+  }
+
+  function drawProp(c, p, season, tick) {
+    const sp = propSprite(p, season);
+    if (sp) c.drawImage(sp.cv, p.tx * T - sp.ox, p.ty * T - sp.oy);
+  }
+
+  const scenCache = {};
+  function scenerySprite(s, season) {
+    const v = s.v || 0, key = s.kind + "|" + v + "|" + season;
+    if (scenCache[key] !== undefined) return scenCache[key];
+    const B = PBuf(), win = season === "Winter";
+    let sh = [3, 25, 26, 5];
+    if (s.kind === "bush") {
+      const cols = win ? ["#a9bccc", "#cfdde8"] : season === "Autumn" ? ["#9a6420", "#c58428"] : ["#2f7a3a", "#4a9a4a"];
+      B.ball(16, 20, 14, 8, cols[0], { leaf: 1, wob: 0.12, seed: v });
+      B.ball(14, 17, 11, 7, cols[1], { leaf: 1, wob: 0.12, seed: v + 3 });
+      if (v === 1 && (season === "Spring" || season === "Summer")) [[8, 15, "#e85d75"], [20, 19, "#e85d75"], [15, 12, "#f2c94c"], [11, 20, "#ffffff"]].forEach(([xx, yy, cc]) => B.ball(xx + 1.5, yy + 1.5, 1.8, 1.6, cc));
+      if (v === 2 && !win) [[9, 18], [19, 15], [15, 21], [22, 20]].forEach(([xx, yy]) => B.ball(xx + 1.5, yy + 1.5, 1.7, 1.6, "#c0392b"));
+      if (win) B.snowCap(3, 30, 3);
+    } else if (s.kind === "rock") {
+      B.ball(16, 21, 12 - v, 8, "#8a8f96", { facet: 1, seed: v });
+      if (v === 1) B.ball(25, 24, 5, 4, "#7b7f86", { facet: 1, seed: 9 });
+      // a crack and some moss
+      for (let i = 0; i < 5; i++) if (B.get(14 + i, 18 + (i % 2)) >= 0) B.set(14 + i, 18 + (i % 2), 0, B.P("#8a8f96"));
+      if (win) B.snowCap(4, 30, 2);
+      else if (season !== "Autumn") for (let x = 6; x < 14; x++) if (B.get(x, 24) >= 0) B.set(x, 24 - (x % 3 === 0 ? 1 : 0), x % 2 ? 2 : 3, B.P("#5fa04e"));
+    } else if (s.kind === "stump") {
+      B.cylV(7, 14, 18, 14, BARK, { grain: 1 });
+      [[5, 26], [25, 26]].forEach(([xx, yy]) => B.box(xx, yy, 3, 2, BARK));
+      const top = B.P(ENDG);
+      for (let y = 10; y < 18; y++) for (let x = 7; x < 25; x++) {
+        const dx = (x + 0.5 - 16) / 9, dy = (y + 0.5 - 14) / 4;
+        const d = Math.sqrt(dx * dx + dy * dy); if (d > 1) continue;
+        B.set(x, y, d > 0.85 ? 1 : (Math.floor(d * 5) % 2 ? 2 : 3) + (dx < 0 && dy < 0 ? 1 : 0), d > 0.85 ? B.P(BARK) : top);
+      }
+      if (win) B.snow(8, 10, 16);
+      sh = [4, 25, 24, 5];
+    } else if (s.kind === "mushroom") {
+      B.cylV(14, 20, 3, 6, "#efe8d4");
+      B.ball(15.5, 19, 5, 3, v ? "#c0392b" : "#b0763c");
+      if (v) { B.set(13, 18, 4, B.P("#ffffff")); B.set(17, 19, 4, B.P("#ffffff")); }
+      sh = [12, 25, 8, 2];
+    } else return (scenCache[key] = null);
+    B.outline();
+    return (scenCache[key] = { cv: B.canvas(sh), ox: POX, oy: POY });
   }
 
   function drawScenery(c, s, season) {
-    const x = s.tx * T, y = s.ty * T, v = s.v || 0;
-    if (s.kind === "bush") {
-      R(c, "rgba(0,0,0,0.2)", x + 3, y + 25, 26, 5);
-      const cols = season === "Winter" ? ["#9fb4c4", "#bccfdd", "#e7f0f7"] : season === "Autumn" ? ["#8a5a1e", "#b8761e", "#d99a38"] : ["#2f7a3a", "#3f9248", "#5bb25d"];
-      blob(c, cols[0], x + 16, y + 20, 14, 8, 2);
-      blob(c, cols[1], x + 14, y + 17, 11, 7, 2);
-      blob(c, cols[2], x + 11, y + 14, 5, 3, 1);
-      if (v === 1 && (season === "Spring" || season === "Summer")) { R(c, "#e85d75", x + 8, y + 15, 3, 3); R(c, "#e85d75", x + 20, y + 19, 3, 3); R(c, "#f2c94c", x + 15, y + 12, 3, 3); }
-      if (v === 2 && season !== "Winter") { R(c, "#c0392b", x + 9, y + 18, 3, 3); R(c, "#c0392b", x + 19, y + 15, 3, 3); R(c, "#c0392b", x + 15, y + 21, 3, 3); }
-    } else if (s.kind === "rock") {
-      R(c, "rgba(0,0,0,0.22)", x + 3, y + 25, 26, 5);
-      blob(c, "#7b7f86", x + 16, y + 21, 12 - v, 8, 2);
-      blob(c, "#9aa0a8", x + 14, y + 18, 9 - v, 6, 2);
-      blob(c, "#bcc2c9", x + 11, y + 15, 4, 2, 1);
-      if (v === 1) { blob(c, "#6e7279", x + 24, y + 24, 5, 4, 1); }
-      if (season === "Winter") R(c, "#f2f7fb", x + 8, y + 13, 14, 3);
-      else if (season !== "Autumn") R(c, "#5fa04e", x + 6, y + 22, 6, 2);
-    } else if (s.kind === "stump") {
-      R(c, "rgba(0,0,0,0.22)", x + 4, y + 25, 24, 5);
-      R(c, "#5a3b22", x + 7, y + 14, 18, 14);
-      R(c, "#7a5232", x + 7, y + 14, 5, 14);
-      blob(c, "#c8a068", x + 16, y + 14, 9, 4, 2);
-      blob(c, "#a98048", x + 16, y + 14, 5, 2, 1);
-      if (season === "Winter") R(c, "#f2f7fb", x + 8, y + 11, 16, 3);
-    } else if (s.kind === "mushroom") {
-      R(c, "#efe8d4", x + 14, y + 20, 3, 6);
-      blob(c, v ? "#c0392b" : "#b0763c", x + 15, y + 19, 5, 3, 1);
-      R(c, "#ffffff", x + 13, y + 18, 1, 1);
-    }
+    const sp = scenerySprite(s, season);
+    if (sp) c.drawImage(sp.cv, s.tx * T - sp.ox, s.ty * T - sp.oy);
   }
 
   const FORAGE_COL = { blueberry: "#3b4a9b", raspberry: "#d6405a", cranberry: "#b3202f", morel: "#a98a5a", chanterelle: "#e8a93a" };
+  const forageCache = {};
+  function forageSprite(kind, item) {
+    const key = kind + "|" + (item || "");
+    if (forageCache[key] !== undefined) return forageCache[key];
+    const B = PBuf();
+    let sh = [6, 24, 20, 4];
+    if (kind === "bush") {
+      B.ball(16, 21, 10, 6, "#2d6e36", { leaf: 1, wob: 0.12, seed: 2 });
+      B.ball(14, 18, 8, 5, "#3f8c47", { leaf: 1, wob: 0.12, seed: 5 });
+      if (item) [[9, 17], [19, 20], [14, 21], [21, 16], [12, 14]].forEach(([xx, yy]) => B.ball(xx + 1.5, yy + 1.5, 1.8, 1.7, FORAGE_COL[item]));
+    } else if (item) {
+      B.cylV(11, 20, 3, 5, "#efe8d4"); B.cylV(19, 21, 3, 4, "#efe8d4");
+      B.ball(12.5, 19, 5, 3, FORAGE_COL[item]); B.ball(20.5, 20, 4, 3, FORAGE_COL[item]);
+      sh = [8, 24, 16, 3];
+    } else return (forageCache[key] = null);
+    B.outline();
+    return (forageCache[key] = { cv: B.canvas(sh), ox: POX, oy: POY });
+  }
   // Wild forage. Bushes are always drawn (berries show when ripe); mushrooms appear only when there is something to pick.
   function drawForage(c, f, item, tick) {
+    const sp = forageSprite(f.kind, item);
+    if (!sp) return;
     const x = f.tx * T, y = f.ty * T;
-    if (f.kind === "bush") {
-      const winter = false;
-      R(c, "rgba(0,0,0,0.18)", x + 6, y + 24, 20, 4);
-      blob(c, "#2d6e36", x + 16, y + 21, 10, 6, 2);
-      blob(c, "#3f8c47", x + 14, y + 18, 8, 5, 2);
-      blob(c, "#5bb25d", x + 11, y + 16, 3, 2, 1);
-      if (item) {
-        const col = FORAGE_COL[item];
-        [[9, 17], [19, 20], [14, 21], [21, 16], [12, 14]].forEach((p) => R(c, col, x + p[0], y + p[1], 3, 3));
-        const s = 0.5 + 0.5 * Math.sin(tick / 16 + f.tx);
-        if (s > 0.9) R(c, "#fff6c8", x + 22, y + 13, 2, 2);
-      }
-    } else if (item) {
-      const col = FORAGE_COL[item];
-      R(c, "rgba(0,0,0,0.15)", x + 8, y + 24, 16, 3);
-      R(c, "#efe8d4", x + 11, y + 20, 3, 5); R(c, "#efe8d4", x + 19, y + 21, 3, 4);
-      blob(c, col, x + 12, y + 19, 5, 3, 1); blob(c, col, x + 20, y + 20, 4, 3, 1);
-    }
+    c.drawImage(sp.cv, x - sp.ox, y - sp.oy);
+    if (f.kind === "bush" && item && 0.5 + 0.5 * Math.sin(tick / 16 + f.tx) > 0.9) { R(c, "#fff6c8", x + 22, y + 13, 2, 2); R(c, "rgba(255,246,200,0.5)", x + 21, y + 14, 4, 1); }
   }
 
   /* ------------------------------------------------------------------ misc world overlays */
@@ -739,27 +1284,45 @@ ACM.ArtWorld = (function () {
   }
 
   function drawSmoke(c, px, py, tick, seed) {
-    for (let i = 0; i < 5; i++) {
-      const ph = ((tick + i * 24 + seed * 17) % 120) / 120;
-      const x = px + Math.sin(ph * 6 + seed) * 4 + ph * 14;
-      const y = py - ph * 46;
-      const s = 4 + ph * 8;
-      c.fillStyle = "rgba(235,235,235," + (0.55 * (1 - ph)).toFixed(2) + ")";
-      c.fillRect(Math.round(x), Math.round(y), Math.round(s), Math.round(s));
+    // round pixel puffs, lit on the upper left, growing and fading as they rise
+    for (let i = 0; i < 6; i++) {
+      const ph = ((tick + i * 20 + seed * 17) % 120) / 120;
+      const cx = Math.round(px + Math.sin(ph * 6 + seed) * 4 + ph * 14), cy = Math.round(py - ph * 48);
+      const r = Math.round(2 + ph * 5), a = 0.6 * (1 - ph) * (ph < 0.08 ? ph / 0.08 : 1);
+      if (a < 0.03) continue;
+      for (let dy = -r; dy <= r; dy++) {
+        const half = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)));
+        for (let dx = -half; dx <= half; dx++) {
+          const lit = dx + dy < -r * 0.5, shd = dx + dy > r * 0.6;
+          c.fillStyle = lit ? "rgba(250,250,252," + a.toFixed(2) + ")" : shd ? "rgba(176,178,192," + a.toFixed(2) + ")" : "rgba(226,226,232," + a.toFixed(2) + ")";
+          c.fillRect(cx + dx, cy + dy, 1, 1);
+        }
+      }
     }
   }
 
+
   function drawRabbit(c, r, season) {
-    const x = Math.round(r.x), y = Math.round(r.y - r.hopZ);
-    const body = season === "Winter" ? "#f3f3f3" : "#b79a78";
+    const x = Math.round(r.x), y = Math.round(r.y - r.hopZ), d = r.dir >= 0 ? 1 : -1, air = r.hopZ > 1;
+    const Rm = RMP(season === "Winter" ? "#eceff3" : "#a88a68");
+    const P = (col, dx, dy, w, h) => { c.fillStyle = typeof col === "string" ? col : "rgb(" + (col[0] | 0) + "," + (col[1] | 0) + "," + (col[2] | 0) + ")"; c.fillRect(d > 0 ? x + dx : x - dx - w + 1, y + dy, w, h); };
     R(c, "rgba(0,0,0,0.25)", x - 6, Math.round(r.y) - 1, 12, 3);
-    R(c, body, x - 5, y - 6, 10, 6);
-    R(c, body, x + (r.dir >= 0 ? 3 : -8), y - 9, 5, 5);
-    R(c, body, x + (r.dir >= 0 ? 4 : -7), y - 14, 2, 6);
-    R(c, body, x + (r.dir >= 0 ? 6 : -5), y - 14, 2, 6);
-    R(c, "#fff", x + (r.dir >= 0 ? -7 : 5), y - 5, 3, 3);
-    R(c, "#222", x + (r.dir >= 0 ? 6 : -5), y - 8, 1, 1);
+    // tail puff
+    P("#ffffff", -7, -6, 3, 3); P("#d8d8de", -7, -4, 3, 1);
+    // haunch + body (lit on top, shaded under)
+    P(Rm[0], -6, -7, 10, 7); P(Rm[2], -5, -7, 9, 6); P(Rm[3], -4, -7, 6, 2); P(Rm[1], -5, -2, 9, 2);
+    P(Rm[1], -5, -5, 3, 3); P(Rm[2], -5, -5, 2, 2);                             // hind leg
+    // hind foot stretches out mid-hop, tucks when landed
+    if (air) P(Rm[1], -9, -2, 4, 2); else P(Rm[1], -5, -1, 4, 1);
+    // head
+    P(Rm[0], 2, -11, 6, 6); P(Rm[2], 3, -11, 5, 5); P(Rm[3], 3, -11, 3, 2);
+    // ears: back ear darker, front ear with pink inside
+    P(Rm[1], 3, -16, 2, 6); P(Rm[0], 6, -17, 2, 7); P(Rm[3], 6, -17, 1, 6); P("#e9a6a6", 7, -16, 1, 4);
+    // eye, nose, front paw
+    P("#1c1410", 6, -9, 1, 1); P("#ffffff", 6, -10, 1, 1); P("#e08a8a", 8, -8, 1, 1);
+    P(Rm[1], 2, -2, 2, 2);
   }
+
 
   function drawStationMarker(c, st, tick) {
     const x = st.sx, y = st.sy - 34 + Math.sin(tick / 10) * 3;
@@ -1073,6 +1636,10 @@ ACM.ArtWorld = (function () {
     drawClockAndEnergy,
     SPECIES,
     getGround,
+    propSprite,
+    scenerySprite,
+    ensureGround,
+    warmGround,
     getWorkshop,
     getTree,
     drawProp,

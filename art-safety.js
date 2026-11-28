@@ -208,27 +208,98 @@ ACM.SafetyArt = (function () {
   }
 
   // ---------------------------------------------------------------- render
+  /* Rendered at 2x so shapes get finer pixels; the machine and the topic picture are drawn on their own
+     layers and run through the shared icon finishing pass (light falloff, bevels where parts meet,
+     hue-shifted shading, tinted outline), then set on a textured shop backdrop. */
+  const K = 2;
+  const mkc = (w, h) => { const v = document.createElement("canvas"); v.width = w; v.height = h; return v; };
+  function layer(w, h, ox, oy, draw, clip) {
+    const v = mkc(w * K, h * K), prev = c;
+    c = v.getContext("2d"); c.imageSmoothingEnabled = false; c.scale(K, K); c.translate(ox, oy);
+    if (clip) { c.beginPath(); c.rect(clip[0], clip[1], clip[2], clip[3]); c.clip(); }
+    draw();
+    c = prev;
+    volume(v);
+    return ACM.Icons && ACM.Icons.finish ? ACM.Icons.finish(v) : v;
+  }
+  const hs = (x, y, s) => { let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s, 1442695041); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
+  /* stepped volume on every part: each run of one colour gets lighter toward its top/left end and darker
+     toward its bottom/right end, so boxes and panels read as solid forms */
+  function volume(v) {
+    const x2 = v.getContext("2d"), w = v.width, h = v.height;
+    let img; try { img = x2.getImageData(0, 0, w, h); } catch (e) { return; }
+    const d = img.data, f = new Float32Array(w * h).fill(1);
+    const same = (i, j) => d[i + 3] > 128 && d[j + 3] > 128 && Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]) < 10;
+    const runs = (len, n, step, at, wHi, wLo) => {
+      for (let line = 0; line < n; line++) {
+        let k = 0;
+        while (k < len) {
+          const i0 = at(line, k) * 4; if (d[i0 + 3] <= 128) { k++; continue; }
+          let e = k + 1; while (e < len && same(i0, at(line, e) * 4)) e++;
+          const L = e - k;
+          if (L >= 8) for (let q = k; q < e; q++) { const t = (q - k) / (L - 1); f[at(line, q)] *= t < 0.22 ? wHi : t > 0.72 ? wLo : 1; }
+          k = e;
+        }
+      }
+    };
+    runs(h, w, 1, (x, y) => y * w + x, 1.1, 0.86);     // vertical: top lit, bottom shaded
+    runs(w, h, 1, (y, x) => y * w + x, 1.05, 0.93);    // horizontal: left lit, right shaded
+    for (let i = 0; i < w * h; i++) if (f[i] !== 1) { const j = i * 4; d[j] = Math.min(255, d[j] * f[i]); d[j + 1] = Math.min(255, d[j + 1] * f[i]); d[j + 2] = Math.min(255, d[j + 2] * f[i] * (f[i] < 1 ? 1.04 : 1)); }
+    x2.putImageData(img, 0, 0);
+  }
+
+  function backdrop(ctx) {
+    const w = W * K, h = H * K, img = ctx.createImageData(w, h), d = img.data, fy = 112 * K;
+    const wall = [[196, 182, 156], [214, 202, 178], [226, 216, 194], [236, 228, 210]], floor = [[92, 66, 42], [118, 88, 58], [138, 106, 72], [158, 124, 86]];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let col;
+      if (y < fy) {
+        // wall boards: seams, a lit edge, faint grain, darker toward the top
+        const bx = x % 32;
+        let t = bx === 0 ? 0 : bx === 1 ? 3 : 2;
+        if (t === 2 && hs(x >> 2, y >> 3, 7) > 0.9) t = 1;
+        col = wall[t];
+      } else if (y < fy + 6) col = y < fy + 2 ? [70, 48, 30] : [104, 74, 46];       // skirting
+      else {
+        const row = Math.floor((y - fy - 6) / 14), by = (y - fy - 6) % 14, off = Math.floor(hs(row, 1, 9) * 90), bx = (x + off) % 90;
+        let t = by === 13 || bx === 0 ? 0 : by === 0 ? 3 : 2;
+        if (t === 2 && hs(x >> 2, y, 10 + row) > 0.88) t = 1;
+        col = floor[t];
+      }
+      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    // yellow safety line with black hatching
+    for (let x = 14 * K; x < 218 * K; x++) for (let y = 128 * K; y < 132 * K; y++) { ctx.fillStyle = ((x + y) >> 2) % 3 === 0 ? "#2a2420" : y === 128 * K ? "#f8d860" : "#e8b830"; ctx.fillRect(x, y, 1, 1); }
+    // the wall darkens gently toward the ceiling
+    const gw = ctx.createLinearGradient(0, 0, 0, 70 * K); gw.addColorStop(0, "rgba(60,40,24,0.22)"); gw.addColorStop(1, "rgba(60,40,24,0)");
+    ctx.fillStyle = gw; ctx.fillRect(0, 0, w, 70 * K);
+    // soft shade where the wall meets the floor
+    const g = ctx.createLinearGradient(0, fy + 6, 0, fy + 26); g.addColorStop(0, "rgba(30,18,10,0.35)"); g.addColorStop(1, "rgba(30,18,10,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, fy + 6, w, 20);
+  }
+
   function render(canvas, permitId, text) {
-    canvas.width = W; canvas.height = H;
-    c = canvas.getContext("2d");
-    c.imageSmoothingEnabled = false;
-    // shop backdrop
-    R(0, 0, W, H, "#d9cdb4");
-    for (let x = 0; x < W; x += 16) R(x, 0, 1, 112, "rgba(0,0,0,0.05)");
-    R(0, 112, W, H - 112, "#8a6a48");
-    for (let y = 120; y < H; y += 10) R(0, y, W, 1, "rgba(0,0,0,0.12)");
-    R(0, 112, W, 3, "#5a4028");
-    R(14, 128, 204, 4, col.yellow);                                                  // safety zone line
-    // machine
-    c.save(); c.translate(36, 10);
-    R(14, 100, 130, 12, "rgba(0,0,0,0.0)");
-    (M[permitId] || M.orientation)();
-    R(0, 111, 160, 2, "rgba(0,0,0,0.25)");
-    c.restore();
-    // topic inset
+    canvas.width = W * K; canvas.height = H * K;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    backdrop(ctx);
+    // contact shadow under the machine
+    const sg = ctx.createRadialGradient((36 + 80) * K, (10 + 111) * K, 4, (36 + 80) * K, (10 + 111) * K, 80 * K);
+    sg.addColorStop(0, "rgba(20,12,6,0.4)"); sg.addColorStop(1, "rgba(20,12,6,0)");
+    ctx.save(); ctx.translate(0, (10 + 111) * K); ctx.scale(1, 0.14); ctx.translate(0, -(10 + 111) * K); ctx.fillStyle = sg; ctx.fillRect(0, 0, W * K, H * K * 8); ctx.restore();
+    // machine on its own finished layer
+    ctx.drawImage(layer(176, 124, 8, 6, () => (M[permitId] || M.orientation)()), (36 - 8) * K, (10 - 6) * K);
+    // topic inset: bevelled card frame, then the finished picture clipped inside it
+    const fr = [[42, 29, 18], [74, 54, 34], [98, 74, 50]];
+    ctx.fillStyle = "rgb(" + fr[0] + ")"; ctx.fillRect(236 * K, 8 * K, 76 * K, 92 * K);
+    ctx.fillStyle = "rgb(" + fr[2] + ")"; ctx.fillRect(236 * K, 8 * K, 76 * K, K); ctx.fillRect(236 * K, 8 * K, K, 92 * K);
+    ctx.fillStyle = "rgb(" + fr[1] + ")"; ctx.fillRect(236 * K + K, 8 * K + K, 76 * K - 2 * K, 92 * K - 2 * K);
+    const card = ctx.createLinearGradient(0, 10 * K, 0, 98 * K); card.addColorStop(0, "#fbf5e6"); card.addColorStop(1, "#ece2c8");
+    ctx.fillStyle = card; ctx.fillRect(238 * K, 10 * K, 72 * K, 88 * K);
     const t = pick(text);
-    R(236, 8, 76, 92, "#2a1d12"); R(238, 10, 72, 88, "#f6efdc");
-    c.save(); c.translate(235, 14); c.beginPath(); c.rect(0, 0, 78, 84); c.clip(); (I[t.key] || I.sign)(); c.restore();
+    ctx.drawImage(layer(78, 84, 0, 0, () => (I[t.key] || I.sign)(), [0, 0, 78, 84]), 235 * K, 14 * K);
     return { cap: t.cap, dim: measure(text) };
   }
 

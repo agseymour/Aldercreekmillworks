@@ -28,27 +28,31 @@ ACM.ArtCritters = (function () {
     const hop = perched ? (b.hop > 0 ? -2 : 0) : 0, bob = perched ? 0 : Math.round(Math.sin(b.flap * 0.5) * 1);
     ctx.translate(0, (hop + bob) * u);
     const O = "#2a1d14";
-    // tail
-    R(O, -7, -1, 4, 3); R(s.wing, -6, -1, 3, 2);
-    if (perched) R(s.wing, -6, 1, 2, 2);
-    // body outline then fill
-    R(O, -4, -2, 8, 6); R(s.body, -3, -1, 6, 4); R(s.belly, -2, 1, 4, 2);
-    // head
-    R(O, 2, -4, 5, 5); R(s.head, 3, -3, 3, 3);
-    if (s.crest) { R(O, 2, -5, 2, 2); R(s.head, 2, -5, 2, 1); }
-    // eye + beak
-    R("#fff", 4, -3, 1, 1); R("#111", 5, -3, 1, 1);
-    R(s.beak, 6, -2, 2, 1);
-    // wings
-    if (perched) { R(O, -3, -1, 5, 3); R(s.wing, -2, -1, 4, 2); R("#fff", -1, 0, 1, 1); }
+    const lt = (h, k) => { const n = parseInt(h.slice(1), 16), f = (v) => Math.round(v + (255 - v) * k); return "rgb(" + f(n >> 16 & 255) + "," + f(n >> 8 & 255) + "," + f(n & 255) + ")"; };
+    const dk = (h, k) => { const n = parseInt(h.slice(1), 16), f = (v, b) => Math.round(v * (1 - k) + b * k * 0.3); return "rgb(" + f(n >> 16 & 255, 30) + "," + f(n >> 8 & 255, 30) + "," + f(n & 255, 70) + ")"; };
+    // tail: two feathers
+    R(O, -7, -1, 4, 3); R(s.wing, -6, -1, 3, 2); R(dk(s.wing, 0.35), -6, 0, 3, 1);
+    if (perched) { R(O, -7, 1, 3, 2); R(s.wing, -6, 1, 2, 1); }
+    // body: outline, base, lit back, shaded underside, belly patch
+    R(O, -4, -2, 8, 6); R(s.body, -3, -1, 6, 4); R(lt(s.body, 0.3), -2, -1, 4, 1); R(dk(s.body, 0.35), -3, 2, 6, 1);
+    R(s.belly, -1, 1, 4, 2); R(lt(s.belly, 0.35), 0, 1, 2, 1);
+    // head with a lit crown
+    R(O, 2, -4, 5, 5); R(s.head, 3, -3, 3, 3); R(lt(s.head, 0.3), 3, -3, 2, 1);
+    if (s.crest) { R(O, 2, -6, 2, 3); R(s.head, 2, -6, 1, 2); R(lt(s.head, 0.3), 2, -6, 1, 1); }
+    // eye with a catchlight, two-tone beak
+    R("#111", 5, -3, 1, 1); R("#fff", 4, -3, 1, 1);
+    R(s.beak, 6, -2, 2, 1); R(dk(s.beak, 0.4), 6, -1, 1, 1);
+    // wings with feather bars
+    if (perched) { R(O, -3, -1, 5, 3); R(s.wing, -2, -1, 4, 2); R(lt(s.wing, 0.3), -2, -1, 3, 1); R(dk(s.wing, 0.4), -1, 0, 1, 1); R(dk(s.wing, 0.4), 1, 0, 1, 1); }
     else {
       const f = Math.floor(b.flap) % 4;
       const y = f === 0 ? -6 : f === 1 ? -3 : f === 2 ? 2 : -1;
       const wx = f === 0 ? -5 : -3;                     // raised wings sweep back, away from the head
-      R(O, wx, y - 1, 6, 4); R(s.wing, wx + 1, y, 4, 2);
+      R(O, wx, y - 1, 6, 4); R(s.wing, wx + 1, y, 4, 2); R(lt(s.wing, 0.3), wx + 1, y, 4, 1);
+      R(dk(s.wing, 0.45), wx + 1, y + 1, 1, 1); R(dk(s.wing, 0.45), wx + 3, y + 1, 1, 1);
     }
     // legs when perched
-    if (perched) { R(O, -1, 4, 1, 2); R(O, 1, 4, 1, 2); }
+    if (perched) { R(O, -1, 4, 1, 2); R(O, 1, 4, 1, 2); R("#c9946a", -1, 5, 1, 1); R("#c9946a", 1, 5, 1, 1); }
     ctx.restore();
   }
 
@@ -110,12 +114,13 @@ ACM.ArtCritters = (function () {
     const lift = (f === 1 || f === 3) ? -2 : 0;           // bounding: body rises mid-stride
     ctx.translate(0, lift * u);
     // huge fluffy tail, curled up behind
-    R(O, -10, -9, 6, 11); R(B, -9, -8, 4, 9); R(L, -8, -7, 2, 7);
+    const D = "#64401e";
+    R(O, -10, -9, 6, 11); R(B, -9, -8, 4, 9); R(L, -8, -7, 2, 7); R(D, -6, -6, 1, 6); R("#e6b878", -8, -7, 1, 3);
     R(O, -8, -12, 5, 4); R(B, -7, -11, 3, 3); R("#e6b878", -6, -11, 1, 1);
-    // body + belly
-    R(O, -5, -3, 11, 7); R(B, -4, -2, 9, 5); R(C, -2, 1, 6, 2);
+    // body + belly, lit along the back
+    R(O, -5, -3, 11, 7); R(B, -4, -2, 9, 5); R(L, -3, -2, 6, 1); R(D, -4, 2, 3, 1); R(C, -2, 1, 6, 2);
     // head, ear, furious eye, teeth
-    R(O, 4, -6, 7, 7); R(B, 5, -5, 5, 5); R(O, 5, -8, 2, 2); R(B, 5, -7, 1, 1);
+    R(O, 4, -6, 7, 7); R(B, 5, -5, 5, 5); R(L, 5, -5, 3, 1); R(O, 5, -8, 2, 2); R(B, 5, -7, 1, 1);
     R("#fff", 8, -4, 2, 2); R("#e23a2a", 9, -4, 1, 2); R(O, 7, -5, 3, 1);
     R(O, 10, -2, 3, 2); R("#e08a8a", 11, -3, 1, 1); R("#fff", 9, -1, 1, 2); R("#fff", 11, -1, 1, 2);
     // legs: alternate stretched / tucked
