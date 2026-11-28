@@ -185,16 +185,16 @@ ACM.Icons = (function () {
      hue-shifted shadows and highlights, a lit rim on the upper-left edge, a shaded lower-right edge, and a
      1px outline tinted from the neighbouring colour instead of one flat brown. */
   function finish(raw) {
-    const S = SIZE, out = document.createElement("canvas"); out.width = S; out.height = S;
+    const S = raw.width, SH = raw.height, out = document.createElement("canvas"); out.width = S; out.height = SH;
     const oc = out.getContext("2d");
     let src;
-    try { src = c.getImageData(0, 0, S, S); } catch (e) { oc.drawImage(raw, 0, 0); return out; }
-    const d = src.data, o = oc.createImageData(S, S), q = o.data;
-    const op = (x, y) => x >= 0 && y >= 0 && x < S && y < S && d[(y * S + x) * 4 + 3] > 128;
+    try { src = raw.getContext("2d").getImageData(0, 0, S, SH); } catch (e) { oc.drawImage(raw, 0, 0); return out; }
+    const d = src.data, o = oc.createImageData(S, SH), q = o.data;
+    const op = (x, y) => x >= 0 && y >= 0 && x < S && y < SH && d[(y * S + x) * 4 + 3] > 128;
     let x0 = S, y0 = S, x1 = 0, y1 = 0;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (op(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    for (let y = 0; y < SH; y++) for (let x = 0; x < S; x++) if (op(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     const cl = (v) => Math.max(0, Math.min(255, Math.round(v)));
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    for (let y = 0; y < SH; y++) for (let x = 0; x < S; x++) {
       const i = (y * S + x) * 4, a = d[i + 3];
       if (!a) continue;
       let r = d[i], g = d[i + 1], b = d[i + 2];
@@ -221,8 +221,8 @@ ACM.Icons = (function () {
       q[i] = cl(r); q[i + 1] = cl(g); q[i + 2] = cl(b); q[i + 3] = a;
     }
     // outline in a darkened version of whatever it borders
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      if (op(x, y)) continue;
+    for (let y = 0; y < SH; y++) for (let x = 0; x < S; x++) {
+      if (op(x, y) || d[(y * S + x) * 4 + 3] > 0) continue;   // leave soft glows and shadows alone
       let n = -1;
       for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) if (op(x + dx, y + dy)) { n = ((y + dy) * S + x + dx) * 4; break; }
       if (n < 0) continue;
@@ -246,5 +246,5 @@ ACM.Icons = (function () {
     else (FOOD[id] || FOOD.hardtack)();
     return (cache[key] = finish(raw));
   }
-  return { get, SIZE };
+  return { get, SIZE, finish };
 })();
