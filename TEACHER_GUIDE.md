@@ -1,4 +1,4 @@
-# Alder Creek Millworks: Teacher Guide
+# Blomidon Millworks: Teacher Guide
 
 ## Setting up a class
 1. Pick a class code (e.g. `PRODTECH11A`) and tell students to type it on the start screen.

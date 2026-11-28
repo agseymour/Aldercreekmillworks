@@ -1,7 +1,7 @@
 window.ACM = window.ACM || {};
 
 /**
- * ACM.Map — the tile map of Alder Creek (96 x 64 tiles, 32px each).
+ * ACM.Map — the tile map of Blomidon (96 x 64 tiles, 32px each).
  * Pure data + collision queries. No drawing happens here.
  */
 ACM.Map = (function () {
@@ -183,8 +183,8 @@ ACM.Map = (function () {
     { id: 'woodlot', shortLabel: 'Forestry Shed', prompt: 'Forestry Shed — Review your woodlot, learn to plant & fell timber, or rest until morning', ix: 9, iy: 28.5, hit: bld('shed') },
     { id: 'homestead', shortLabel: 'Your Homestead', prompt: 'Your Homestead Plot — Build & upgrade your own home or rest until morning', ix: 59, iy: 48.5, hit: home },
     { id: 'cafe', shortLabel: 'Harbor Café', prompt: 'Harbor Café: step inside for hot meals and food that keeps', ix: 52, iy: 31.5, hit: bld('cafe') },
-    { id: 'school', shortLabel: 'Schoolhouse', prompt: 'Alder Creek Schoolhouse: step inside', ix: 76, iy: 31.5, hit: bld('school') },
-    { id: 'council', shortLabel: 'Town Hall', prompt: 'Alder Creek Town Hall: step inside', ix: 88, iy: 31.5, hit: bld('council') },
+    { id: 'school', shortLabel: 'Schoolhouse', prompt: 'Blomidon Schoolhouse: step inside', ix: 76, iy: 31.5, hit: bld('school') },
+    { id: 'council', shortLabel: 'Town Hall', prompt: 'Blomidon Town Hall: step inside', ix: 88, iy: 31.5, hit: bld('council') },
     { id: 'ranger', shortLabel: 'Parks Office', prompt: 'Parks & Trails Office: step inside', ix: 89, iy: 14.5, hit: bld('ranger') },
     { id: 'legacy_house', shortLabel: "Grandparents' House", prompt: "The old family house on the hill — burned long ago. Walk up to the gate and take a look.", ix: 81, iy: 51.5, hit: legacy }
   ];

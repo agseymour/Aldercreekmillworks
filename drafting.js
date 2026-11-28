@@ -192,7 +192,7 @@ ACM.Drafting = (function () {
     const cuts = Object.values(groups).slice(0, 6).map((g) => ({ part: `${g.name}${g.qty > 1 ? " (×" + g.qty + ")" : ""} (length)`, target: g.L, display: fmt(g.L) }));
     const sum = summarize(d.parts, d.cat);
     return {
-      id: "design_" + d.id, design: true, title: d.name, client: "Alder Creek Market (your design)", tier: 1,
+      id: "design_" + d.id, design: true, title: d.name, client: "Blomidon Market (your design)", tier: 1,
       desc: `Your own ${CATS[d.cat].name.toLowerCase()}: ${sum.pieces} pieces. Plan accuracy ${Math.round(d.score * 100)}%.`,
       lumberReq: { allowedIds: ["spf_s4s", "pine_s4s", "cedar_s4s"], preferredId: null, units: sum.units }, precisionDenom: 8, cuts,
       workflow: ["tape_measure", "framing_square", "crosscut_saw", "hammer"], requiresPilotHole: false,

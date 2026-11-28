@@ -1,7 +1,7 @@
 window.ACM = window.ACM || {};
 
 /**
- * ACM.ArtWorld — everything that paints the Alder Creek tile map:
+ * ACM.ArtWorld — everything that paints the Blomidon tile map:
  * seasonal ground cache, tree sprites, props, scenery, weather overlay, minimap.
  */
 ACM.ArtWorld = (function () {

@@ -12,7 +12,7 @@ window.ACM = window.ACM || {};
 ACM.Chatter = (function () {
   /* each neighbour's interests (their topics get extra weight) and a few phrases in their voice */
   const VOICE = {
-    seymour: { likes: ["tools", "safety", "build", "workshop"], warm: ["Ah, my favourite customer.", "There's the sharpest woodworker in Alder Creek."], close: "Keep your edges keen." },
+    seymour: { likes: ["tools", "safety", "build", "workshop"], warm: ["Ah, my favourite customer.", "There's the sharpest woodworker in Blomidon."], close: "Keep your edges keen." },
     routledge: { likes: ["trees", "mill", "plant", "fell"], warm: ["Well, if it isn't my best supplier.", "Good to see you, friend."], close: "Patience pays." },
     clara: { likes: ["food", "people", "deliver", "energy"], warm: ["There you are! I saved you the window seat.", "My favourite regular!"], close: "Now go eat something." },
     mateo: { likes: ["food", "forage", "cash", "deliver"], warm: ["Hey, partner!", "Just the person I wanted to see."], close: "Good business is good neighbours." },

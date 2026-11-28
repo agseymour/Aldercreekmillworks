@@ -1,5 +1,5 @@
 -- =====================================================================
---  Alder Creek Millworks: locked-down save storage (run once in Supabase > SQL editor)
+--  Blomidon Millworks: locked-down save storage (run once in Supabase > SQL editor)
 --
 --  What this does
 --  * Students and teachers can no longer read or write the tables directly with the public key.
