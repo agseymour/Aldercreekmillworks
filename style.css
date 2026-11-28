@@ -879,3 +879,64 @@ body.fs #game-canvas { max-width: none; }
   .ll-body { max-width: 100%; }
   .ll-doodle { width: 60px; height: 60px; }
 }
+
+/* ---------- more hidden extras ---------- */
+.tagboard { margin: 0 auto; width: min(680px, 94vw); padding: 26px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 16px; background: #5a3b22; border: 8px solid #3b2813; border-radius: 4px; box-shadow: 0 18px 40px rgba(0,0,0,0.45); }
+.ptag { position: relative; background: #e9d5a6; color: #3b2a16; padding: 14px 12px 12px 30px; border-radius: 4px 14px 14px 4px; font: 18px/1.25 "Patrick Hand", "Comic Sans MS", cursive; box-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+.ptag i { position: absolute; left: 10px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border-radius: 50%; background: #5a3b22; box-shadow: 0 0 0 2px #c9b07a; }
+.ptag b { display: block; font-weight: normal; text-decoration: underline; text-decoration-color: rgba(59,42,22,0.35); }
+.ptag span { display: block; color: #8a2a1a; margin-top: 4px; }
+.chalkboard-menu { margin: 0 auto; width: min(560px, 92vw); padding: 26px 34px 22px; background: #26352d; border: 14px solid #8a5a30; border-radius: 6px; box-shadow: inset 0 0 40px rgba(0,0,0,0.45), 0 18px 40px rgba(0,0,0,0.45); color: #eef2ee; font: 22px/1.35 "Patrick Hand", "Comic Sans MS", cursive; }
+.chalk-title { text-align: center; font-size: 30px; color: #f6e3a0; margin-bottom: 12px; border-bottom: 2px dashed rgba(238,242,238,0.4); padding-bottom: 8px; }
+.chalk-item { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 8px 0; }
+.chalk-item em { font-style: normal; color: #b8d4c4; font-size: 0.8em; text-align: right; }
+.chalk-foot { margin-top: 14px; font-size: 0.8em; color: #c9d8cf; text-align: center; }
+.chalk-note { margin-top: 10px; text-align: right; color: #f2a0b8; transform: rotate(-3deg); }
+.minutes { margin: 0 auto; width: min(620px, 92vw); padding: 30px 38px; background: #f7f3e8; color: #2a2a2a; font: 16px/1.5 "Courier New", Courier, monospace; box-shadow: 0 18px 40px rgba(0,0,0,0.45); transform: rotate(0.5deg); }
+.min-head { text-align: center; font-weight: bold; letter-spacing: 0.15em; margin-bottom: 14px; }
+.min-head small { font-weight: normal; letter-spacing: 0; }
+.minutes ol { padding-left: 24px; display: grid; gap: 10px; margin: 0; }
+.min-foot { margin-top: 18px; font-size: 14px; color: #555; }
+.logbook { margin: 0 auto; width: min(620px, 92vw); padding: 26px 30px; background: #efe2c4; color: #3a2614; border-left: 18px solid #6b2a1e; box-shadow: 0 18px 40px rgba(0,0,0,0.45); font: 20px/1.4 "Patrick Hand", Georgia, serif; }
+.lb-head { font-size: 24px; border-bottom: 2px solid #8a6a40; padding-bottom: 6px; margin-bottom: 12px; color: #4a2010; }
+.lb-row { display: grid; grid-template-columns: 70px 1fr; gap: 10px; border-bottom: 1px solid rgba(138,106,64,0.4); padding: 6px 0; }
+.lb-row span { color: #8a3a1a; }
+.lb-row p { margin: 0; }
+.recipe-card { margin: 0 auto; width: min(520px, 92vw); padding: 22px 26px 26px; background: #fffdf5; color: #3a3a40; box-shadow: 0 18px 40px rgba(0,0,0,0.45); transform: rotate(-1deg); font: 21px/32px "Patrick Hand", "Comic Sans MS", cursive;
+  background-image: linear-gradient(180deg, transparent 54px, #e8a0a0 54px, #e8a0a0 56px, transparent 56px), repeating-linear-gradient(180deg, transparent 0, transparent 31px, #c7dcef 31px, #c7dcef 32px); background-position: 0 0, 0 22px; }
+.rc-title { font-size: 26px; margin-bottom: 6px; color: #2a3a8a; }
+.recipe-card.nell, .recipe-card.ghost { font-style: italic; }
+.recipe-card.nell .rc-title, .recipe-card.ghost .rc-line { color: #6a3a2a; }
+.recipe-card.ghost { opacity: 0.92; text-align: center; padding-top: 50px; }
+.rc-line em { color: #8a3a5a; }
+.smudge { color: #3a3a40; filter: blur(2px); }
+.mantel { margin: 0 auto; width: min(620px, 92vw); padding: 24px; background: #4a3424; border-radius: 6px; box-shadow: 0 18px 40px rgba(0,0,0,0.45); color: #f6efdc; display: grid; gap: 14px; justify-items: center; }
+.mantel.scorched { background: #2a221e; }
+.mt-shelf { width: 100%; height: 14px; background: linear-gradient(#a8743f, #6b4423); border-radius: 2px; }
+.mantel.scorched .mt-shelf { background: linear-gradient(#3a302a, #1c1714); }
+.mt-text { margin: 0; text-align: center; color: #c8b8a8; }
+.mt-photo { background: #f2e8d2; padding: 10px 10px 6px; transform: rotate(-2deg); box-shadow: 0 6px 14px rgba(0,0,0,0.4); max-width: 280px; }
+.mt-photo svg { width: 100%; display: block; filter: sepia(0.5); }
+.mt-photo p { margin: 6px 0 0; color: #5a4a36; font: 15px/1.3 "Patrick Hand", Georgia, serif; text-align: center; }
+.mt-sprig { color: #d8e8c8; font: 18px "Patrick Hand", Georgia, serif; }
+.mt-letter { background: #fbf6e6; color: #4a3a2a; padding: 16px 20px; max-width: 460px; transform: rotate(1deg); font: italic 19px/1.45 "Patrick Hand", Georgia, serif; box-shadow: 0 6px 14px rgba(0,0,0,0.35); }
+.mt-letter p { margin: 0 0 8px; }
+.mt-letter .sig { text-align: right; }
+.scrapbin { margin: 0 auto; width: min(720px, 94vw); display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+.sb-col { background: #8a6a45; color: #2a1a0e; padding: 18px; border-radius: 4px; box-shadow: 0 18px 40px rgba(0,0,0,0.45); font: 18px/1.4 "Patrick Hand", "Comic Sans MS", cursive; }
+.sb-col ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.sb-cal { background: #fbf8ee; color: #3a3a40; padding: 18px; border-radius: 4px; box-shadow: 0 18px 40px rgba(0,0,0,0.45); font: 18px/1.4 "Patrick Hand", "Comic Sans MS", cursive; }
+.sb-title { font-size: 20px; margin-bottom: 6px; color: #1a1208; }
+.sb-cal .sb-title { color: #8a2a1a; }
+.cal-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; border-bottom: 1px dashed #c8c0b0; padding: 3px 0; }
+.cal-row span { color: #6a6a7a; }
+.endgrain { margin: 0 auto; width: min(380px, 90vw); text-align: center; color: #f6efdc; }
+.endgrain svg { width: 100%; display: block; filter: drop-shadow(0 14px 24px rgba(0,0,0,0.5)); }
+.endgrain .carve { font: 30px "Patrick Hand", Georgia, serif; fill: #4a2a14; }
+.endgrain .carve.small { font-size: 20px; }
+.endgrain .carve.tiny { font-size: 16px; fill: #6a4426; }
+.endgrain p { margin: 10px 0 0; }
+.map-margin { margin-top: 10px; padding: 10px 14px; background: #f3ead2; border-radius: 4px; color: #4a3a2a; font: 17px/1.35 "Patrick Hand", "Comic Sans MS", cursive; display: grid; gap: 4px; transform: rotate(-0.5deg); }
+.map-margin span { color: #8a5a2a; }
+.map-margin em { font-style: normal; }
+@media (max-width: 600px) { .scrapbin { grid-template-columns: 1fr; } }

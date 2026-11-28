@@ -47,7 +47,7 @@ ACM.INTERIORS = {
       { t: "counter", x: 4, y: 3, w: 6, h: 1, solid: true },
       { t: "stove", x: 11, y: 2, w: 2, h: 1, solid: true },
       { t: "shelf", x: 1, y: 2, w: 2, h: 1, items: "jars", solid: true, fix: "anchor_2_cafe" },
-      { t: "frames", x: 4, y: 0, w: 4, h: 2, wall: true, fix: "side_2_frames" },
+      { t: "frames", x: 4, y: 0, w: 4, h: 2, wall: true, fix: "side_2_frames" }, { t: "menu", x: 9, y: 0, w: 2, h: 2, wall: true },
       { t: "butcher", x: 14, y: 2, w: 1, h: 1, solid: true, fix: "side_3_butcher" },
       { t: "round_table", x: 9, y: 6, w: 2, h: 2, solid: true }, { t: "round_table", x: 12, y: 6, w: 2, h: 2, solid: true },
       { t: "round_table", x: 12, y: 3, w: 2, h: 2, solid: true },

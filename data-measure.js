@@ -45,7 +45,7 @@ const _TP={"o_bench1": [["seat length", 59.625], ["seat depth", 17.375], ["seat 
 const _SQ={"o_bench2": [59.625, 17.375, "seat frame"], "o_sign2": [47.875, 29.625, "signboard"], "o_crate": [23.625, 15.875, "crate top"], "o_cafe2": [29.875, 29.875, "square tabletop"], "o_hay": [35.375, 17.625, "hay bale frame"], "o_legacy2": [29.625, 17.875, "gate sign board"], "i_hw2": [23.875, 17.625, "crate top"], "i_sm2": [47.625, 23.375, "crate lid"], "i_cf2": [29.375, 29.375, "square tabletop"], "i_sc2": [35.875, 71.375, "bookcase face"], "i_ch2": [29.625, 47.375, "case face"], "i_rg2": [37.875, 74.625, "bunk frame"], "i_sh2": [95.375, 47.875, "stack face"]};
 ACM.MEASURE.forEach((m)=>{ if(_TP[m.id]) m.parts=_TP[m.id].map(([n,v])=>({n,v})); if(_SQ[m.id]) m.frame={w:_SQ[m.id][0],h:_SQ[m.id][1],n:_SQ[m.id][2]}; });
 ACM.measureById = (id) => ACM.MEASURE.find((m) => m.id === id);
-ACM.measurePrompt = (m) => `Equip your ${m.kind === "tape" ? "tape measure" : "framing square"} to measure the ${m.label}`;
+ACM.measurePrompt = (m) => `Measure the ${m.label} with your ${m.kind === "tape" ? "tape measure" : "framing square"}`;
 
 // interior spots become ordinary stations inside their buildings
 ACM.MEASURE.forEach((m) => {
