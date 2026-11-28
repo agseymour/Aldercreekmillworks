@@ -245,6 +245,7 @@ ACM.Game = (function () {
 
   function openModal(title, bodyHtml) {
     if (ACM.World && ACM.World.clearKeys) ACM.World.clearKeys();
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf");
     document.getElementById("modal-title").textContent = title;
     document.getElementById("modal-body").innerHTML = bodyHtml;
     document.getElementById("modal-overlay").classList.remove("hidden");
@@ -253,6 +254,7 @@ ACM.Game = (function () {
 
   function closeModal() {
     document.getElementById("modal-overlay").classList.add("hidden");
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf");
     if (ACM.Calculator) ACM.Calculator.hide();
     if (ACM.World) {
       if (ACM.World.clearKeys) ACM.World.clearKeys();
@@ -1214,6 +1216,11 @@ ACM.Game = (function () {
         r.said.push({ k: pick.key, d: state.dayCount });
         return pick.text;
       }
+    }
+    // the whole village gossips about the ghost in the burned house, even with people they barely know
+    if (ACM.Chatter && Math.random() < 0.2) {
+      const g = ACM.Chatter.candidates(npc, chatterCtx(h)).filter((c) => c.key.indexOf("ghost_") === 0 && !r.said.some((x) => x.k === c.key));
+      if (g.length) { const c = g[Math.floor(Math.random() * g.length)]; r.said.push({ k: c.key, d: state.dayCount }); return c.text; }
     }
     // their own lines: unheard small talk first; once you're close they stop repeating first-meeting talk
     const unseenTalk = npc.talk.findIndex((_, k) => !r.seen["talk" + k]);
@@ -2301,6 +2308,7 @@ ACM.Game = (function () {
 
     ACM.World.init(canvas, (sid) => handleStationInteract.call(ACM.Game, sid), {
       onTileAction: handleTileAction,
+      onSecret: (info) => { if (ACM.Eggs) ACM.Eggs.open(info, ACM.Game); },
       getPlantSapling: selectedSaplingId,
       getPlantLabel: plantLabel,
       canPlant: plantCheck,

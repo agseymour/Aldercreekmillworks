@@ -107,9 +107,9 @@ ACM.World = (function () {
       npc = { def: NPC_DEFS.find((n) => n.id === def.npc.id), id: def.npc.id, tx: def.npc.x, ty: def.npc.y, px: def.npc.x * T + 16, py: def.npc.y * T + 24, face: "down", walking: false, hidden: false };
       if (!npc.def) npc = null;
     }
-    const stations = def.stations.map((s) => ({ id: s.id, shortLabel: s.label, prompt: s.prompt, ix: s.sx, iy: s.sy, sx: s.sx * T + 16, sy: s.sy * T + 16, hit: s.hit }));
+    const stations = def.stations.map((s) => ({ id: s.id, shortLabel: s.label, prompt: s.prompt, ix: s.sx, iy: s.sy, sx: s.sx * T + 16, sy: s.sy * T + 16, hit: s.hit, measure: !!s.measure }));
     stations.push({ id: "exit", shortLabel: "Leave", prompt: "Leave " + def.name, ix: def.exit, iy: def.h - 1, sx: def.exit * T + 16, sy: (def.h - 1) * T + 16, hit: { x: def.exit, y: def.h - 1, w: 1, h: 1 } });
-    scene = { id, def, grid, npc, stations, ret: { x: player.x, y: player.y }, ticks: 0 };
+    scene = { id, def, grid, npc, stations, ret: { x: player.x, y: player.y }, ticks: 0, seed: Math.floor(Math.random() * 1e9) };
     cancelWalk();
     player.x = def.exit * T + 16;
     player.y = (def.h - 2) * T + 16;
@@ -608,6 +608,27 @@ ACM.World = (function () {
     return { tx: pt.tx + f[0], ty: pt.ty + f[1] };
   }
 
+  /* Hidden extras inside buildings (pupils' papers, bookshelves...). They never become the active station, so
+     no marker or prompt gives them away: you find them by facing one and pressing E, or by clicking it. */
+  const SECRET_KINDS = ["pupil_desk", "bookcase"];
+  function secretAt(tx, ty) {
+    if (!scene || !handlers.onSecret) return null;
+    const objs = scene.def.objs;
+    for (let i = 0; i < objs.length; i++) {
+      const o = objs[i];
+      if (SECRET_KINDS.indexOf(o.t) < 0) continue;
+      if (tx >= o.x && tx < o.x + o.w && ty >= o.y && ty < o.y + o.h) return { kind: o.t, obj: o, index: i, seed: scene.seed, building: scene.id };
+    }
+    return null;
+  }
+
+  // a measuring challenge on the same object comes first, until the player has measured it correctly
+  function measureFirst(tx, ty) {
+    if (!scene) return false;
+    return scene.stations.some((s) => s.measure && s.hit && tx >= s.hit.x && tx < s.hit.x + s.hit.w && ty >= s.hit.y && ty < s.hit.y + s.hit.h
+      && !((curState.measured || {})[String(s.id).replace(/^measure:/, "")] || {}).ok);
+  }
+
   function stationAtWorld(wx, wy) {
     return (scene ? scene.stations : M.stations).find((s) => {
       const hit = s.hit;
@@ -637,7 +658,10 @@ ACM.World = (function () {
         if (e.repeat) return;
         if (k === "e" || code === "KeyE" || k === "enter" || k === " ") {
           nextHeldChop = performance.now() + CHOP_MS;
-          if (activeStation) {
+          const ftS = frontTile(), sec = secretAt(ftS.tx, ftS.ty);
+          if (sec && !(activeStation && activeStation.npc && Math.hypot(player.x - activeStation.sx, player.y - activeStation.sy - 30) < 40) && !measureFirst(ftS.tx, ftS.ty)) {
+            clearKeys(); handlers.onSecret(sec);
+          } else if (activeStation) {
             clearKeys();
             handlers.onInteract(activeStation.id);
           } else if (!scene) {
@@ -707,6 +731,8 @@ ACM.World = (function () {
         return;
       }
 
+      const sc = secretAt(tx, ty);
+      if (sc && !measureFirst(tx, ty) && Math.hypot(player.x - (tx * T + 16), player.y - (ty * T + 16)) < 76) { clearKeys(); handlers.onSecret(sc); return; }
       const st = stationAtWorld(p.x, p.y);
       if (st) {
         if (Math.hypot(player.x - st.sx, player.y - st.sy) < STATION_RANGE) { clearKeys(); handlers.onInteract(st.id); return; }
