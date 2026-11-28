@@ -165,53 +165,88 @@ ACM.ArtWorld = (function () {
     }
   }
 
+  /* per-pixel helper for cached canvases: fn(x, y) -> [r,g,b] | null, in the context's translated space */
+  function pixW(c, x0, y0, w, h, fn) {
+    const m = c.getTransform(), X = Math.round(x0 + m.e), Y = Math.round(y0 + m.f);
+    const cx0 = Math.max(0, X), cy0 = Math.max(0, Y), cx1 = Math.min(c.canvas.width, X + w), cy1 = Math.min(c.canvas.height, Y + h);
+    if (cx1 <= cx0 || cy1 <= cy0) return;
+    const img = c.getImageData(cx0, cy0, cx1 - cx0, cy1 - cy0), d = img.data, iw = cx1 - cx0;
+    for (let yy = cy0; yy < cy1; yy++) for (let xx = cx0; xx < cx1; xx++) {
+      const col = fn(xx - m.e, yy - m.f); if (!col) continue;
+      const i = ((yy - cy0) * iw + (xx - cx0)) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+    c.putImageData(img, cx0, cy0);
+  }
+  const PL = () => RMP("#8a5d37"), BM = () => RMP("#4d321d");
+  // board-and-batten planks: gap, lit edge, grain, the odd knot
+  const plankPx = (x, y, P) => {
+    const bx = ((x % 8) + 8) % 8, k = Math.floor(x / 8);
+    let t = bx === 0 ? 0 : bx === 1 ? 3 : bx === 7 ? 1 : 2;
+    if (t === 2 && hash(x, y >> 2, 530) > 0.86) t = 1;
+    if (t === 2 && hash(k, y >> 3, 531) > 0.97) t = 0;
+    return P[t];
+  };
+  const beamPx = (x, y, y0, h, P) => { const r = y - y0; return P[r === 0 ? 4 : r === 1 ? 3 : r === h - 1 ? 0 : hash(x >> 2, r, 532) > 0.85 ? 1 : 2]; };
+  function glassPx(lx, ly, w, h) {
+    const t = ly / h, g = (lx + ly) % 9 === 0;
+    return g ? [236, 246, 252] : [Math.round(200 - 110 * t), Math.round(228 - 90 * t), Math.round(240 - 70 * t)];
+  }
+
   function drawWallTile(c, w, p) {
-    const x = w.tx * T, y = w.ty * T;
-    const plank = "#8a5d37", dark = "#5c3b22", light = "#b3834f";
+    const x = w.tx * T, y = w.ty * T, Pp = PL(), Pb = BM(), win = p === "Winter";
     if (w.kind === "north") {
-      R(c, "#3d2616", x, y, T, T);
-      R(c, "#4d321d", x, y, T, 10);
-      R(c, "#2d1b0f", x, y + 10, T, 3);
-      R(c, "#6b4a2c", x, y + 13, T, 19);
-      for (let i = 0; i < T; i += 8) R(c, dark, x + i, y + 13, 1, 19);
-      if (p === "Winter") R(c, "#eef5fa", x, y, T, 4);
+      pixW(c, x, y, T, T, (px, py) => {
+        const r = py - y;
+        if (r < 10) return beamPx(px, py, y, 10, Pb);
+        if (r < 13) return RMP("#2d1b0f")[r === 10 ? 1 : 0];
+        return plankPx(px, py, RMP("#6b4a2c"));
+      });
+      if (win) { R(c, "#eef5fa", x, y, T, 3); R(c, "#d6e3ee", x, y + 3, T, 1); }
     } else if (w.kind === "north2") {
-      R(c, plank, x, y, T, T);
-      for (let i = 0; i < T; i += 8) { R(c, i % 16 ? light : plank, x + i, y, 8, T - 8); R(c, dark, x + i, y, 1, T - 8); }
-      R(c, "#4d321d", x, y + T - 9, T, 9);
-      R(c, "#6b4a2c", x, y + T - 9, T, 2);
-      R(c, "rgba(0,0,0,0.18)", x, y, T, 3);
-      if ([9, 10, 19, 20].includes(w.tx)) {
-        const wx = x + (w.tx % 2 ? 2 : 0);
-        R(c, "#e6cf9b", x + 3, y + 2, 26, 18);
-        R(c, "#9fcbe0", x + 5, y + 4, 22, 14);
-        R(c, "#cfe9f5", x + 5, y + 4, 22, 5);
-        R(c, "#e6cf9b", x + 15, y + 4, 2, 14);
-        R(c, "#e6cf9b", x + 5, y + 10, 22, 2);
-      }
+      const glass = [9, 10, 19, 20].includes(w.tx);
+      pixW(c, x, y, T, T, (px, py) => {
+        const r = py - y, lx = px - x;
+        if (r >= T - 9) return beamPx(px, py, y + T - 9, 9, Pb);
+        if (glass && lx >= 3 && lx < 29 && r >= 2 && r < 20) {
+          const fr = RMP("#e6cf9b");
+          if (lx === 3 || r === 2) return fr[4];
+          if (lx === 28 || r === 19) return fr[1];
+          if (lx < 5 || lx >= 27 || r < 4 || r >= 18 || lx === 15 || lx === 16 || r === 10 || r === 11) return fr[lx === 15 || r === 10 ? 3 : 2];
+          return glassPx(lx - 5, r - 4, 22, 14);
+        }
+        const col = plankPx(px, py, Pp);
+        return r < 3 ? col.map((v) => v * 0.8) : col;
+      });
     } else if (w.kind === "south") {
-      R(c, plank, x, y, T, T);
-      for (let i = 0; i < T; i += 8) { R(c, i % 16 ? light : plank, x + i, y + 6, 8, T - 6); R(c, dark, x + i, y + 6, 1, T - 6); }
-      R(c, "#4d321d", x, y, T, 9);
-      R(c, "#2d1b0f", x, y + 9, T, 2);
-      R(c, "#4d321d", x, y + T - 6, T, 6);
-      if (w.post) R(c, "#3d2616", x + (w.tx === 14 ? T - 8 : 0), y, 8, T);
-      if (p === "Winter") R(c, "#eef5fa", x, y, T, 3);
-      if (w.tx % 4 === 1 && !w.post && (w.tx < 12 || w.tx > 19)) {
-        R(c, "#e6cf9b", x + 3, y + 11, 26, 14);
-        R(c, "#9fcbe0", x + 5, y + 13, 22, 10);
-        R(c, "#e6cf9b", x + 15, y + 13, 2, 10);
-      }
-    } else if (w.kind === "west") {
-      R(c, "#3d2616", x, y, 10, T);
-      R(c, plank, x + 10, y, T - 10, T);
-      for (let i = 0; i < T; i += 8) R(c, dark, x + 10, y + i + 7, T - 10, 1);
-      R(c, "rgba(0,0,0,0.2)", x + 10, y, 4, T);
-    } else if (w.kind === "east") {
-      R(c, "#3d2616", x + T - 10, y, 10, T);
-      R(c, plank, x, y, T - 10, T);
-      for (let i = 0; i < T; i += 8) R(c, dark, x, y + i + 7, T - 10, 1);
-      R(c, "rgba(0,0,0,0.2)", x + T - 14, y, 4, T);
+      const glass = w.tx % 4 === 1 && !w.post && (w.tx < 12 || w.tx > 19);
+      pixW(c, x, y, T, T, (px, py) => {
+        const r = py - y, lx = px - x;
+        if (r < 9) return beamPx(px, py, y, 9, Pb);
+        if (r < 11) return RMP("#2d1b0f")[r === 9 ? 1 : 0];
+        if (r >= T - 6) return beamPx(px, py, y + T - 6, 6, Pb);
+        if (w.post && (w.tx === 14 ? lx >= T - 8 : lx < 8)) return RMP("#3d2616")[w.tx === 14 ? (lx === T - 8 ? 3 : 2) : (lx === 7 ? 0 : 2)];
+        if (glass && lx >= 3 && lx < 29 && r >= 11 && r < 25) {
+          const fr = RMP("#e6cf9b");
+          if (lx < 5 || lx >= 27 || r < 13 || r >= 23 || lx === 15 || lx === 16) return fr[lx === 3 || r === 11 ? 4 : lx === 28 || r === 24 ? 1 : 2];
+          return glassPx(lx - 5, r - 13, 22, 10);
+        }
+        return plankPx(px, py, Pp);
+      });
+      if (win) { R(c, "#eef5fa", x, y, T, 2); R(c, "#d6e3ee", x, y + 2, T, 1); }
+    } else if (w.kind === "west" || w.kind === "east") {
+      const west = w.kind === "west";
+      pixW(c, x, y, T, T, (px, py) => {
+        const lx = px - x;
+        const inPost = west ? lx < 10 : lx >= T - 10;
+        if (inPost) { const q = west ? lx : T - 1 - lx; return RMP("#3d2616")[q === 0 ? 0 : q === 9 ? (west ? 1 : 3) : q < 3 ? 1 : 2]; }
+        // horizontal siding on the side walls, lit from above
+        const r = (py - y) % 8;
+        let t = r === 7 ? 0 : r === 0 ? 3 : 2;
+        if (t === 2 && hash(px >> 2, py, 533) > 0.86) t = 1;
+        const col = Pp[t];
+        const sd = west ? lx - 10 : T - 10 - lx;
+        return sd < 4 ? col.map((v) => v * (0.72 + sd * 0.06)) : col;
+      });
     }
   }
 
@@ -437,9 +472,13 @@ ACM.ArtWorld = (function () {
       const inside = tx > bMin && tx < bMax && ty >= 6 && ty <= 16, wall = (tx === bMin || tx === bMax) || ty <= 5 || ty === 17;
       const inFoot = tx >= bMin && tx <= bMax;
       if (inFoot && (inside || wall)) continue;
-      const x = tx * T, y = ty * T;
-      R(c, season === "Winter" ? "#d8dde2" : "#8b7352", x, y, T, T);
-      for (let i = 0; i < 6; i++) R(c, season === "Winter" ? "#c3cad1" : (i % 2 ? "#7a6445" : "#a08a64"), x + Math.floor(hs(tx, ty, 300 + i) * 28), y + Math.floor(hs(tx, ty, 310 + i) * 28), 3, 2);
+      const x = tx * T, y = ty * T, D = RMP(season === "Winter" ? "#d4dae0" : "#8b7352");
+      pixW(c, x, y, T, T, (px, py) => {
+        let l = 0.5 + (hash(px >> 3, py >> 3, 534) - 0.5) * 0.25 + (hash(px, py, 535) - 0.5) * 0.2;
+        const pb = hash(px >> 1, py >> 1, 536); if (pb > 0.975) l += 0.3; else if (pb > 0.955) l -= 0.28;
+        if (((px + py * 2) % 13 === 0) && hash(px >> 4, py >> 4, 537) > 0.5) l -= 0.12;     // boot-scuffed lines
+        return D[Math.max(0, Math.min(4, Math.floor(l * 4.6)))];
+      });
     }
     const lots = [];
     if (!z.west) lots.push([4, 9]);
@@ -447,19 +486,48 @@ ACM.ArtWorld = (function () {
     lots.forEach(([x0, x1]) => {
       const a0 = x0 * T + 6, a1 = (x1 + 1) * T - 6;
       for (let x = a0; x < a1; x += 5) { R(c, "#e8d9ae", x, 6 * T + 10, 3, 1); R(c, "#e8d9ae", x, 16 * T + 6, 3, 1); }
-      [[x0 * T + 8, 6 * T + 4], [(x1 + 1) * T - 10, 6 * T + 4], [x0 * T + 8, 16 * T], [(x1 + 1) * T - 10, 16 * T]].forEach(([sx, sy]) => { R(c, "#7b5431", sx, sy, 3, 14); R(c, "#e2b04a", sx, sy, 3, 3); });
+      [[x0 * T + 8, 6 * T + 4], [(x1 + 1) * T - 10, 6 * T + 4], [x0 * T + 8, 16 * T], [(x1 + 1) * T - 10, 16 * T]].forEach(([sx, sy]) => {
+        R(c, "rgba(0,0,0,0.25)", sx + 2, sy + 13, 4, 2);
+        pixW(c, sx, sy, 3, 14, (px, py) => RMP("#7b5431")[px === sx ? 3 : px === sx + 2 ? 1 : 2]);
+        pixW(c, sx, sy, 3, 3, (px, py) => RMP("#e2b04a")[py === sy ? 4 : 2]);
+      });
       const cx = Math.round((x0 + x1 + 1) / 2 * T) - 28, cy = 10 * T;
-      R(c, "#5a3a1c", cx + 26, cy + 26, 4, 22); R(c, "#7b5431", cx, cy, 56, 30); R(c, "#a9824a", cx + 2, cy + 2, 52, 26);
-      R(c, "#3b2813", cx + 8, cy + 8, 40, 3); R(c, "#3b2813", cx + 12, cy + 14, 32, 3); R(c, "#3b2813", cx + 16, cy + 20, 24, 3);
+      // "future bay" sign: post, framed board, chalked plan lines
+      R(c, "rgba(0,0,0,0.25)", cx + 24, cy + 46, 10, 3);
+      pixW(c, cx + 26, cy + 26, 4, 22, (px) => RMP("#5a3a1c")[px === cx + 26 ? 3 : px === cx + 29 ? 0 : 2]);
+      pixW(c, cx, cy, 56, 30, (px, py) => {
+        const lx = px - cx, ly = py - cy, F = RMP("#7b5431"), Bd = RMP("#a9824a");
+        if (lx < 2 || ly < 2 || lx >= 54 || ly >= 28) return F[lx === 0 || ly === 0 ? 3 : lx === 55 || ly === 29 ? 0 : 2];
+        if ((ly === 8 || ly === 9) && lx >= 8 && lx < 48) return [236, 228, 206];
+        if ((ly === 14 || ly === 15) && lx >= 12 && lx < 44) return [236, 228, 206];
+        if ((ly === 20 || ly === 21) && lx >= 16 && lx < 40) return [236, 228, 206];
+        return Bd[(lx >> 3) % 2 ? 2 : (hash(px, py >> 2, 538) > 0.85 ? 1 : 3)];
+      });
       // a little pile of lumber and cinder blocks waiting for the build
-      R(c, "#c49656", cx - 8, cy + 36, 24, 5); R(c, "#a77a44", cx - 6, cy + 41, 24, 5); R(c, "#8a8f98", cx + 66, cy + 40, 10, 8); R(c, "#6e7780", cx + 66, cy + 40, 10, 2);
+      [[cx - 8, cy + 36, "#c49656"], [cx - 6, cy + 41, "#a77a44"], [cx - 4, cy + 31, "#b88a4c"]].forEach(([bx, by, col]) => {
+        pixW(c, bx, by, 24, 5, (px, py) => { const P = RMP(col), r = py - by; if (px === bx + 23) return RMP("#e6c890")[(r + 1) % 2 ? 3 : 2]; return P[r === 0 ? 3 : r === 4 ? 0 : hash(px >> 2, py, 539) > 0.8 ? 1 : 2]; });
+      });
+      [[cx + 66, cy + 40], [cx + 77, cy + 40], [cx + 71, cy + 32]].forEach(([bx, by]) => pixW(c, bx, by, 10, 8, (px, py) => {
+        const lx = px - bx, ly = py - by, S = RMP("#8a8f98");
+        if ((lx >= 2 && lx < 4 || lx >= 6 && lx < 8) && ly >= 3 && ly < 7) return S[0];
+        return S[ly === 0 ? 4 : ly < 2 ? 3 : lx === 9 || ly === 7 ? 1 : 2];
+      }));
     });
     // walls of the footprint
     M.wallsFor(z).forEach((w) => drawWallTile(c, w, season));
     // doormat and rug (the rug always sits in the core)
-    R(c, "#7a2d2d", 15 * T + 2, 16 * T + 8, T * 2 - 4, 16); R(c, "#a94a3d", 15 * T + 5, 16 * T + 11, T * 2 - 10, 10);
-    R(c, "#5b3f6b", 13 * T, 13 * T + 8, 6 * T, 40); R(c, "#7a5a8c", 13 * T + 4, 13 * T + 12, 6 * T - 8, 32);
-    for (let i = 0; i < 6 * T - 12; i += 8) R(c, "#d9b36a", 13 * T + 6 + i, 13 * T + 26, 4, 4);
+    // woven doormat and the braided rug
+    const woven = (x0, y0, w, h, base, border, band) => pixW(c, x0, y0, w, h, (px, py) => {
+      const lx = px - x0, ly = py - y0, edge = Math.min(lx, ly, w - 1 - lx, h - 1 - ly);
+      const weave = ((px + (py >> 1)) & 1) ? 1 : 0;
+      if (edge === 0) return RMP(border)[1];
+      if (edge < 4) return RMP(border)[2 + weave];
+      if (band && Math.abs(ly - h / 2) < 2 && ((lx >> 2) & 1)) return RMP(band)[3 + weave * 0];
+      if (band && (Math.abs(ly - h / 2) === 3)) return RMP(base)[1];
+      return RMP(base)[2 + (hash(px >> 1, py, 540) > 0.8 ? 1 : 0) - (weave && hash(px, py, 541) > 0.6 ? 1 : 0)];
+    });
+    woven(15 * T + 2, 16 * T + 8, T * 2 - 4, 16, "#a94a3d", "#7a2d2d", null);
+    woven(13 * T, 13 * T + 8, 6 * T, 40, "#7a5a8c", "#5b3f6b", "#d9b36a");
     return (wsCache[k] = { cv, x: X0 * T, y: Y0 * T });
   }
 
@@ -1216,27 +1284,45 @@ ACM.ArtWorld = (function () {
   }
 
   function drawSmoke(c, px, py, tick, seed) {
-    for (let i = 0; i < 5; i++) {
-      const ph = ((tick + i * 24 + seed * 17) % 120) / 120;
-      const x = px + Math.sin(ph * 6 + seed) * 4 + ph * 14;
-      const y = py - ph * 46;
-      const s = 4 + ph * 8;
-      c.fillStyle = "rgba(235,235,235," + (0.55 * (1 - ph)).toFixed(2) + ")";
-      c.fillRect(Math.round(x), Math.round(y), Math.round(s), Math.round(s));
+    // round pixel puffs, lit on the upper left, growing and fading as they rise
+    for (let i = 0; i < 6; i++) {
+      const ph = ((tick + i * 20 + seed * 17) % 120) / 120;
+      const cx = Math.round(px + Math.sin(ph * 6 + seed) * 4 + ph * 14), cy = Math.round(py - ph * 48);
+      const r = Math.round(2 + ph * 5), a = 0.6 * (1 - ph) * (ph < 0.08 ? ph / 0.08 : 1);
+      if (a < 0.03) continue;
+      for (let dy = -r; dy <= r; dy++) {
+        const half = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)));
+        for (let dx = -half; dx <= half; dx++) {
+          const lit = dx + dy < -r * 0.5, shd = dx + dy > r * 0.6;
+          c.fillStyle = lit ? "rgba(250,250,252," + a.toFixed(2) + ")" : shd ? "rgba(176,178,192," + a.toFixed(2) + ")" : "rgba(226,226,232," + a.toFixed(2) + ")";
+          c.fillRect(cx + dx, cy + dy, 1, 1);
+        }
+      }
     }
   }
 
+
   function drawRabbit(c, r, season) {
-    const x = Math.round(r.x), y = Math.round(r.y - r.hopZ);
-    const body = season === "Winter" ? "#f3f3f3" : "#b79a78";
+    const x = Math.round(r.x), y = Math.round(r.y - r.hopZ), d = r.dir >= 0 ? 1 : -1, air = r.hopZ > 1;
+    const Rm = RMP(season === "Winter" ? "#eceff3" : "#a88a68");
+    const P = (col, dx, dy, w, h) => { c.fillStyle = typeof col === "string" ? col : "rgb(" + (col[0] | 0) + "," + (col[1] | 0) + "," + (col[2] | 0) + ")"; c.fillRect(d > 0 ? x + dx : x - dx - w + 1, y + dy, w, h); };
     R(c, "rgba(0,0,0,0.25)", x - 6, Math.round(r.y) - 1, 12, 3);
-    R(c, body, x - 5, y - 6, 10, 6);
-    R(c, body, x + (r.dir >= 0 ? 3 : -8), y - 9, 5, 5);
-    R(c, body, x + (r.dir >= 0 ? 4 : -7), y - 14, 2, 6);
-    R(c, body, x + (r.dir >= 0 ? 6 : -5), y - 14, 2, 6);
-    R(c, "#fff", x + (r.dir >= 0 ? -7 : 5), y - 5, 3, 3);
-    R(c, "#222", x + (r.dir >= 0 ? 6 : -5), y - 8, 1, 1);
+    // tail puff
+    P("#ffffff", -7, -6, 3, 3); P("#d8d8de", -7, -4, 3, 1);
+    // haunch + body (lit on top, shaded under)
+    P(Rm[0], -6, -7, 10, 7); P(Rm[2], -5, -7, 9, 6); P(Rm[3], -4, -7, 6, 2); P(Rm[1], -5, -2, 9, 2);
+    P(Rm[1], -5, -5, 3, 3); P(Rm[2], -5, -5, 2, 2);                             // hind leg
+    // hind foot stretches out mid-hop, tucks when landed
+    if (air) P(Rm[1], -9, -2, 4, 2); else P(Rm[1], -5, -1, 4, 1);
+    // head
+    P(Rm[0], 2, -11, 6, 6); P(Rm[2], 3, -11, 5, 5); P(Rm[3], 3, -11, 3, 2);
+    // ears: back ear darker, front ear with pink inside
+    P(Rm[1], 3, -16, 2, 6); P(Rm[0], 6, -17, 2, 7); P(Rm[3], 6, -17, 1, 6); P("#e9a6a6", 7, -16, 1, 4);
+    // eye, nose, front paw
+    P("#1c1410", 6, -9, 1, 1); P("#ffffff", 6, -10, 1, 1); P("#e08a8a", 8, -8, 1, 1);
+    P(Rm[1], 2, -2, 2, 2);
   }
+
 
   function drawStationMarker(c, st, tick) {
     const x = st.sx, y = st.sy - 34 + Math.sin(tick / 10) * 3;
