@@ -1178,6 +1178,15 @@ ACM.Game = (function () {
   const hashLine = (l) => { let x = 0; for (let i = 0; i < l.length; i++) x = (Math.imul(x, 31) + l.charCodeAt(i)) | 0; return x; };
   function pickLine(npc, r) {
     const h = ACM.NPC_HELPERS.heartsFor(r.pts);
+    // the morning after the voyage, everyone notices the salt first (once that day)
+    if (ACM.Chatter && state.saltwater === state.dayCount) {
+      const key = "salt_" + state.dayCount;
+      r.said = r.said || [];
+      if (!r.said.some((x) => x.k === key)) {
+        const c = ACM.Chatter.candidates(npc, chatterCtx(h)).find((x) => x.key === key);
+        if (c) { r.said.push({ k: key, d: state.dayCount }); return c.text; }
+      }
+    }
     // lines about something the player has (or hasn't yet) repaired come first, once per state
     const fx = (npc.fixLines || []).concat((ACM.NPC_FIXLINES || {})[npc.id] || []);
     for (const f of fx) {

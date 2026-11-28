@@ -102,6 +102,25 @@ ACM.Chatter = (function () {
     if (st.stars >= 2 && st.stars < 2.15) add("stars2", "deliver", 2, `A two-star rating already? You're going places.`);
     if (st.stars >= 3 && st.stars < 3.15) add("stars3", "deliver", 3, `Three stars! People drive in from the next town to ask about your work.`);
 
+    /* ---------------- the voyage to Cape Split ---------------- */
+    if (st.saltwater === day) {
+      const SALT = {
+        clara: "Why do you smell like the sea? And your shirt's damp! Sit by the stove and I'll bring you something hot.",
+        doucet: "Your boat was tied at the dock this morning with salt drying on her oars. River water doesn't do that, you know. Some trips you only half remember.",
+        seymour: "You smell like low tide, friend. Been somewhere I should know about?",
+        mateo: "Is that... sea salt on your sleeve? We're a long way from the shore here.",
+        macleod: "Cape Split at sunset. You went out there, didn't you? I can see it on your face.",
+        routledge: "Your boots are white with salt. That's not from any river I know.",
+        alverez: "You look like someone who's been somewhere wonderful and isn't sure it was real. I know that look.",
+        gable: "Goodness, you're damp through! Have you been out on the water, dear?"
+      };
+      if (SALT[npc.id]) add("salt_" + day, "people", 12, SALT[npc.id]);
+    } else if (npc.id === "doucet" && st.boat && !st.voyage && h >= 6) {
+      add("voyage_hint", "boat", 10, "The tide turns hard at Cape Split around sunset. Push off from your dock and let the river carry you to the bay. Don't fight her. You'll see what I mean.");
+    } else if (npc.id === "doucet" && st.voyage && day - st.voyage.day <= 3) {
+      add("voyage_after_" + st.voyage.day, "boat", 4, "Dreams of the sea, eh? I had them for forty years. Some of them were true.");
+    }
+
     /* ---------------- what's happening ---------------- */
     const w = st.weather;
     if (w === "Rain") add("w_rain_" + day, "weather", 1, pick([`Rainy day. Good for the saplings, bad for drying lumber. Keep your boards under cover.`, `Listen to that rain. A fine day to be inside sharpening something.`], "r"));

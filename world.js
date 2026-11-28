@@ -998,6 +998,16 @@ ACM.World = (function () {
   }
   const edgeLight = (ctx, cv, x, y) => { if (atm && ACM.Atmos) ACM.Atmos.rim(ctx, cv, x, y, atm); };
 
+  /* the morning after the voyage: clothes darker, damp with sea water */
+  const wetCache = {};
+  function wetLook(app) {
+    app = app || {};
+    const k = [app.skin, app.hair, app.shirt, app.apron].join("|");
+    if (wetCache[k]) return wetCache[k];
+    const dk = (h, f) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ""); if (!m) return h; const n = parseInt(m[1], 16); const q = (v, b) => Math.round(v * f + b * (1 - f)); return "#" + [q((n >> 16) & 255, 20), q((n >> 8) & 255, 30), q(n & 255, 55)].map((v) => v.toString(16).padStart(2, "0")).join(""); };
+    return (wetCache[k] = Object.assign({}, app, { shirt: dk(app.shirt || "#a83232", 0.72), apron: dk(app.apron || "#6b4423", 0.75), hair: dk(app.hair || "#3b2618", 0.8) }));
+  }
+
   function drawEntity(ctx, e, state, season) {
     switch (e.k) {
       case "ntree": {
@@ -1055,7 +1065,15 @@ ACM.World = (function () {
         const hk = (state.slots || [])[state.sel || 0];
         const held = hk && hk.indexOf("tool:") === 0 && ACM.Icons ? ACM.Icons.get(hk) : null;
         if (held && player.facing === "up") ctx.drawImage(held, Math.round(player.x + 4), Math.round(player.y - 32), 20, 20);
-        ACM.ArtSprites.drawCharacter(ctx, player.x, player.y - 19, state.appearance, 1.3, player.frame, player.facing, gear);
+        const wet = state.saltwater != null && state.saltwater === state.dayCount;
+        ACM.ArtSprites.drawCharacter(ctx, player.x, player.y - 19, wet ? wetLook(state.appearance) : state.appearance, 1.3, player.frame, player.facing, gear);
+        if (wet) {
+          // the odd drop of sea water falling from the hem
+          for (let k = 0; k < 2; k++) {
+            const ph = ((tick + k * 37) % 70) / 70;
+            if (ph < 0.5) { ctx.fillStyle = "rgba(170,215,240,0.85)"; ctx.fillRect(Math.round(player.x - 6 + k * 10), Math.round(player.y - 6 + ph * 14), 1, 2); }
+          }
+        }
         if (held && player.facing !== "up") {
           const hx = player.facing === "left" ? -24 : player.facing === "right" ? 6 : 8;
           const bob = player.frame % 2 === 1 ? -1 : 0;
