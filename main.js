@@ -741,13 +741,14 @@ ACM.Game = (function () {
   // Felling takes several chops: harder woods take longer, each chop costs a little energy and time.
   const CHOPS = { pine: 6, cedar: 7, birch: 7, maple: 9, oak: 10, cherry: 9, walnut: 11 };
   let lastChop = 0;
+  const CHOP_SWING_MS = 800;   // a pine (6 chops) falls 4 s after the first swing
   function fellTree(tx, ty, info) {
     if (!state.ownedTools.includes("felling_axe")) { toast("You need a felling axe to cut trees.", "bad"); return; }
     if (!requireHeld("felling_axe")) return;
     const L = ACM.LOGS[info.type];
     if (!L) { toast("That tree isn't worth cutting.", "bad"); return; }
     const now = Date.now();
-    if (now - lastChop < 300) return;          // one swing at a time (0.3 s)
+    if (now - lastChop < CHOP_SWING_MS - 40) return;   // one swing every 0.8 s, whether E is tapped or held
     const ce = Math.max(1, Math.round(2 * perkFx().fellEnergy));
     if (!needEnergy(ce)) return;
     lastChop = now;
@@ -1167,6 +1168,14 @@ ACM.Game = (function () {
     else state.lumberStock[key]--;
   }
 
+  /* What a neighbour says when you chat. Repair lines and newly unlocked heart-level stories come first.
+     After that, the closer the friendship, the more they talk about what you've just done, what's going on
+     and what's next (ACM.Chatter), and the less they repeat the small talk from when you first met. */
+  function chatterCtx(h) {
+    return { state, hearts: h, mission, projectById, npcById, esc: escapeHtml,
+      permitsNeeded: (tid) => (ACM.Safety && ACM.Safety.missingFor ? ACM.Safety.missingFor(ACM.Game, tid) : []) };
+  }
+  const hashLine = (l) => { let x = 0; for (let i = 0; i < l.length; i++) x = (Math.imul(x, 31) + l.charCodeAt(i)) | 0; return x; };
   function pickLine(npc, r) {
     const h = ACM.NPC_HELPERS.heartsFor(r.pts);
     // lines about something the player has (or hasn't yet) repaired come first, once per state
@@ -1179,13 +1188,35 @@ ACM.Game = (function () {
     if (h >= 3) pools.push(["friend", npc.friend]);
     if (h >= 6) pools.push(["close", npc.close]);
     if (h >= 8) pools.push(["deep", npc.deep]);
-    for (let p = pools.length - 1; p >= 0; p--) {
+    // a story line that a new heart level just unlocked is shared once, before anything else
+    for (let p = pools.length - 1; p >= 1; p--) {
       const [cat, arr] = pools[p];
-      const unseen = arr.map((_, i) => i).filter((i) => !r.seen[cat + i]);
-      if (unseen.length) { const i = unseen[0]; r.seen[cat + i] = 1; return arr[i]; }
+      const i = arr.findIndex((_, k) => !r.seen[cat + k]);
+      if (i >= 0) { r.seen[cat + i] = 1; return arr[i]; }
     }
-    const all = pools.flatMap(([, a]) => a);
-    return all[Math.floor(Math.random() * all.length)];
+    // topical chatter, more of it as the friendship grows; nothing repeated within a few days
+    r.said = (r.said || []).filter((x) => x.d >= state.dayCount - 3);
+    const share = h < 2 ? 0.15 : h < 4 ? 0.4 : h < 6 ? 0.6 : h < 8 ? 0.75 : 0.85;
+    if (ACM.Chatter && Math.random() < share) {
+      const fresh = ACM.Chatter.candidates(npc, chatterCtx(h)).filter((c) => !r.said.some((x) => x.k === c.key));
+      if (fresh.length) {
+        let roll = Math.random() * fresh.reduce((t, c) => t + c.w, 0), pick = fresh[0];
+        for (const c of fresh) { roll -= c.w; if (roll <= 0) { pick = c; break; } }
+        r.said.push({ k: pick.key, d: state.dayCount });
+        return pick.text;
+      }
+    }
+    // their own lines: unheard small talk first; once you're close they stop repeating first-meeting talk
+    const unseenTalk = npc.talk.findIndex((_, k) => !r.seen["talk" + k]);
+    if (unseenTalk >= 0 && h < 6) { r.seen["talk" + unseenTalk] = 1; return npc.talk[unseenTalk]; }
+    // friends mix in everyday small talk so the same few stories don't come round again and again
+    const all = (h >= 6 ? pools.slice(1) : pools).flatMap(([, a]) => a).concat(h >= 3 && ACM.Chatter ? ACM.Chatter.idle(npc, chatterCtx(h)) : []);
+    const keep = Math.min(4, all.length - 1);
+    r.recent = (r.recent || []).slice(-keep);
+    const own = all.filter((l) => !r.recent.includes(hashLine(l)));
+    const line = own.length ? own[Math.floor(Math.random() * own.length)] : all[0] || npc.talk[0];
+    r.recent.push(hashLine(line));
+    return line;
   }
 
   function npcJobs(npc) {
@@ -1206,7 +1237,8 @@ ACM.Game = (function () {
         logEvent("meet", { npc: id });
         if (id === "seymour") tutDone("meet_seymour");
         if (id === "clara") tutDone("meet_clara");
-      } else speech = r.talkDay === state.dayCount ? "Good to see you again. Anything I can do for you?" : "Hello again, " + escapeHtml(state.shopName) + ".";
+      } else speech = ACM.Chatter ? ACM.Chatter.greeting(npc, chatterCtx(h), r.talkDay === state.dayCount)
+        : r.talkDay === state.dayCount ? "Good to see you again. Anything I can do for you?" : "Hello again, " + escapeHtml(state.shopName) + ".";
     }
     let body = `<div class="npc-dialog"><div class="npc-portrait"><canvas id="npc-portrait" width="84" height="110"></canvas></div>
       <div style="flex:1;"><div><strong>${escapeHtml(npc.name)}</strong> <span class="item-meta">${escapeHtml(npc.role)}</span></div>
@@ -1300,7 +1332,7 @@ ACM.Game = (function () {
   const TUT = [
     { id: "meet_seymour", npc: "seymour", text: "Meet <strong>Seymour</strong>: walk up to the Hardware Shop door (it is open 7:30 AM to 6 PM) and press E to go inside. Then talk to him." },
     { id: "first_delivery", text: "Build your first commission in your workshop: <strong>Layout Bench → Assembly Table</strong>. Then take the finished piece to the person who asked for it and hand it over for cash and ★. (The Blueprint Desk is for trade questions that earn extra cash.)" },
-    { id: "fell", text: "<strong>Equip your felling axe</strong> (select it in the hotbar), then click a tree again and again (it takes several chops) to <strong>fell</strong> it. Mind your energy (⚡ bar, bottom right)." },
+    { id: "fell", text: "<strong>Equip your felling axe</strong> (select it in the hotbar), then face a tree and <strong>hold E</strong> (or click it again and again) to <strong>fell</strong> it. It takes several chops. Mind your energy (⚡ bar, bottom right)." },
     { id: "rack", text: "Sell or mill a log at the <strong>Lumber Rack</strong> beside your workshop." },
     { id: "plant", text: "<strong>Plant a sapling</strong>: pick one in the green bar, then click open grass." },
     { id: "forage", text: "<strong>Forage</strong>: pick berries or mushrooms in the woods (in season) and press <strong>F</strong> to eat. Foraged food spoils in a few days." },
@@ -1597,7 +1629,7 @@ ACM.Game = (function () {
     const k = (t) => `<span class="keycap">${t}</span>`;
     openModal("Controls", `<table class="ctl-table"><tbody>
       <tr><td>${k("W")}${k("A")}${k("S")}${k("D")}</td><td>Move (or click the ground to walk there; hold ${k("Shift")} to hurry)</td></tr>
-      <tr><td>${k("E")}</td><td>Interact: talk, enter a door, pick forage, fell a tree, plant, use a station</td></tr>
+      <tr><td>${k("E")}</td><td>Interact: talk, enter a door, pick forage, fell a tree (hold to keep chopping), plant, use a station</td></tr>
       <tr><td>${k("1")}–${k("0")} ${k("-")} ${k("=")}</td><td>Pick a hotbar slot (the bar under the map)</td></tr>
       <tr><td>${k("←")}${k("→")} ${k("Q")} wheel</td><td>Cycle the selected hotbar slot</td></tr>
       <tr><td>${k("F")}</td><td>Eat the selected food (or a snack from your pack)</td></tr>
@@ -1609,7 +1641,7 @@ ACM.Game = (function () {
       <tr><td>${k("G")}</td><td>Show or hide the goal arrow that points to your next objective</td></tr>
       <tr><td>${k("H")} ${k("M")}</td><td>This help · mute or unmute sound</td></tr>
     </tbody></table>
-    <p class="item-meta" style="margin-top:8px">Young trees can be dug up again: click one while holding your felling axe. Full-grown trees take several chops.</p>
+    <p class="item-meta" style="margin-top:8px">Young trees can be dug up again: click one while holding your felling axe. Full-grown trees take several chops: face one and hold E to keep swinging.</p>
     <div class="dialog-actions"><button class="btn-wood btn-sm" data-act="unstuck">I'm stuck! Take me back to the workshop</button></div>`);
   }
 
