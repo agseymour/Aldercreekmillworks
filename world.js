@@ -732,7 +732,7 @@ ACM.World = (function () {
   // the giant squirrel: bursts from the felled stump and chases the player; when it reaches them the day ends
   let chaser = null;
   function startChase(tx, ty, onCaught, onSafe) {
-    chaser = { x: tx * T + 16, y: ty * T + 16, dir: 1, frame: 0, age: 0, wait: 300, onCaught, onSafe };   // 5 s head start (300 steps)
+    chaser = { x: tx * T + 16, y: ty * T + 16, dir: 1, frame: 0, age: 0, wait: 180, onCaught, onSafe };   // 3 s head start (180 steps)
   }
   // Cover from the squirrel: inside any building, inside the workshop walls, or right at a building's front door
   // (so a shop that's closed for the night still counts). The burned-out family house is no shelter, and the

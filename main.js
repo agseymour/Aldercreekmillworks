@@ -821,7 +821,7 @@ ACM.Game = (function () {
             <div class="dialog-actions"><button class="btn-wood" data-act="close">OK</button></div>`
         });
         const safe = () => { logEvent("squirrel_escape", {}); toast("You made it to cover and the squirrel gave up. Phew!", "good"); };
-        if (ACM.World.startChase && tx != null) { toast("RUN for cover: your workshop or any building's door! You have a 5 second head start.", "bad"); ACM.World.startChase(tx, ty, caught, safe); }
+        if (ACM.World.startChase && tx != null) { toast("RUN for cover: your workshop or any building's door! You have a 3 second head start.", "bad"); ACM.World.startChase(tx, ty, caught, safe); }
         else caught();
       };
     }, 700);
