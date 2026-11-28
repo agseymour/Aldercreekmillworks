@@ -1331,7 +1331,7 @@ ACM.Game = (function () {
   const TUT = [
     { id: "meet_seymour", npc: "seymour", text: "Meet <strong>Seymour</strong>: walk up to the Hardware Shop door (it is open 7:30 AM to 6 PM) and press E to go inside. Then talk to him." },
     { id: "first_delivery", text: "Build your first commission in your workshop: <strong>Layout Bench → Assembly Table</strong>. Then take the finished piece to the person who asked for it and hand it over for cash and ★. (The Blueprint Desk is for trade questions that earn extra cash.)" },
-    { id: "fell", text: "<strong>Equip your felling axe</strong> (select it in the hotbar), then click a tree again and again (it takes several chops) to <strong>fell</strong> it. Mind your energy (⚡ bar, bottom right)." },
+    { id: "fell", text: "<strong>Equip your felling axe</strong> (select it in the hotbar), then face a tree and <strong>hold E</strong> (or click it again and again) to <strong>fell</strong> it. It takes several chops. Mind your energy (⚡ bar, bottom right)." },
     { id: "rack", text: "Sell or mill a log at the <strong>Lumber Rack</strong> beside your workshop." },
     { id: "plant", text: "<strong>Plant a sapling</strong>: pick one in the green bar, then click open grass." },
     { id: "forage", text: "<strong>Forage</strong>: pick berries or mushrooms in the woods (in season) and press <strong>F</strong> to eat. Foraged food spoils in a few days." },
@@ -1628,7 +1628,7 @@ ACM.Game = (function () {
     const k = (t) => `<span class="keycap">${t}</span>`;
     openModal("Controls", `<table class="ctl-table"><tbody>
       <tr><td>${k("W")}${k("A")}${k("S")}${k("D")}</td><td>Move (or click the ground to walk there; hold ${k("Shift")} to hurry)</td></tr>
-      <tr><td>${k("E")}</td><td>Interact: talk, enter a door, pick forage, fell a tree, plant, use a station</td></tr>
+      <tr><td>${k("E")}</td><td>Interact: talk, enter a door, pick forage, fell a tree (hold to keep chopping), plant, use a station</td></tr>
       <tr><td>${k("1")}–${k("0")} ${k("-")} ${k("=")}</td><td>Pick a hotbar slot (the bar under the map)</td></tr>
       <tr><td>${k("←")}${k("→")} ${k("Q")} wheel</td><td>Cycle the selected hotbar slot</td></tr>
       <tr><td>${k("F")}</td><td>Eat the selected food (or a snack from your pack)</td></tr>
@@ -1640,7 +1640,7 @@ ACM.Game = (function () {
       <tr><td>${k("G")}</td><td>Show or hide the goal arrow that points to your next objective</td></tr>
       <tr><td>${k("H")} ${k("M")}</td><td>This help · mute or unmute sound</td></tr>
     </tbody></table>
-    <p class="item-meta" style="margin-top:8px">Young trees can be dug up again: click one while holding your felling axe. Full-grown trees take several chops.</p>
+    <p class="item-meta" style="margin-top:8px">Young trees can be dug up again: click one while holding your felling axe. Full-grown trees take several chops: face one and hold E to keep swinging.</p>
     <div class="dialog-actions"><button class="btn-wood btn-sm" data-act="unstuck">I'm stuck! Take me back to the workshop</button></div>`);
   }
 
