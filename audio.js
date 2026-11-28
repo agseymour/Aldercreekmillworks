@@ -230,5 +230,13 @@ ACM.Audio = (function () {
     }
   }
 
-  return { init, update, sfx, step, setMuted, isMuted };
+  /* the cutscene plays its own music on this context; the ambience ducks underneath it */
+  function context() { return ctx; }
+  function duck(level, secs) {
+    if (!ctx || !master) return;
+    const t = ctx.currentTime, target = muted ? 0 : 0.9 * level;
+    master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(Math.max(0, target), t + (secs || 1));
+  }
+
+  return { init, update, sfx, step, setMuted, isMuted, context, duck };
 })();

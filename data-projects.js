@@ -240,7 +240,7 @@ ACM.PROJECTS = [
   {
     id: "anchor_3_square",
     title: "Town Square Commemorative Bench",
-    client: "Alder Creek Council",
+    client: "Blomidon Council",
     tier: 3,
     desc: "Heavy-duty public bench milled from rough Cherry or Reclaimed Hemlock. Full S4S milling and table saw ripping required.",
     lumberReq: { allowedIds: ["cherry_rough", "reclaimed_barn", "hard_maple_rough"], units: 4 },
@@ -259,7 +259,7 @@ ACM.PROJECTS = [
         label: "Spend extra shop hours hand-fitting the crest (+0.25★ civic pride)",
         cashDelta: -20,
         starDelta: 0.25,
-        note: "The bench becomes the most photographed spot in Alder Creek."
+        note: "The bench becomes the most photographed spot in Blomidon."
       },
       optionB: {
         label: "Keep the clean minimalist slats (+$35 saved labor)",
@@ -276,7 +276,7 @@ ACM.PROJECTS = [
     title: "Cedar Row Boat",
     client: "Captain Doucet",
     tier: 3,
-    desc: "Captain Doucet wants a sturdy little row boat, launched from the dock on the river. Cedar planks, a square transom, and tight joints that keep the water out. Where the river leads, nobody in Alder Creek will say.",
+    desc: "Captain Doucet wants a sturdy little row boat, launched from the dock on the river. Cedar planks, a square transom, and tight joints that keep the water out. Where the river leads, nobody in Blomidon will say.",
     lumberReq: { allowedIds: ["cedar_s4s", "pine_s4s", "cherry_rough"], preferredId: "cedar_s4s", units: 6 },
     precisionDenom: 16,
     cuts: [

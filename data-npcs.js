@@ -1,7 +1,7 @@
 window.ACM = window.ACM || {};
 
 /**
- * The people of Alder Creek. Each one has a daily routine (posts), things they like as gifts,
+ * The people of Blomidon. Each one has a daily routine (posts), things they like as gifts,
  * and dialogue that opens up as the friendship (hearts) grows.
  * hearts: 0-10 (100 friendship points per heart).
  */
@@ -60,7 +60,7 @@ ACM.NPCS = [
     talk: [
       "Come in out of the wind! A hot chowder and a rest will put your energy right back where it belongs.",
       "Good wood smells like a good kitchen. Cedar, apple, a little woodsmoke — that's home.",
-      "Everyone in Alder Creek passes through here eventually. I hear everything. I repeat almost nothing."
+      "Everyone in Blomidon passes through here eventually. I hear everything. I repeat almost nothing."
     ],
     friend: ["The planter box is thriving! The basil actually grew an inch overnight. Don't tell the basil I said so."],
     close: ["Your grandmother's kitchen was the heart of this village. Every cabinet door had a little carved sprig of alder on it."],
@@ -89,7 +89,7 @@ ACM.NPCS = [
   {
     id: "macleod",
     name: "Ranger MacLeod",
-    role: "Parks & Trails Ranger",
+    role: "Provincial Park Ranger",
     clientKey: "MacLeod",
     appearance: { skin: "#f7d7c4", hair: "#8c4a27", shirt: "#2e5e4e", apron: "#3d4852" },
     gear: {},

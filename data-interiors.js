@@ -57,7 +57,7 @@ ACM.INTERIORS = {
     stations: [{ id: "cafe_counter", label: "Café counter", prompt: "Clara's counter: hot meals and pantry food that keeps", sx: 7, sy: 4, hit: { x: 4, y: 3, w: 6, h: 1 } }]
   },
   school: {
-    name: "Alder Creek Schoolhouse", w: 16, h: 10, exit: 8, floor: "plank", wall: "#8d5a48", wallTrim: "#f2ead3", open: [480, 960], owner: "alverez",
+    name: "Blomidon Schoolhouse", w: 16, h: 10, exit: 8, floor: "plank", wall: "#8d5a48", wallTrim: "#f2ead3", open: [480, 960], owner: "alverez",
     windows: [2, 13],
     objs: [
       { t: "chalkboard", x: 5, y: 0, w: 6, h: 2, wall: true },
@@ -71,7 +71,7 @@ ACM.INTERIORS = {
     stations: [{ id: "safety_board", label: "Safety Permit Board", prompt: "The Safety Board: take shop safety tests and earn your machine permits", sx: 6, sy: 3, hit: { x: 5, y: 0, w: 6, h: 2 } }]
   },
   council: {
-    name: "Alder Creek Town Hall", w: 18, h: 10, exit: 9, floor: "tile", wall: "#c8c1ae", wallTrim: "#4a5568", open: [450, 1080], owner: null,
+    name: "Blomidon Town Hall", w: 18, h: 10, exit: 9, floor: "tile", wall: "#c8c1ae", wallTrim: "#4a5568", open: [450, 1080], owner: null,
     windows: [3, 14],
     objs: [
       { t: "rug", x: 5, y: 4, w: 8, h: 4, c: "#6b2f3a" },
@@ -99,7 +99,7 @@ ACM.INTERIORS = {
       { t: "lamp", x: 7, y: 3, w: 1, h: 1, solid: true }
     ],
     npc: { id: "macleod", x: 7, y: 5, stand: { x: 7, y: 6 } },
-    stations: [{ id: "ranger_map", label: "Forest map", prompt: "The ranger's map: check the health of Alder Creek's forest", sx: 4, sy: 4, hit: { x: 3, y: 3, w: 3, h: 1 } }]
+    stations: [{ id: "ranger_map", label: "Forest map", prompt: "The ranger's map: check the health of Blomidon's forest", sx: 4, sy: 4, hit: { x: 3, y: 3, w: 3, h: 1 } }]
   },
   shed: {
     name: "Forestry Shed", w: 10, h: 8, exit: 5, floor: "dirt", wall: "#6b5030", wallTrim: "#d9b36a", open: [0, 1440], owner: null,

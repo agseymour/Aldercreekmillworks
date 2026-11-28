@@ -1,5 +1,5 @@
 /**
- * Google Apps Script backend for Alder Creek Millworks
+ * Google Apps Script backend for Blomidon Millworks
  * Auto-creates a "Saves" tab in your Google Sheet and serves student saves + leaderboards.
  */
 function doGet(e) {
@@ -45,7 +45,7 @@ function doGet(e) {
     return jsonOut({ ok: true, rows: list });
   }
 
-  return jsonOut({ ok: true, status: "Alder Creek Millworks API Online" });
+  return jsonOut({ ok: true, status: "Blomidon Millworks API Online" });
 }
 
 function doPost(e) {

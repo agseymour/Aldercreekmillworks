@@ -1,7 +1,7 @@
 window.ACM = window.ACM || {};
 
 /**
- * ACM.Measure: tape-reading and squaring easter eggs scattered through Alder Creek.
+ * ACM.Measure: tape-reading and squaring easter eggs scattered through Blomidon.
  * tape  -> read a drawn tape measure at the end of the object (fractions get finer as your rating grows)
  * square-> judge a corner: gap against a framing square, or equal / unequal diagonals
  * First success on a spot: +reputation and hearts with the villager nearby. After that a spot only pays a small tip once per day.
@@ -186,7 +186,7 @@ ACM.Measure = (function () {
           if (game.addFriend && m.npc) game.addFriend(m.npc, 6);
           S.cash += 5;
           msg = `<p style="color:#15803d;font-weight:bold;">Spot on! First time measuring this one: +$5, +reputation, and ${esc(((ACM.NPCS || []).find((n) => n.id === m.npc) || {}).name || "a neighbour")} noticed.</p>${m.note ? `<p class="item-meta"><em>${esc(m.note)}</em></p>` : ""}<p class="item-meta">Spots measured: ${total}/${ACM.MEASURE.length}</p>`;
-          if (total === ACM.MEASURE.length && !S.eagleEye) { S.eagleEye = true; S.stars = Math.min(5, S.stars + 0.1); game.toast("Eagle Eye! You measured every spot in Alder Creek. +0.1★", "good"); }
+          if (total === ACM.MEASURE.length && !S.eagleEye) { S.eagleEye = true; S.stars = Math.min(5, S.stars + 0.1); game.toast("Eagle Eye! You measured every spot in Blomidon. +0.1★", "good"); }
         } else { S.cash += 3; msg = `<p style="color:#15803d;font-weight:bold;">Correct. A passer-by tips you $3 for the demonstration.</p>`; }
         if (ACM.Audio) ACM.Audio.sfx("heart");
       } else {

@@ -137,7 +137,7 @@ function headers(extra = {}) {
     }
 
     const classCode = String(state.classCode || "PRODTECH11").toUpperCase().trim();
-    const shopName = String(state.shopName || "Alder Creek Shop").trim();
+    const shopName = String(state.shopName || "Blomidon Shop").trim();
     const pin = String(state.pin || "0000").trim();
     const key = `${classCode}|${shopName}`;
 

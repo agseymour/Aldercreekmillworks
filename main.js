@@ -54,7 +54,7 @@ ACM.Game = (function () {
 
   const state = {
     classCode: "PRODTECH11",
-    shopName: "Alder Creek Shop",
+    shopName: "Blomidon Shop",
     pin: "",
     appearance: {
       skin: "#f3c69f",
@@ -698,7 +698,7 @@ ACM.Game = (function () {
     const f = state.stats.felled || 0, p = state.stats.planted || 0;
     const rating = f === 0 ? "Untouched" : p >= f ? "Excellent steward" : p >= f * 0.5 ? "Good steward" : "Take more than you plant";
     openModal("Forest Report", `
-      <p class="item-meta">Ranger MacLeod keeps this map of Alder Creek's forest.</p>
+      <p class="item-meta">Ranger MacLeod keeps this map of Blomidon's forest.</p>
       <div class="card-grid">
         <div class="item-card"><div class="item-title">The forest</div><p class="item-meta">Wild trees standing: <strong>${alive}</strong> of ${cap} (the valley's limit)<br>Young wild trees: ${state.wild.filter((t) => t.stage < 2).length}<br>Stumps waiting to regrow: ${felledN}</p></div>
         <div class="item-card"><div class="item-title">Your stewardship</div><p class="item-meta">Trees felled: <strong>${f}</strong> · Trees planted: <strong>${p}</strong><br>MacLeod's verdict: <strong>${rating}</strong></p></div>
@@ -821,7 +821,7 @@ ACM.Game = (function () {
             <div class="dialog-actions"><button class="btn-wood" data-act="close">OK</button></div>`
         });
         const safe = () => { logEvent("squirrel_escape", {}); toast("You made it to cover and the squirrel gave up. Phew!", "good"); };
-        if (ACM.World.startChase && tx != null) { toast("RUN for cover: your workshop or any building's door! You have a 5 second head start.", "bad"); ACM.World.startChase(tx, ty, caught, safe); }
+        if (ACM.World.startChase && tx != null) { toast("RUN for cover: your workshop or any building's door! You have a 3 second head start.", "bad"); ACM.World.startChase(tx, ty, caught, safe); }
         else caught();
       };
     }, 700);
@@ -1096,7 +1096,7 @@ ACM.Game = (function () {
         </div></div>`;
     };
     const hoBoard = handOverButtons("board");
-    openModal("Alder Creek Commission Board", `
+    openModal("Blomidon Commission Board", `
       ${hoBoard ? `<div class="item-card owned"><div class="item-title">Ready to hand in</div><p class="item-meta">The Town Hall clerk will take finished pieces for the Council, the Historical Society and the Centennial Committee.</p><div class="dialog-actions" style="flex-wrap:wrap;">${hoBoard}</div></div>` : ""}
       <div class="npc-banner"><div><strong>Village Commission Board</strong>
         <p class="item-meta">Take on up to ${MAX_JOBS} commissions at once. You build one at a time: pick which one you're working on at the Layout Bench. Cash buys tools and wood. Rating (★) unlocks higher-tier, better-paid work.</p></div>
@@ -1116,7 +1116,7 @@ ACM.Game = (function () {
   // =====================================================================
   const MEALS = { clara: { name: "Bowl of chowder", cost: 6, energy: 45 }, mateo: { name: "Fresh bread & cheese", cost: 3, energy: 20 } };
   const INTROS = {
-    seymour: `Ah, there you are. I'm Seymour. I sold your grandfather every chisel he owned. Now, listen. Everything in Alder Creek runs on three things. <strong>Cash</strong> buys tools, boards and saplings. <strong>Rating (★)</strong> is your reputation: careful work raises it, and a higher rating unlocks bigger commissions that pay better. And <strong>energy</strong> runs out as you work, so eat and sleep. Start with that birdhouse in your workshop. Careless mistakes mean lower pay and less rating, so take your time.`,
+    seymour: `Ah, there you are. I'm Seymour. I sold your grandfather every chisel he owned. Now, listen. Everything in Blomidon runs on three things. <strong>Cash</strong> buys tools, boards and saplings. <strong>Rating (★)</strong> is your reputation: careful work raises it, and a higher rating unlocks bigger commissions that pay better. And <strong>energy</strong> runs out as you work, so eat and sleep. Start with that birdhouse in your workshop. Careless mistakes mean lower pay and less rating, so take your time.`,
     routledge: `Routledge, sawmill and nursery. If you've got an axe, you can fell any tree in the valley for logs. Sell the logs to me, or mill them into boards for your commissions. Plant a sapling for every tree you take and the forest will thank you.`,
     clara: `Welcome to the Harbor Café! If your energy is running low, a hot bowl of chowder will set you right. I keep the best seat for woodworkers.`
   };
@@ -1178,6 +1178,15 @@ ACM.Game = (function () {
   const hashLine = (l) => { let x = 0; for (let i = 0; i < l.length; i++) x = (Math.imul(x, 31) + l.charCodeAt(i)) | 0; return x; };
   function pickLine(npc, r) {
     const h = ACM.NPC_HELPERS.heartsFor(r.pts);
+    // the morning after the voyage, everyone notices the salt first (once that day)
+    if (ACM.Chatter && state.saltwater === state.dayCount) {
+      const key = "salt_" + state.dayCount;
+      r.said = r.said || [];
+      if (!r.said.some((x) => x.k === key)) {
+        const c = ACM.Chatter.candidates(npc, chatterCtx(h)).find((x) => x.key === key);
+        if (c) { r.said.push({ k: key, d: state.dayCount }); return c.text; }
+      }
+    }
     // lines about something the player has (or hasn't yet) repaired come first, once per state
     const fx = (npc.fixLines || []).concat((ACM.NPC_FIXLINES || {})[npc.id] || []);
     for (const f of fx) {
@@ -1232,7 +1241,7 @@ ACM.Game = (function () {
     if (speech == null) {
       if (!r.met) {
         r.met = true;
-        speech = INTROS[id] || `Hello! I'm ${npc.name}, the ${npc.role.toLowerCase()}. You must be the new owner of the old Alder Creek workshop.`;
+        speech = INTROS[id] || `Hello! I'm ${npc.name}, the ${npc.role.toLowerCase()}. You must be the new owner of the old Blomidon workshop.`;
         addFriend(id, 10);
         logEvent("meet", { npc: id });
         if (id === "seymour") tutDone("meet_seymour");
@@ -1417,8 +1426,8 @@ ACM.Game = (function () {
   }
 
   function openHowItWorks(intro) {
-    openModal(intro ? "Welcome to Alder Creek" : "How Alder Creek works", `
-      ${intro ? `<p style="line-height:1.55;">Your grandparents' house burned down years ago, but their workshop still stands. The village still remembers their craftsmanship. Rebuild the workshop's name one careful commission at a time, and maybe, one day, restore the old house and its kitchen. They say it still has a friendly visitor...</p>` : ""}
+    openModal(intro ? "Welcome to Blomidon" : "How Blomidon works", `
+      ${intro ? `<p style="line-height:1.55;">Your grandparents' house, on the edge of Blomidon Provincial Park where the red cliffs meet the Minas Basin, burned down years ago, but their workshop still stands. The village of Blomidon still remembers their craftsmanship. Rebuild the workshop's name one careful commission at a time, and maybe, one day, restore the old house and its kitchen. They say it still has a friendly visitor...</p>` : ""}
       <div class="tut-box">
         <div class="tut-row"><span class="tut-ico">💰</span><div><strong>Cash</strong> buys tools, boards and saplings, and pays for repairs. Earn it by delivering commissions, or by selling logs.</div></div>
         <div class="tut-row"><span class="tut-ico">★</span><div><strong>Rating</strong> is your reputation. Good work raises it. Higher rating unlocks harder commissions that pay much more. Mistakes cost you pay and rating.</div></div>
@@ -1665,7 +1674,7 @@ ACM.Game = (function () {
       `
       <div class="npc-banner">
         <div>
-          <strong>Alder Creek Woodlot</strong>
+          <strong>Blomidon Woodlot</strong>
           <p class="item-meta">Trees can be planted on <em>any</em> open grass in town — not just here. Pick a sapling in the green bar under the map, then click a grass tile (or stand next to it and press E). Mature trees sparkle; click one or face it and press E to fell it into logs.</p>
         </div>
         <button class="btn-wood btn-sm" id="btn-woodlot-rest">Sleep Until Morning (restores energy, trees grow)</button>
@@ -1692,7 +1701,7 @@ ACM.Game = (function () {
       <div class="npc-banner">
         <div>
           <strong>Your Homestead Plot: Stage ${currentStage} / 5</strong>
-          <p class="item-meta">Use your woodworking skills and milled lumber to build your own timber-frame home in Alder Creek.</p>
+          <p class="item-meta">Use your woodworking skills and milled lumber to build your own timber-frame home in Blomidon.</p>
         </div>
         <button class="btn-wood btn-sm" id="btn-home-sleep">Rest Until Morning (+1 Day)</button>
       </div>`;
@@ -1702,7 +1711,7 @@ ACM.Game = (function () {
       nextHtml = `
         <div class="item-card owned">
           <h3>Master Craftsman's Homestead Complete!</h3>
-          <p>Your timber-frame house stands finished overlooking Alder Creek. All customer commissions automatically earn a <strong>+15% cash & reputation bonus</strong>!</p>
+          <p>Your timber-frame house stands finished overlooking the Minas Basin. All customer commissions automatically earn a <strong>+15% cash & reputation bonus</strong>!</p>
         </div>`;
     } else {
       const lumberObj = ACM.LUMBER.find((l) => l.id === nextSpec.lumberId);
@@ -1850,7 +1859,7 @@ ACM.Game = (function () {
     } else if (state.cash >= 1500) {
       state.legacyTitle = "The Savvy Entrepreneur";
     } else if ((state.homeStage || 0) >= 5) {
-      state.legacyTitle = "Alder Creek Homesteader";
+      state.legacyTitle = "Blomidon Homesteader";
     } else {
       state.legacyTitle = `Tier ${Math.floor(state.stars)}★ Woodworker`;
     }
@@ -2026,6 +2035,8 @@ ACM.Game = (function () {
   }
 
   function migrateLoadedState(loaded) {
+    // the game moved from "Alder Creek" to Blomidon: carry earned titles over
+    if (loaded && loaded.legacyTitle === "Alder Creek Homesteader") loaded.legacyTitle = "Blomidon Homesteader";
     Object.assign(state, loaded);
     if (loaded.treeFormat !== 2) {
       state.trees = convertOldTrees(loaded.trees);
@@ -2143,7 +2154,7 @@ ACM.Game = (function () {
       if (ACM.Audio) ACM.Audio.init();
       let isNew = false;
       const classCode = $in("input-class-code").value.trim().toUpperCase() || "PRODTECH11";
-      const shopName = $in("input-shop-name").value.trim() || "Alder Creek Shop";
+      const shopName = $in("input-shop-name").value.trim() || "Blomidon Shop";
       const pin = $in("input-pin").value.trim();
       // "keep me signed in" from an earlier visit: use the remembered PIN hash when no PIN was typed
       const remembered = Mem ? Mem.find(classCode, shopName) : null;
@@ -2155,7 +2166,12 @@ ACM.Game = (function () {
 
       try {
         if (ACM.CloudSync && ACM.CloudSync.loadFromCloud) {
-          const result = await ACM.CloudSync.loadFromCloud(classCode, shopName, pin, pinHash);
+          let result = await ACM.CloudSync.loadFromCloud(classCode, shopName, pin, pinHash);
+          // a blank workshop name used to mean "Alder Creek Shop"; find saves made that way before the move to Blomidon
+          if (!$in("input-shop-name").value.trim() && result && !result.state && !result.error && !result.unreachable) {
+            const old = await ACM.CloudSync.loadFromCloud(classCode, "Alder Creek Shop", pin, pinHash);
+            if (old && old.state) result = old;
+          }
           if (result && result.error) {
             if (pinHash) { Mem.forgetPin(classCode, shopName); renderRecents(); fail("Please type your PIN to sign in again.", "input-pin"); return; }
             fail(result.error, "input-pin");
@@ -2182,7 +2198,7 @@ ACM.Game = (function () {
             state.pin = pin;
             isNew = true;
             await ACM.CloudSync.saveToCloud(state);
-            toast(`Welcome to Alder Creek! First, go and meet Seymour at the Hardware Shop. Your first commission (Classic Songbird House) is waiting in your workshop.`, "good");
+            toast(`Welcome to Blomidon! First, go and meet Seymour at the Hardware Shop. Your first commission (Classic Songbird House) is waiting in your workshop.`, "good");
           }
         }
       } catch (err) {
