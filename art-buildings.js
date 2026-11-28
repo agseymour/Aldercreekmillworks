@@ -818,6 +818,35 @@ ACM.ArtBuildings = (function () {
       blob(c, "#c4a876", x + w / 2, y + 4, 22, 5, 2);
       R(c, "#2f2f35", x + w / 2 - 5, y - 8, 10, 12);
       R(c, "#d94b3a", x + w - 22, y + 50, 8, 4);
+    } else if (m.tool === "drill_press") {        // 1x2: tall column, blue head, table and base
+      R(c, "#4a4f57", x + 4, y + h - 10, w - 8, 8); R(c, "#5a6068", x + 4, y + h - 10, w - 8, 2);
+      R(c, steel, x + 14, y + 10, 5, h - 20); R(c, "#c9d1d9", x + 14, y + 10, 1, h - 20);
+      R(c, "#2b5d8f", x + 4, y - 6, w - 8, 18); R(c, "#3b78b4", x + 4, y - 6, w - 8, 3); R(c, "#17314c", x + 6, y + 8, w - 12, 2);
+      R(c, steelD, x + 10, y + 12, 6, 6); R(c, "#e4e8ec", x + 12, y + 18, 2, 6);
+      R(c, steel, x + 2, y + 30, w - 4, 4); R(c, "#c9d1d9", x + 2, y + 30, w - 4, 1);
+      R(c, "#1c1c1c", x + w - 6, y + 10, 5, 1); R(c, red, x + w - 3, y + 9, 3, 3); R(c, "#d33", x + 5, y - 2, 4, 3);
+    } else if (m.tool === "scroll_saw") {         // 2x1: low C-arm on a stand
+      R(c, "#4a4f57", x + 10, y + 18, 6, h - 18); R(c, "#4a4f57", x + w - 16, y + 18, 6, h - 18);
+      R(c, "#a8781e", x + 6, y + 10, w - 12, 10); R(c, "#c8962a", x + 6, y + 10, w - 12, 2);
+      R(c, "#c8962a", x + 6, y - 8, w - 14, 5); R(c, "#c8962a", x + w - 14, y - 8, 6, 20); R(c, "#e6b850", x + 6, y - 8, w - 14, 1);
+      R(c, "#e4e8ec", x + 12, y - 3, 1, 15); R(c, steel, x + 4, y + 8, 20, 3); R(c, "#c9d1d9", x + 4, y + 8, 20, 1); R(c, "#d33", x + w - 12, y + 14, 4, 3);
+    } else if (m.tool === "belt_sander") {        // 2x2: upright belt plus a big disc on a cabinet
+      R(c, "#4a4f57", x + 4, y + 34, w - 8, h - 36); R(c, "#5a6068", x + 4, y + 34, w - 8, 3);
+      R(c, steelD, x + 6, y + 2, 18, 34); R(c, "#a0522d", x + 8, y + 4, 14, 30); for (let i = 6; i < 34; i += 3) R(c, "#7a3e22", x + 9, y + i, 12, 1);
+      blob(c, steelD, x + 44, y + 20, 15, 15, 2); blob(c, "#b5653a", x + 44, y + 20, 13, 13, 2); R(c, "#1c1c1c", x + 43, y + 19, 3, 3);
+      R(c, steel, x + 28, y + 34, 32, 4); R(c, "#c9d1d9", x + 28, y + 34, 32, 1); R(c, "#d33", x + 8, y + 44, 6, 5);
+    } else if (m.tool === "router_table") {       // 2x1: cream top, fence, red cabinet
+      R(c, "#4a4f57", x + 6, y + 18, 4, h - 18); R(c, "#4a4f57", x + w - 10, y + 18, 4, h - 18);
+      R(c, "#7a5232", x + 8, y + 12, w - 16, 14); R(c, "#d33", x + w - 18, y + 16, 5, 5);
+      R(c, "#d8c8a0", x, y + 4, w, 9); R(c, "#f0e6c8", x, y + 4, w, 2); R(c, steelD, x + 6, y - 4, w - 12, 8); R(c, steel, x + 6, y - 4, w - 12, 2);
+      R(c, "#1c1c1c", x + w / 2 - 3, y - 4, 6, 8); R(c, "#e4e8ec", x + w / 2 - 1, y + 6, 3, 3);
+    } else if (m.tool === "wood_lathe") {         // 3x1: long bed with head and tail stock and a blank between
+      R(c, "#4a4f57", x + 8, y + 18, 8, h - 18); R(c, "#4a4f57", x + w - 16, y + 18, 8, h - 18);
+      R(c, steelD, x + 2, y + 12, w - 4, 7); R(c, steel, x + 2, y + 12, w - 4, 2);
+      R(c, "#3d4a42", x + 2, y - 10, 22, 22); R(c, "#566853", x + 2, y - 10, 22, 3); R(c, steel, x + 24, y - 2, 4, 6);
+      R(c, "#3d4a42", x + w - 20, y - 4, 16, 16); R(c, steel, x + w - 26, y, 6, 4);
+      R(c, "#c8a070", x + 28, y - 5, w - 56, 14); R(c, "#e0bf8a", x + 28, y - 5, w - 56, 3); R(c, "#9a6d3a", x + 44, y - 5, 2, 14); R(c, "#9a6d3a", x + 60, y - 5, 2, 14);
+      R(c, "#2a2a2a", x + 40, y + 10, 18, 3); R(c, "#d33", x + 6, y - 6, 4, 4);
     }
   }
 

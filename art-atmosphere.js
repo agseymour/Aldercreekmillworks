@@ -260,14 +260,17 @@ ACM.Atmos = (function () {
       const a = val(xi, yi) + (val(xi + 1, yi) - val(xi, yi)) * sx, b = val(xi, yi + 1) + (val(xi + 1, yi + 1) - val(xi, yi + 1)) * sx;
       return a + (b - a) * sy;
     };
-    const P = 96;   // 96 cells of 4px = 384px tile
+    // 192 samples across a 384px tile (2px each, drawn at 2x = 4px steps), six levels with ordered dithering
+    // between them, so cloud shadows and fog drift as soft shapes rather than obvious squares
+    const P = 192, BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     noiseCv = mk(P, P);
     const x = noiseCv.getContext("2d"), img = x.createImageData(P, P);
     for (let yy = 0; yy < P; yy++) for (let xx = 0; xx < P; xx++) {
       const u = (xx / P) * N, v = (yy / P) * N;
-      let n = smooth(u / 4, v / 4) * 0.6 + smooth(u / 2, v / 2) * 0.3 + smooth(u, v) * 0.1;
-      n = Math.max(0, Math.min(1, (n - 0.45) * 3.2));
-      img.data[(yy * P + xx) * 4 + 3] = Math.round(Math.round(n * 4) / 4 * 255);   // 4 stepped levels: pixel-art edges
+      let n = smooth(u / 4, v / 4) * 0.55 + smooth(u / 2, v / 2) * 0.3 + smooth(u, v) * 0.15;
+      n = Math.max(0, Math.min(1, (n - 0.42) * 2.6));
+      const lv = n * 6 + (BY[(yy & 3) * 4 + (xx & 3)] / 16 - 0.5);
+      img.data[(yy * P + xx) * 4 + 3] = Math.round(Math.max(0, Math.min(6, Math.round(lv))) / 6 * 255);
     }
     x.putImageData(img, 0, 0);
     return noiseCv;
@@ -276,7 +279,7 @@ ACM.Atmos = (function () {
   function pattern(ctx, col) {
     const k = col;
     if (patCache[k]) return patCache[k];
-    const n = noise(), big = mk(n.width * 4, n.height * 4), x = big.getContext("2d");
+    const n = noise(), big = mk(n.width * 2, n.height * 2), x = big.getContext("2d");
     x.drawImage(n, 0, 0, big.width, big.height); x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, big.width, big.height);
     return (patCache[k] = ctx.createPattern(big, "repeat"));
   }

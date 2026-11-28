@@ -134,6 +134,24 @@ ACM.PROJECTS = [
     }
   },
 
+  {
+    id: "side_1_campsign",
+    title: "Blomidon Campground Welcome Sign",
+    client: "Ranger MacLeod (Parks)",
+    tier: 1,
+    desc: "A cedar welcome sign for the campground gate, with a curved top cut on the jigsaw and screwed-on letters.",
+    lumberReq: { allowedIds: ["cedar_s4s", "pine_s4s", "spf_s4s"], preferredId: "cedar_s4s", units: 2 },
+    precisionDenom: 8,
+    cuts: [
+      { part: "Arched Sign Board", target: 20.625, display: "20 5/8\"" },
+      { part: "Mounting Cleat", target: 13.375, display: "13 3/8\"" }
+    ],
+    workflow: ["tape_measure", "framing_square", "jigsaw", "cordless_drill", "screwdriver"],
+    requiresPilotHole: true,
+    basePay: 120,
+    starGain: 0.35
+  },
+
   // --- TIER 2 COMMISSIONS ---
   {
     id: "side_2_frames",
@@ -200,6 +218,41 @@ ACM.PROJECTS = [
         note: "Fast cash in the register, though Clara notices minor fuzz on the birch edges."
       }
     }
+  },
+
+  {
+    id: "side_2_toys",
+    title: "Tide-Pool Puzzle & Toy Set",
+    client: "Dr. Alverez (Schoolhouse)",
+    tier: 2,
+    desc: "Scroll-sawn crab, starfish and periwinkle puzzles for the classroom, with axle holes bored on the drill press and every edge sanded child-safe.",
+    lumberReq: { allowedIds: ["poplar_s4s", "birch_ply", "pine_s4s"], preferredId: "birch_ply", units: 2 },
+    precisionDenom: 16,
+    cuts: [
+      { part: "Puzzle Tray", target: 11.8125, display: "11 13/16\"" },
+      { part: "Toy Truck Body", target: 6.4375, display: "6 7/16\"" }
+    ],
+    workflow: ["tape_measure", "scroll_saw", "drill_press", "belt_sander"],
+    requiresPilotHole: false,
+    basePay: 170,
+    starGain: 0.35
+  },
+  {
+    id: "side_2_woodshed",
+    title: "Orchard Woodshed Rebuild",
+    client: "Mrs. Gable (Orchard Neighbor)",
+    tier: 2,
+    desc: "Cut out the rotten framing with the reciprocating saw, break down new boards with the circular saw and nail on fresh siding with the brad nailer.",
+    lumberReq: { allowedIds: ["spf_s4s", "pine_s4s", "cedar_s4s"], preferredId: "spf_s4s", units: 4 },
+    precisionDenom: 16,
+    cuts: [
+      { part: "Replacement Stud", target: 46.5625, display: "46 9/16\"" },
+      { part: "Siding Board", target: 35.1875, display: "35 3/16\"" }
+    ],
+    workflow: ["tape_measure", "framing_square", "recip_saw", "circular_saw", "brad_nailer"],
+    requiresPilotHole: false,
+    basePay: 210,
+    starGain: 0.4
   },
 
   // --- TIER 3 COMMISSIONS ---
@@ -288,6 +341,24 @@ ACM.PROJECTS = [
     basePay: 520,
     starGain: 0.5
   },
+  {
+    id: "side_3_pantry",
+    title: "Raised-Panel Pantry Doors",
+    client: "Clara (Harbor Café)",
+    tier: 3,
+    desc: "Two cherry pantry doors for the café kitchen: rails and stiles milled square, panels raised on the router table and edges rounded with the plunge router.",
+    lumberReq: { allowedIds: ["cherry_rough", "hard_maple_rough"], preferredId: "cherry_rough", units: 4 },
+    precisionDenom: 16,
+    cuts: [
+      { part: "Door Stile", target: 29.6875, display: "29 11/16\"" },
+      { part: "Raised Panel", target: 10.3125, display: "10 5/16\"" }
+    ],
+    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "router_table", "hand_router", "screwdriver"],
+    requiresPilotHole: true,
+    basePay: 410,
+    starGain: 0.45
+  },
+
   // --- TIER 4 COMMISSIONS ---
   {
     id: "side_4_rocker",
@@ -354,6 +425,24 @@ ACM.PROJECTS = [
         note: "Your bank account swells, though the Historical Society grumbles about the delay."
       }
     }
+  },
+
+  {
+    id: "side_4_bowls",
+    title: "Turned Maple Salad Bowls",
+    client: "Mateo (Village Grocer)",
+    tier: 4,
+    desc: "A nesting set of maple salad bowls for Mateo's market stall: blanks rounded on the band saw, turned on the lathe and sanded silky smooth.",
+    lumberReq: { allowedIds: ["hard_maple_rough", "figured_maple_rough", "cherry_rough"], preferredId: "hard_maple_rough", units: 3 },
+    precisionDenom: 32,
+    cuts: [
+      { part: "Large Bowl Blank", target: 11.28125, display: "11 9/32\"" },
+      { part: "Small Bowl Blank", target: 7.59375, display: "7 19/32\"" }
+    ],
+    workflow: ["tape_measure", "band_saw", "wood_lathe", "belt_sander"],
+    requiresPilotHole: false,
+    basePay: 520,
+    starGain: 0.45
   },
 
   // --- TIER 5 COMMISSION ---

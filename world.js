@@ -624,6 +624,10 @@ ACM.World = (function () {
       return null;
     }
     const day = (curState.dayCount || 1) * 7919;
+    for (let i = 0; i < M.machines.length; i++) {
+      const m = M.machines[i];
+      if ((curState.ownedTools || []).includes(m.tool) && inRect(tx, ty, m) && handlers.isSecret("machine", m.tool)) return { kind: m.tool, obj: m, index: 200 + i, seed: day, building: "machine" };
+    }
     for (let i = 0; i < M.props.length; i++) {
       const p = M.props[i];
       if (p.tx === tx && p.ty === ty && handlers.isSecret("outdoor", p.kind)) return { kind: p.kind, obj: p, index: i, seed: day, building: "outdoor" };
@@ -635,7 +639,7 @@ ACM.World = (function () {
     return null;
   }
   /* measuring spots only come alive with the matching tool in hand (tape measure or framing square);
-     with the eyeballs, or anything else, they stay quiet so the player isn't always measuring */
+     with empty hands, or anything else, they stay quiet so the player isn't always measuring */
   function measureToolFor(s) {
     const m = (ACM.MEASURE || []).find((x) => "measure:" + x.id === s.id);
     return m && m.kind === "tape" ? "tool:tape_measure" : "tool:framing_square";

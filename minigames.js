@@ -1,6 +1,8 @@
 window.ACM = window.ACM || {};
 
 ACM.Minigames = (function () {
+  // layout and fastening tools are used at the layout and assembly steps; everything else in a workflow is a shop operation
+  const BENCH_ONLY = ["tape_measure", "framing_square", "hammer", "screwdriver", "cordless_drill"];
   // Unbiased Fisher-Yates shuffle (returns a new array).
   function shuffled(arr) {
     const a = arr.slice();
@@ -271,12 +273,10 @@ ACM.Minigames = (function () {
       return;
     }
 
-    const millingTools = job.workflow.filter((tid) =>
-      ["jointer", "planer", "table_saw", "mitre_saw", "crosscut_saw", "back_saw", "band_saw", "japanese_back_saw"].includes(tid)
-    );
+    const millingTools = job.workflow.filter((tid) => !BENCH_ONLY.includes(tid));
 
     let html = `
-      <p><strong>Step 2 — Milling & Sawing Operations</strong> (${lumberObj.name})</p>
+      <p><strong>Step 2 — Shop Operations</strong> (${lumberObj.name})</p>
       <p class="item-meta">Execute the machines/saws in proper production sequence. Remember: rough lumber must be flattened on the <strong>Jointer</strong> before the <strong>Planer</strong>!</p>
       <div class="workflow-steps">
         ${millingTools
@@ -374,7 +374,7 @@ ACM.Minigames = (function () {
         game.spendWork(25, 3);
         ACM.Game.playTone(440, 0.12);
         game.updateHUD();
-        openLayoutBench(game);
+        if (ACM.ShopFX) ACM.ShopFX.use(tid, () => openLayoutBench(game)); else openLayoutBench(game);
       };
     });
   }
@@ -515,9 +515,7 @@ ACM.Minigames = (function () {
     }
 
     const prog = game.state.jobProgress;
-    const millingTools = job.workflow.filter((tid) =>
-      ["jointer", "planer", "table_saw", "mitre_saw", "crosscut_saw", "back_saw", "band_saw", "japanese_back_saw"].includes(tid)
-    );
+    const millingTools = job.workflow.filter((tid) => !BENCH_ONLY.includes(tid));
 
     if (!prog.lumberAssigned || prog.cutIndex < job.cuts.length || !millingTools.every((tid) => prog.completedTools.includes(tid))) {
       game.openModal("Assembly & Finishing Table", `<p>Your parts aren't ready for assembly yet! Complete all layout measurements and sawing steps at the <strong>Layout & Milling Bench</strong> first.</p>`);
@@ -585,7 +583,7 @@ ACM.Minigames = (function () {
         game.toast("CRACK! Driving screws without pilot holes split a board (-$20 replacement stock).", "bad");
       }
       const kinds = [];
-      if (job.workflow.includes("hammer")) kinds.push("nail");
+      if (job.workflow.includes("hammer") || job.workflow.includes("brad_nailer")) kinds.push("nail");
       if (job.workflow.includes("screwdriver") || job.workflow.includes("cordless_drill")) kinds.push("screw");
       if (!kinds.length) kinds.push("nail");
       fastenGame(game, kinds, (f) => {
@@ -602,7 +600,11 @@ ACM.Minigames = (function () {
 
     const deliverBtn = document.getElementById("btn-deliver-job");
     if (deliverBtn) {
-      deliverBtn.onclick = () => game.completeActiveProject();
+      deliverBtn.onclick = () => {
+        const job = game.getActiveProject();
+        if (ACM.ShopFX && job) ACM.ShopFX.fabricate(job, () => game.completeActiveProject());
+        else game.completeActiveProject();
+      };
     }
   }
 

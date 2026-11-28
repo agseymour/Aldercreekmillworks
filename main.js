@@ -76,7 +76,7 @@ ACM.Game = (function () {
     sawdustHazard: 0,
     safetyIncidents: 0,
     legacyTitle: "Apprentice Woodworker",
-    ownedTools: ["eyeballs", "tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"],
+    ownedTools: ["tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"],
     toolDurability: { crosscut_saw: 18 },
     lumberStock: { pine_s4s: 3 },
     saplingBag: { sapling_pine: 2 },
@@ -84,7 +84,7 @@ ACM.Game = (function () {
     treeFormat: 2,
     selectedSapling: null,
     slots: [],
-    sel: 0,
+    sel: -1,      // -1 = nothing in hand (just looking)
     answeredQuestions: [],
     completedProjectIds: [],
     timeMin: 445,          // a new game starts at 7:25 AM: the walk to Seymour's shop takes ~10 game minutes, and it opens at 7:30
@@ -245,7 +245,7 @@ ACM.Game = (function () {
 
   function openModal(title, bodyHtml) {
     if (ACM.World && ACM.World.clearKeys) ACM.World.clearKeys();
-    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf");
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "rumble", "rumble-hard");
     document.getElementById("modal-title").textContent = title;
     document.getElementById("modal-body").innerHTML = bodyHtml;
     document.getElementById("modal-overlay").classList.remove("hidden");
@@ -254,7 +254,7 @@ ACM.Game = (function () {
 
   function closeModal() {
     document.getElementById("modal-overlay").classList.add("hidden");
-    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf");
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "rumble", "rumble-hard");
     if (ACM.Calculator) ACM.Calculator.hide();
     if (ACM.World) {
       if (ACM.World.clearKeys) ACM.World.clearKeys();
@@ -288,6 +288,7 @@ ACM.Game = (function () {
             <span class="tag">Tier ${tool.tier}★</span> <span class="tag">${tool.category.toUpperCase()}</span>
             <p class="item-meta" style="margin-top:4px;">${tool.desc}</p>
             <p class="item-meta" style="color:#78350f; margin-top:3px;"><em>${tool.curriculumNote}</em></p>
+            ${ACM.ShopFX ? `<button class="btn-wood btn-sm learn-tool-btn" data-tid="${tool.id}" style="margin-top:4px;">🔍 Learn about it</button>` : ""}
           </div>
           <div>
             ${owned
@@ -336,6 +337,10 @@ ACM.Game = (function () {
         toast(`Seymour: 'Pleasure doing business! Enjoy the ${tool.name}.'`, "good");
         openToolShop();
       };
+    });
+
+    document.querySelectorAll(".learn-tool-btn").forEach((btn) => {
+      btn.onclick = () => ACM.ShopFX.inspect(btn.dataset.tid, ACM.Game, openToolShop);
     });
 
     document.querySelectorAll(".sharpen-btn").forEach((btn) => {
@@ -998,7 +1003,8 @@ ACM.Game = (function () {
       logEvent("mill", { type, paid });
       tutDone("rack");
       updateHUD();
-      openLumberRack(`Milled 1 ${L.name} log into ${ACM.LOG_BOARDS} ${lumberDef(L.lumberId).unitLabel} of ${lumberDef(L.lumberId).name}.`);
+      const milledMsg = `Milled 1 ${L.name} log into ${ACM.LOG_BOARDS} ${lumberDef(L.lumberId).unitLabel} of ${lumberDef(L.lumberId).name}.`;
+      if (!paid && ACM.ShopFX) ACM.ShopFX.mill(() => openLumberRack(milledMsg)); else openLumberRack(milledMsg);
     } else if (act === "board-sell") {
       const l = lumberDef(el.dataset.id);
       if (!l || (state.lumberStock[l.id] || 0) < 1) return;
@@ -1497,11 +1503,6 @@ ACM.Game = (function () {
       if (i < 0) { state.slots.push(...new Array(12).fill(null)); i = state.slots.length - 12; }
       state.slots[i] = k;
     });
-    if (!state.eyesFirst && items.has("tool:eyeballs")) {
-      const at = state.slots.indexOf("tool:eyeballs");
-      if (at > 0) { state.slots.splice(at, 1); state.slots.splice(0, 0, "tool:eyeballs"); }
-      state.eyesFirst = true; state.sel = 0;
-    }
     return items;
   }
 
@@ -1537,17 +1538,20 @@ ACM.Game = (function () {
     const info = document.getElementById("info-bar");
     const key = hoverKey || state.slots[state.sel];
     const it = key ? items.get(key) : null;
+    if (!hoverKey && state.sel < 0) { info.innerHTML = `<span style="color:#e8d9b0;">👀 Nothing in hand: just looking. Face something and press <strong>E</strong> for a closer look. Pick a slot to hold a tool; press it again (or X) to put it away.</span>`; return; }
     info.innerHTML = it ? `${infoText(items, key)}${it.extra ? " · " + escapeHtml(it.extra) : ""} <span class="item-meta" style="color:#d9c08a;">— ${escapeHtml(String(it.desc || "").split(". ")[0].slice(0, 100))}</span>` : `<span style="color:#b9a47a;">Empty slot. Number keys 1–0, - and = pick a slot; ← → or Q or the mouse wheel cycle.</span>`;
   }
   function renderPlantBar() { renderHotbar(); }
 
-  function selectSlot(i) {
-    state.sel = ((i % 12) + 12) % 12;
+  function selectSlot(i, toggle) {
+    const n = ((i % 12) + 12) % 12;
+    state.sel = toggle && n === state.sel ? -1 : n;      // press the selected slot again to put it away
     hoverKey = null;
     renderHotbar();
     if (ACM.Audio) ACM.Audio.sfx("click");
   }
-  function cycleSapling() { selectSlot(state.sel + 1); }
+  function cycleSapling() { selectSlot(state.sel < 0 ? 0 : state.sel + 1); }
+  function emptyHands() { state.sel = -1; hoverKey = null; renderHotbar(); if (ACM.Audio) ACM.Audio.sfx("click"); }
 
   function useSelected() {
     const key = state.slots[state.sel];
@@ -1596,7 +1600,7 @@ ACM.Game = (function () {
     if (key.indexOf("food:") === 0) { eatFood(key.slice(5)); drawInvGrid(); return; }
     if (key.indexOf("prod:") === 0) { const it = invItems().get(key); toast(it ? `${it.name}: ${it.desc}` : "Take it to the person who asked for it.", ""); return; }
     if (key.indexOf("tool:") === 0 || key.indexOf("sapling:") === 0) {
-      if (i >= 12) { const t = state.slots[state.sel]; state.slots[state.sel] = key; state.slots[i] = t; i = state.sel; }
+      if (i >= 12) { let h = state.sel; if (h < 0) { h = state.slots.slice(0, 12).indexOf(null); if (h < 0) h = 0; } const t = state.slots[h]; state.slots[h] = key; state.slots[i] = t; i = h; }
       selectSlot(i); invHeld = null; drawInvGrid();
       const it = invItems().get(key);
       toast(`Equipped: ${it ? it.name : key}`, "good");
@@ -1652,7 +1656,7 @@ ACM.Game = (function () {
     openModal("Controls", `<table class="ctl-table"><tbody>
       <tr><td>${k("W")}${k("A")}${k("S")}${k("D")}</td><td>Move (or click the ground to walk there; hold ${k("Shift")} to hurry)</td></tr>
       <tr><td>${k("E")}</td><td>Interact: talk, enter a door, pick forage, fell a tree (hold to keep chopping), plant, use a station</td></tr>
-      <tr><td>👀</td><td>Hold your <strong>Eyeballs</strong> (slot 1) to look around. Select the tape measure or framing square to find things to measure.</td></tr>
+      <tr><td>👀 ${k("X")}</td><td>Nothing in hand: just look around (press a slot's key again, or X, to put a tool away). Hold the tape measure or framing square to find things to measure.</td></tr>
       <tr><td>${k("1")}–${k("0")} ${k("-")} ${k("=")}</td><td>Pick a hotbar slot (the bar under the map)</td></tr>
       <tr><td>${k("←")}${k("→")} ${k("Q")} wheel</td><td>Cycle the selected hotbar slot</td></tr>
       <tr><td>${k("F")}</td><td>Eat the selected food (or a snack from your pack)</td></tr>
@@ -2070,7 +2074,7 @@ ACM.Game = (function () {
     if (!state.logs) state.logs = {};
     if (!state.pantry) state.pantry = {};
     if (!Array.isArray(state.slots)) state.slots = [];
-    if (typeof state.sel !== "number") state.sel = 0;
+    if (typeof state.sel !== "number") state.sel = -1;
     if (!state.forageTaken) state.forageTaken = {};
     if (!state.rel) state.rel = {};
     if (!state.stats) state.stats = {};
@@ -2094,9 +2098,13 @@ ACM.Game = (function () {
     if (typeof state.dayCount !== "number") state.dayCount = 1;
     if (!state.season) state.season = "Spring";
     if (!state.weather) state.weather = "Sunny";
-    ["eyeballs", "tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"].forEach((tid) => {
+    ["tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"].forEach((tid) => {
       if (!state.ownedTools.includes(tid)) state.ownedTools.push(tid);
     });
+    // the short-lived "eyeballs" item is gone: hands are simply empty by default now
+    state.ownedTools = state.ownedTools.filter((t) => t !== "eyeballs");
+    if (Array.isArray(state.slots)) state.slots = state.slots.map((k) => (k === "tool:eyeballs" ? null : k));
+    if (!state.handsFree) { state.handsFree = true; state.sel = -1; }
   }
 
   function checkMissingModules() {
@@ -2433,9 +2441,10 @@ ACM.Game = (function () {
       if (e.repeat) return;
       const lk = k.toLowerCase();
       const idx = SLOT_KEYS.indexOf(lk);
-      if (idx >= 0) selectSlot(idx);
-      else if (k === "ArrowLeft") { e.preventDefault(); selectSlot(state.sel - 1); }
-      else if (k === "ArrowRight") { e.preventDefault(); selectSlot(state.sel + 1); }
+      if (idx >= 0) selectSlot(idx, true);
+      else if (lk === "x") emptyHands();
+      else if (k === "ArrowLeft") { e.preventDefault(); selectSlot(state.sel < 0 ? 11 : state.sel - 1); }
+      else if (k === "ArrowRight") { e.preventDefault(); selectSlot(state.sel < 0 ? 0 : state.sel + 1); }
       else if (lk === "f") useSelected();
       else if (lk === "i" || k === "Tab") { e.preventDefault(); openInventoryModal("items"); }
       else if (lk === "h") openControls();
