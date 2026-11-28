@@ -4,12 +4,11 @@ window.ACM = window.ACM || {};
  * ACM.Icons: original 32x32 pixel-art item icons, drawn in code (no image files).
  * Item keys: tool:<id>, board:<lumberId>, log:<type>, sapling:<id>, food:<id>.
  * get(key) returns a cached 32x32 canvas; scale it with image-rendering: pixelated.
- * Every icon is drawn flat, then given a dark 1px outline automatically.
+ * Every icon is drawn flat, then finished automatically (shared light, hue-shifted shading, rim and tinted outline).
  */
 ACM.Icons = (function () {
   const SIZE = 32;
   const cache = {};
-  const OUT = "#2b1d12";
   const WOODS = { pine: "#dcb678", cedar: "#c97a4c", birch: "#eadcb4", oak: "#b38b52", maple: "#d8b57e", cherry: "#a85a3c", walnut: "#5e3d28", poplar: "#cbc48c", spf: "#dac48c", reclaimed: "#8c7b62", ply: "#e3c98f" };
   const STEEL = "#aeb8c2", STEELD = "#6e7780", STEELL = "#e4eaf0", WOOD = "#a8743f", RED = "#c0392b", YEL = "#e2b04a", BLUE = "#4a6a8a", GREEN = "#2e9b6a", DARK = "#2a2a2a", CLEAR = "#cfe9f5";
   const shade = (hex, f) => {
@@ -182,6 +181,58 @@ ACM.Icons = (function () {
     chowder_can: () => { B(6, 4, 20, 25, "#b9c2cb"); P(STEELD, 6, 4, 20, 2); P(STEELD, 6, 27, 20, 2); B(6, 10, 20, 12, "#2f7d6d"); P("#f2ead3", 10, 13, 12, 5); P("#2f7d6d", 12, 15, 8, 1); P("#f2ead3", 9, 20, 14, 1); P("#fff", 8, 5, 1, 22); P("#e8eef3", 12, 1, 2, 2); P("#e8eef3", 17, 0, 2, 3); }
   };
 
+  /* Finishing pass shared by every icon, matching the world art: a gentle top-left light across the item,
+     hue-shifted shadows and highlights, a lit rim on the upper-left edge, a shaded lower-right edge, and a
+     1px outline tinted from the neighbouring colour instead of one flat brown. */
+  function finish(raw) {
+    const S = SIZE, out = document.createElement("canvas"); out.width = S; out.height = S;
+    const oc = out.getContext("2d");
+    let src;
+    try { src = c.getImageData(0, 0, S, S); } catch (e) { oc.drawImage(raw, 0, 0); return out; }
+    const d = src.data, o = oc.createImageData(S, S), q = o.data;
+    const op = (x, y) => x >= 0 && y >= 0 && x < S && y < S && d[(y * S + x) * 4 + 3] > 128;
+    let x0 = S, y0 = S, x1 = 0, y1 = 0;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (op(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const cl = (v) => Math.max(0, Math.min(255, Math.round(v)));
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4, a = d[i + 3];
+      if (!a) continue;
+      let r = d[i], g = d[i + 1], b = d[i + 2];
+      if (a > 128) {
+        const u = (x - x0) / Math.max(1, x1 - x0), v = (y - y0) / Math.max(1, y1 - y0), lf = 1.14 - (u + v) * 0.14;
+        r *= lf; g *= lf; b *= lf;
+        // inner bevels: where one colour region meets another, its upper-left edge catches light, its lower-right edge falls into shade
+        const same = (xx, yy) => { if (!op(xx, yy)) return true; const j = (yy * S + xx) * 4; return Math.abs(d[j] - d[i]) + Math.abs(d[j + 1] - d[i + 1]) + Math.abs(d[j + 2] - d[i + 2]) < 24; };
+        if (!same(x, y - 1) || !same(x - 1, y)) { r *= 1.1; g *= 1.1; b *= 1.08; }
+        else if (!same(x, y + 1) || !same(x + 1, y)) { r *= 0.9; g *= 0.9; b *= 0.93; }
+        else if (same(x + 1, y) && same(x - 1, y) && same(x, y + 1) && same(x, y - 1)) {
+          // faint material texture on flat areas
+          const n = ((x * 7 + y * 13) % 5 === 0) ? 0.95 : ((x * 3 + y * 5) % 11 === 0) ? 1.05 : 1;
+          r *= n; g *= n; b *= n;
+        }
+        const L = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        const m = (0.299 * r + 0.587 * g + 0.114 * b);
+        r = m + (r - m) * 1.12; g = m + (g - m) * 1.12; b = m + (b - m) * 1.12;          // a touch more colour
+        if (L < 0.42) { const k = (0.42 - L) * 0.55; r += (30 - r) * k; g += (34 - g) * k; b += (74 - b) * k; }
+        if (L > 0.68) { const k = (L - 0.68) * 0.45; r += (255 - r) * k; g += (246 - g) * k; b += (214 - b) * k; }
+        if (!op(x, y - 1) || !op(x - 1, y)) { r += (255 - r) * 0.2; g += (248 - g) * 0.2; b += (222 - b) * 0.2; }
+        else if (!op(x, y + 1) || !op(x + 1, y)) { r *= 0.84; g *= 0.84; b *= 0.88; }
+      }
+      q[i] = cl(r); q[i + 1] = cl(g); q[i + 2] = cl(b); q[i + 3] = a;
+    }
+    // outline in a darkened version of whatever it borders
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      if (op(x, y)) continue;
+      let n = -1;
+      for (const [dx, dy] of [[0, 1], [0, -1], [-1, 0], [1, 0]]) if (op(x + dx, y + dy)) { n = ((y + dy) * S + x + dx) * 4; break; }
+      if (n < 0) continue;
+      const i = (y * S + x) * 4;
+      q[i] = cl(d[n] * 0.28 + 18); q[i + 1] = cl(d[n + 1] * 0.24 + 11); q[i + 2] = cl(d[n + 2] * 0.24 + 8); q[i + 3] = 255;
+    }
+    oc.putImageData(o, 0, 0);
+    return out;
+  }
+
   function get(key) {
     if (cache[key]) return cache[key];
     const raw = document.createElement("canvas"); raw.width = SIZE; raw.height = SIZE;
@@ -193,15 +244,7 @@ ACM.Icons = (function () {
     else if (kind === "sapling") sapling(id);
     else if (kind === "prod") parcel();
     else (FOOD[id] || FOOD.hardtack)();
-    // 1px outline
-    const sil = document.createElement("canvas"); sil.width = SIZE; sil.height = SIZE;
-    const sc = sil.getContext("2d"); sc.imageSmoothingEnabled = false;
-    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dx, dy]) => sc.drawImage(raw, dx, dy));
-    sc.globalCompositeOperation = "source-in"; sc.fillStyle = OUT; sc.fillRect(0, 0, SIZE, SIZE);
-    const out = document.createElement("canvas"); out.width = SIZE; out.height = SIZE;
-    const oc = out.getContext("2d"); oc.imageSmoothingEnabled = false;
-    oc.drawImage(sil, 0, 0); oc.drawImage(raw, 0, 0);
-    return (cache[key] = out);
+    return (cache[key] = finish(raw));
   }
   return { get, SIZE };
 })();
