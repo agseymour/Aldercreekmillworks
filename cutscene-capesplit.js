@@ -169,25 +169,97 @@ ACM.CapeSplit = (function () {
     });
   }
 
-  /* the row boat, side view, with the player rowing: tones 0 hull dark, 1 hull, 2 hull light, 3 shirt, 4 shirt dark,
-     5 skin, 6 hair, 7 oar, 8 trousers. frame 0-3 = the stroke cycle */
+  /* Two figures in dark hooded cloaks (the player and the friend who brought them here), so no single
+     neighbour has to be drawn. Tones for both boat sprites:
+     0 hull dark, 1 hull, 2 hull light / rail, 3 cloak, 4 cloak shade, 5 shadow inside the hood, 6 cloak edge light, 7 oar */
+  function cloakSide(x, y, bx, by, s, face) {
+    // seated body, a little wider at the hem
+    const top = by - s(7);
+    if (y >= top && y < by) {
+      const grow = Math.round((y - top) * 0.2), x0 = bx - grow, x1 = bx + s(5) + grow;
+      if (x >= x0 && x < x1) return x === x0 ? 6 : x >= x1 - Math.max(1, s(1)) ? 4 : 3;
+    }
+    // the hood, peaked at the back, with a dark opening on the side the figure faces
+    const hcx = bx + s(2.5), hcy = by - s(8.3), rx = s(2.4) + 0.6, ry = s(2.4) + 0.6;
+    const dx = (x - hcx) / rx, dy = (y - hcy) / ry;
+    if (dx * dx + dy * dy <= 1) {
+      if (dx * face > 0.25 && dy > -0.2 && dy < 0.7) return 5;
+      return dx < -0.55 ? 6 : dx > 0.55 ? 4 : 3;
+    }
+    const peakX = Math.round(hcx - face * rx * 0.8), peakY = Math.round(hcy - ry);
+    if (x === peakX && (y === peakY || y === peakY - 1)) return 4;
+    return -1;
+  }
+
+  /* side view: rower amidships facing the stern, passenger at the stern facing forward. frame 0-3 = stroke */
   function makeBoat(frame, scale) {
     const L = Math.max(5, Math.round(26 * scale)), Hh = Math.max(3, Math.round(16 * scale)), pose = [0, 1, 2, 1][frame];
     return shape(L + 8, Hh + 4, (x, y) => {
       const s = (v) => Math.round(v * scale);
-      const lx = x - 4;
-      // hull: sheer line rises at bow (right) and stern (left)
-      const u = lx / L, sheer = s(10) - Math.round((Math.pow(Math.abs(u - 0.5) * 2, 2)) * s(2)), keel = s(15);
-      if (lx >= 0 && lx < L && y >= sheer && y <= keel - Math.round(Math.pow(Math.abs(u - 0.55) * 2, 3) * s(4))) return y === sheer ? 2 : y < sheer + Math.max(1, s(2)) ? 1 : 0;
-      if (scale < 0.35) return -1;
-      // rower seated amidships, leaning with the stroke
-      const bx = 4 + s(11) - pose * s(1), by = sheer;
-      if (x >= bx && x < bx + s(4) && y >= by - s(6) && y < by) return x < bx + s(2) ? 3 : 4;             // torso
-      if (x >= bx + s(1) && x < bx + s(4) && y >= by - s(9) && y < by - s(6)) return y < by - s(8) ? 6 : 5;   // head
-      if (x >= bx + s(3) && x < bx + s(7) && y >= by - s(2) && y < by - s(1)) return 8;                    // legs
-      // oar: from the hands down into the water, angle changes through the stroke
-      const ox0 = bx + s(4), oy0 = by - s(3), ang = [0.55, 0.9, 1.25, 0.9][frame], len = s(14);
-      for (let k = 0; k < len; k++) { const px = Math.round(ox0 - Math.cos(ang) * k), py = Math.round(oy0 + Math.sin(ang) * k * 0.7); if (px === x && py === y) return 7; }
+      const lx = x - 4, u = lx / L;
+      const sheer = s(10) - Math.round((Math.pow(Math.abs(u - 0.5) * 2, 2)) * s(2)), keel = s(15);
+      const inHull = lx >= 0 && lx < L && y >= sheer && y <= keel - Math.round(Math.pow(Math.abs(u - 0.55) * 2, 3) * s(4));
+      if (inHull) return y === sheer ? 2 : y < sheer + Math.max(1, s(2)) ? 1 : 0;
+      if (scale < 0.35) return (lx > L * 0.15 && lx < L * 0.7 && y >= sheer - Math.max(1, s(5)) && y < sheer) ? 4 : -1;
+      const by = s(10);
+      const pas = cloakSide(x, y, 4 + s(3), by, s, 1);                  // passenger at the stern
+      if (pas >= 0) return pas;
+      const bx = 4 + s(13) - pose * s(1);
+      const row = cloakSide(x, y, bx, by, s, -1);                       // rower, leaning with the stroke
+      if (row >= 0) return row;
+      // the oar runs from the rower's hands down into the water behind
+      const ox0 = bx + s(1), oy0 = by - s(4), ang = [0.55, 0.9, 1.25, 0.9][frame], len = s(14);
+      for (let k = 0; k < len; k++) { const qx = Math.round(ox0 + Math.cos(ang) * k), qy = Math.round(oy0 + Math.sin(ang) * k * 0.7); if (qx === x && qy === y) return 7; }
+      return -1;
+    });
+  }
+
+  /* stern view: the boat heading away from us. Flat transom nearest the camera, gunwales narrowing to the bow,
+     the passenger's hooded back in front, the rower beyond facing us, oars sweeping out to both sides. */
+  function makeBoatStern(frame, scale) {
+    const S = (v) => v * scale, w = Math.max(6, Math.round(S(24))), h = Math.max(5, Math.round(S(20))), cx = (w - 1) / 2;
+    const yB = S(18), yT = S(13), hb = S(5), ht = S(7.2), bowY = S(5);
+    const sweep = [-1, 0, 1, 0][frame], dip = [0, 1, 1, 0][frame];
+    const onLine = (x, y, x0, y0, x1, y1) => { const t = clamp(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1); return Math.hypot(x - (x0 + (x1 - x0) * t), y - (y0 + (y1 - y0) * t)) < Math.max(0.6, S(0.55)); };
+    return shape(w, h, (x, y) => {
+      const small = scale < 0.4;
+      // passenger nearest the camera: the back of a hood and a cloaked back above the transom
+      if (!small) {
+        const px0 = cx - S(1.9), pcy = S(9.4), prx = S(2.7) + 0.4, pry = S(2.4) + 0.4, pdx = (x - px0) / prx, pdy = (y - pcy) / pry;
+        if (pdx * pdx + pdy * pdy <= 1) return pdx < -0.5 ? 6 : pdx > 0.55 ? 4 : 3;
+        if (Math.abs(x - px0) < 0.6 && y >= pcy - pry - S(1) && y < pcy - pry) return 4;         // hood point
+        const bTop = S(11.3), bBot = S(14.5);
+        if (y >= bTop && y < bBot) { const half = S(3) + (y - bTop) * 0.35; if (Math.abs(x - px0) <= half) return x - px0 < -half + 1 ? 6 : x - px0 > half - 1.2 ? 4 : 3; }
+        // rower beyond and to one side, facing us: a hood with a shadowed face, shoulders
+        const rx0 = cx + S(2.2), rcy = S(4.4), rrx = S(2.2) + 0.4, rry = S(2) + 0.4, rdx = (x - rx0) / rrx, rdy = (y - rcy) / rry;
+        if (rdx * rdx + rdy * rdy <= 1) return (Math.abs(rdx) < 0.5 && rdy > -0.3) ? 5 : rdx < -0.45 ? 6 : rdx > 0.5 ? 4 : 3;
+        if (y >= S(6) && y < S(9.4) && Math.abs(x - rx0) <= S(2.6) + (y - S(6)) * 0.3) return x < rx0 - S(2) ? 6 : x > rx0 + S(1.8) ? 4 : 3;
+        // oars: from the rower's hands out over the gunwales to blades dipping in the water
+        for (const side of [-1, 1]) {
+          const hx = rx0 + side * S(2.2), hy = S(7.6), bx2 = cx + side * S(11 - sweep), by2 = S(10 + dip);
+          if (onLine(x, y, hx, hy, bx2, by2)) return 7;
+          if (Math.abs(x - bx2) <= S(0.9) && y >= by2 && y < by2 + S(1.6)) return 7;
+        }
+      } else {
+        if (Math.abs(x - cx) <= S(3) && y >= S(5) && y < S(13)) return 4;                     // two dark shapes, far away
+      }
+      // transom: a flat board, wider at the top, with plank seams
+      if (y >= yT && y <= yB) {
+        const half = hb + (ht - hb) * (yB - y) / (yB - yT);
+        if (Math.abs(x - cx) <= half) {
+          if (y - yT < 1) return 2;
+          if (Math.abs(x - cx) > half - 1) return 0;
+          return Math.floor((y - yT) / Math.max(1.5, S(1.8))) % 2 ? 1 : (x < cx ? 2 : 1);
+        }
+      }
+      // gunwales running forward to the bow, the dark hull inside them
+      if (y >= bowY && y < yT) {
+        const k = (y - bowY) / (yT - bowY), half = ht * Math.pow(k, 0.8);
+        if (Math.abs(x - cx) <= half + 0.5) {
+          if (Math.abs(x - cx) > half - 1) return x < cx ? 2 : 1;
+          return 0;
+        }
+      }
       return -1;
     });
   }
@@ -211,10 +283,24 @@ ACM.CapeSplit = (function () {
     const A = assets(), k = Math.round(scale * 20) + "_" + frame;
     return A.boats[k] || (A.boats[k] = makeBoat(frame, Math.round(scale * 20) / 20 * K));
   }
-  function boatCols(P, app) {
-    const shirt = hex((app && app.shirt) || "#a83232"), skin = hex((app && app.skin) || "#f3c69f"), hair = hex((app && app.hair) || "#3b2618");
+  function boatStern(scale, frame) {
+    const A = assets(), k = "s" + Math.round(scale * 24) + "_" + frame;
+    return A.boats[k] || (A.boats[k] = makeBoatStern(frame, Math.round(scale * 24) / 24 * K));
+  }
+  // the cloaks are dark, slightly purple wool; the hull is cedar. Both take on the evening light.
+  function boatCols(P) {
     const shade = (c, k) => lerpC(c, P.r0, k);
-    return [shade(hex("#6a4426"), 0.35), shade(hex("#a8743f"), 0.25), shade(hex("#d8a868"), 0.2), shade(shirt, 0.2), shade(shirt, 0.45), shade(skin, 0.25), shade(hair, 0.2), shade(hex("#c8a070"), 0.3), shade(hex("#30496a"), 0.3)];
+    return [shade(hex("#6a4426"), 0.35), shade(hex("#a8743f"), 0.25), shade(hex("#d8a868"), 0.2), shade(hex("#2c2838"), 0.15), shade(hex("#1a1622"), 0.15), hex("#0c0a10"), lerpC(hex("#4a4460"), P.rim, 0.25), shade(hex("#c8a070"), 0.3)];
+  }
+  // a V of wake spreading toward the camera behind a boat heading away
+  function wake(c, P, t, x, y, len, spread) {
+    for (let i = 1; i <= len; i++) {
+      const a = 1 - i / len;
+      if (a <= 0 || Math.sin(t * 5 + i * 0.7) < -0.4) continue;
+      c.fillStyle = css(P.fleck, (0.75 * a).toFixed(2));
+      const dx = i * spread;
+      R(c, x - dx - 1, y + i * 0.55, 2, 0.7); R(c, x + dx - 1, y + i * 0.55, 2, 0.7);
+    }
   }
 
   /* ------------------------------------------------------------------ drawing helpers (horizon etc. in design units) */
@@ -336,7 +422,7 @@ ACM.CapeSplit = (function () {
     }
     // the boat, bobbing
     const fr = Math.floor(t * 1.6) % 4, b = boat(1, fr), bob = Math.round(Math.sin(t * 2) * 1);
-    drawShape(c, b, 104, 92 + bob, boatCols(P, app));
+    drawShape(c, b, 104, 92 + bob, boatCols(P));
     c.fillStyle = css(P.fleck, 0.7); R(c, 100, 108 + bob, 6, 1); R(c, 92 - (Math.floor(t * 4) % 6), 109, 4, 1);  // wake
     // near bank: reeds and cattails rushing past in the foreground
     const scrollN = t * 34;
@@ -377,8 +463,11 @@ ACM.CapeSplit = (function () {
       R(c, Math.round(mx), my, 110 - k * 10, 2); R(c, Math.round(mx) + 140, my + 1, 80, 2);
     }
     gulls(c, P, t, 3, { x: 150, y: 34, rx: 50, ry: 8 });
-    const fr = Math.floor(t * 1.6) % 4, sc = 1 - open * 0.3, b = boat(sc, fr), bob = Math.round(Math.sin(t * 2) * 1);
-    drawShape(c, b, Math.round(110 + open * 10), 94 + bob - Math.round(open * 6), boatCols(P, app));
+    // heading away from us toward the cape: seen from the stern, getting smaller, a wake spreading behind
+    const fr = Math.floor(t * 1.6) % 4, sc = 1.05 - open * 0.35, b = boatStern(sc, fr), bob = Math.round(Math.sin(t * 2) * 1);
+    const bcx = 122 + open * 26, bty = 104 - open * 14 + bob, bw = b.w / K, bh = b.h / K;
+    wake(c, P, t, bcx, bty + bh * 0.9, 26, 0.55);
+    drawShape(c, b, Math.round(bcx - bw / 2), Math.round(bty), boatCols(P));
   }
 
   // 3. Cape Split, laid out like the photo: wedge stack, trailing stacks, the headland cliff on the right
@@ -406,7 +495,7 @@ ACM.CapeSplit = (function () {
     gulls(c, P, t, 5, { x: sx + 40, y: 34, rx: 30, ry: 6 });
     // the boat rows across in front of the stacks
     const bx = -20 + smooth(1, 20, lt) * 190, fr = Math.floor(t * 1.6) % 4, b = boat(0.62, fr), bob = Math.round(Math.sin(t * 2.2) * 1);
-    drawShape(c, b, Math.round(bx), 104 + bob, boatCols(P, app));
+    drawShape(c, b, Math.round(bx), 104 + bob, boatCols(P));
     c.fillStyle = css(P.fleck, 0.6); R(c, Math.round(bx) - 3, 116 + bob, 5, 1);
     // the headland cliff, closest to us
     const cx = Math.round(194 + pan * 1.0);
@@ -434,9 +523,12 @@ ACM.CapeSplit = (function () {
     drawShape(c, A.stackFar, 18, horizon - (A.stackFar.h / K) + 2, sil.map((cc) => lerpC(cc, P.wD, 0.5)), { reflect: true, base: horizon + 2, squash: 0.5, time: t });
     gulls(c, P, t, 2, { x: 90, y: 40, rx: 30, ry: 5 });
     // the boat shrinks toward the sun
-    const k = smooth(0, 16, lt), bx = 70 + k * (sunX - 82), by = 112 - k * 22, sc = 1 - k * 0.8;
-    const fr = Math.floor(t * 1.4) % 4, b = boat(sc, fr), dark = boatCols(P, app).map((cc) => lerpC(cc, P.r0, 0.55 + k * 0.4));
-    drawShape(c, b, Math.round(bx), Math.round(by), dark);
+    // the boat rows straight away from us into the sun: stern view, shrinking, its wake catching the light
+    const k = smooth(0, 16, lt), bcx = 112 + k * (sunX - 112), by = 116 - k * 26, sc = 1.1 - k * 0.9;
+    const fr = Math.floor(t * 1.4) % 4, b = boatStern(sc, fr), bw = b.w / K, bh = b.h / K;
+    const dark = boatCols(P).map((cc) => lerpC(cc, P.r0, 0.5 + k * 0.45));
+    wake(c, P, t, bcx, by + bh * 0.9, Math.round(34 * sc + 6), 0.6 * sc + 0.15);
+    drawShape(c, b, Math.round(bcx - bw / 2), Math.round(by), dark);
   }
 
   /* ------------------------------------------------------------------ timeline */
