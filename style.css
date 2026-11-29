@@ -959,3 +959,7 @@ body.fs #game-canvas { max-width: none; }
 #modal-box.rumble-hard { animation: rumble-hard 0.09s linear infinite; }
 @media (prefers-reduced-motion: reduce) { #modal-box.rumble, #modal-box.rumble-hard { animation: none; } }
 #modal-box.fx-locked #modal-close { visibility: hidden; }
+
+/* ---- short screens (Chromebooks): the canvas shrinks to leave room for the HUD and hotbar (see layout-fit.js) ---- */
+#game-canvas { width: auto; max-width: 100%; max-height: var(--canvas-max-h, 500px); }
+body.fs #game-canvas { max-height: none; width: 100%; }
