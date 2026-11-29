@@ -450,7 +450,19 @@ ACM.World = (function () {
         return;
       }
       if (n.hidden) placeNpc(n, base);
-      if (n.mode === "idle") {
+      if (phase === "evening") {
+        // the evening gathering in the town square: stay with the group, shuffle a step now and then, face your friends
+        if (!n.path.length && n.mode !== "route") {
+          if (--n.timer <= 0) {
+            const w = nearestWalkable(base.tx + Math.round(Math.random() * 2 - 1), base.ty + Math.round(Math.random() * 2 - 1), 1);
+            n.legs = w ? [w, { tx: base.tx, ty: base.ty }] : []; n.mode = "route"; n.timer = 400 + Math.floor(Math.random() * 600);
+          } else {
+            let best = null, bd = 1e9;
+            npcs.forEach((o) => { if (o !== n && !o.hidden) { const d = Math.hypot(o.px - n.px, o.py - n.py); if (d < bd) { bd = d; best = o; } } });
+            if (best && bd < 160) { const dx = best.px - n.px, dy = best.py - n.py; n.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up"; }
+          }
+        }
+      } else if (n.mode === "idle") {
         if (n.path.length) { /* still walking to a new post */ }
         else if (--n.timer <= 0) planRoute(n, base);
       }
@@ -458,7 +470,8 @@ ACM.World = (function () {
         if (n.legs.length) {
           const g = n.legs.shift(), path = findPath(n.tx, n.ty, g.tx, g.ty);
           if (path) n.path = path;
-        } else if (open && wi && Math.random() < 0.7) {
+        } else if (phase === "evening") { n.mode = "idle"; }
+        else if (open && wi && Math.random() < 0.7) {
           n.mode = "inside"; n.inside = true; n.hidden = true; n.timer = 900 + Math.floor(Math.random() * 1500);
           return;
         } else { n.mode = "idle"; n.timer = 160 + Math.floor(Math.random() * 360); }
@@ -833,12 +846,21 @@ ACM.World = (function () {
 
   // --- goal guide: resolves ACM.Game.goalTarget() to a point in the world (outdoors only) ---
   let goalPt = null, goalAt = -99;
+  /* the yellow arrows and mini-map pings: the current mission, plus everyone waiting on a finished piece
+     (deliveries always show, whatever the mission bar says) */
   function resolveGoal() {
     if (tick - goalAt < 20) return goalPt;
     goalAt = tick; goalPt = null;
     if (scene || !ACM.Game || !ACM.Game.goalTarget) return null;
-    const g = ACM.Game.goalTarget();
-    if (!g) return null;
+    const list = [], seen = new Set();
+    const addPt = (g) => { const pt = g && resolveOne(g); if (pt && !seen.has(Math.round(pt.x) + "," + Math.round(pt.y))) { seen.add(Math.round(pt.x) + "," + Math.round(pt.y)); list.push(pt); } };
+    (ACM.Game.deliveryTargets ? ACM.Game.deliveryTargets() : []).forEach(addPt);
+    addPt(ACM.Game.goalTarget());
+    goalPt = list.length ? list : null;
+    return goalPt;
+  }
+  function resolveOne(g) {
+    let goalPt = null;
     const door = (b) => ({ x: (b.doorX + 0.5) * T, y: (b.y + b.h) * T - 8, label: b.kind });
     if (g.npc) {
       const n = npcs.find((q) => q.id === g.npc);
@@ -1123,6 +1145,11 @@ ACM.World = (function () {
         ACM.ArtSprites.drawCharacter(ctx, n.px, n.py - 18, n.def.appearance, 1.3, fr, n.face, n.def.gear || {});
         const b = handlers.npcBubble && handlers.npcBubble(n.id);
         if (b) AW.drawNpcBubble(ctx, n.px, n.py - 52, tick, b);
+        // evening chatter in the square: neighbours take turns talking (little puffs beside their heads)
+        if (n.phase === "evening" && !n.walking && AW.drawChatPuff) {
+          const k = NPC_DEFS.indexOf(n.def), cyc = (tick + k * 173) % 520;
+          if (cyc < 150) AW.drawChatPuff(ctx, n.px + (n.face === "left" ? -14 : 14), n.py - 40, tick, n.face === "left" ? -1 : 1);
+        }
         break;
       }
       case "ghost": AW.drawGhost(ctx, e.x, e.y, tick); break;

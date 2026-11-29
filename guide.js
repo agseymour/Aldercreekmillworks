@@ -74,7 +74,7 @@ ACM.Guide = (function () {
     const s = S(); if (!ms) return null;
     const j = ms.job;
     switch (ms.key) {
-      case "tut:meet_seymour": return { from: "seymour", text: "Hi, Seymour at the hardware shop. I hear you're setting up a woodshop! Come by and say hello. I'm open 7:30 to 6." };
+      case "tut:meet_seymour": return { from: "seymour", text: "Hi, Seymour at the hardware shop. I hear you're setting up a woodshop! Come by and say hello. I'm open 7:30 to 5." };
       case "tut:first_delivery": return { from: "mateo", text: "Mateo here. Heard you have your first commission. Stop by the Blueprint Desk first, then the Layout Bench. Take your time measuring!" };
       case "tut:fell": return { from: "routledge", text: "Routledge at the sawmill. There are good trees by the woodlot just waiting. Equip your axe and keep chopping, they take a few swings each." };
       case "tut:rack": return { from: "seymour", text: "Got a log yet? Mill it into boards at the rack by your workshop, or sell it for some pocket money." };
