@@ -178,6 +178,7 @@ ACM.Game = (function () {
     });
 
     growForest();
+    if (ACM.Workshop) ACM.Workshop.newDay(ACM.Game);
     updateHUD();
     renderPlantBar();
     if (reasonText) {
@@ -299,7 +300,9 @@ ACM.Game = (function () {
                 ? `<button class="btn-brass btn-sm sharpen-btn" data-tid="${tool.id}">Sharpen Blade ($${tool.sharpenCost}) [${dur}/${tool.maxDurability}]</button>`
                 : `<span class="tag" style="background:#bbf7d0;">Owned & Ready</span>`
               : !fit.ok
-              ? `<span class="tag" style="background:#fde68a;">No room: build the ${fit.add.name} ($${fit.add.cost}) at the Blueprint Desk first</span>`
+              ? (ACM.Workshop.building(state, fit.add.id)
+                ? `<span class="tag" style="background:#fde68a;">🚧 The ${fit.add.name} is under construction: ready on Day ${ACM.Workshop.readyDay(state, fit.add.id)}</span>`
+                : `<span class="tag" style="background:#fde68a;">No room: build the ${fit.add.name} ($${fit.add.cost}) at the Blueprint Desk first</span>`)
               : `<button class="btn-brass btn-sm buy-tool-btn" data-tid="${tool.id}">Buy ($${tool.price})</button>`}
           </div>
         </div>`;
@@ -327,7 +330,7 @@ ACM.Game = (function () {
     document.querySelectorAll(".buy-tool-btn").forEach((btn) => {
       btn.onclick = () => {
         const tool = ACM.TOOLS.find((t) => t.id === btn.dataset.tid);
-        if (ACM.Workshop && !ACM.Workshop.fits(state, tool.id).ok) { toast("Seymour: 'Where would you put it? Your workshop needs the " + ACM.Workshop.fits(state, tool.id).add.name + " first.'", "bad"); return; }
+        if (ACM.Workshop && !ACM.Workshop.fits(state, tool.id).ok) { toast("Seymour: 'Where would you put it? Your workshop needs the " + ACM.Workshop.fits(state, tool.id).add.name + (ACM.Workshop.building(state, ACM.Workshop.fits(state, tool.id).add.id) ? " finished first. Give the crew till Day " + ACM.Workshop.readyDay(state, ACM.Workshop.fits(state, tool.id).add.id) + ".'" : " first.'"), "bad"); return; }
         if (state.cash < tool.price) {
           toast("Seymour: 'Looks like you're a few dollars short—finish a commission or check the Blueprint Desk!'", "bad");
           return;

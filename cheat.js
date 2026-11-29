@@ -18,7 +18,7 @@ ACM.TestPanel = (function () {
     ["Certify all tiers", "Unlocks every tool tier and lumber", () => { S().certifiedTier = 5; return "certified to Tier 5"; }],
     ["All tools", "Owns every tool, sharp", () => { ACM.TOOLS.forEach((t) => { if (!S().ownedTools.includes(t.id)) S().ownedTools.push(t.id); S().toolDurability[t.id] = t.maxDurability; }); return "all tools"; }],
     ["All safety permits", "", () => { S().safety = S().safety || {}; ACM.SAFETY.forEach((t) => { const r = S().safety[t.id] || (S().safety[t.id] = { att: 0, best: 0, passed: false, lockUntil: 0, missed: [] }); r.passed = true; r.best = Math.max(r.best, 100); r.att = Math.max(r.att, 1); }); return "all permits"; }],
-    ["Build all workshop bays", "", () => { ACM.WORKSHOP_ADDITIONS.forEach((a) => { S().workshop[a.id] = true; }); if (G().refreshWorld) G().refreshWorld(); return "workshop complete"; }],
+    ["Build all workshop bays", "", () => { ACM.WORKSHOP_ADDITIONS.forEach((a) => { S().workshop[a.id] = true; if (S().workshopBuild) S().workshopBuild[a.id] = 0; }); if (G().refreshWorld) G().refreshWorld(); return "workshop complete"; }],
     ["Stock lumber, logs, saplings", "+10 of each", () => { ACM.LUMBER.forEach((l) => { if (/^sapling_/.test(l.id)) S().saplingBag[l.id] = (S().saplingBag[l.id] || 0) + 5; else S().lumberStock[l.id] = (S().lumberStock[l.id] || 0) + 10; }); Object.keys(ACM.LOGS).forEach((k) => { S().logs[k] = (S().logs[k] || 0) + 10; }); return "stocked"; }],
     ["Full energy", "", () => { S().energy = S().maxEnergy || 150; return "energy full"; }],
     ["Skip to morning", "Sleep and start the next day", () => { G()._t.sleepNow(false); return "next morning"; }],

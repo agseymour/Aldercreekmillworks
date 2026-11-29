@@ -457,10 +457,143 @@ ACM.ArtWorld = (function () {
   }
 
 
+  /* A bay being built (2 days, see ACM.WORKSHOP_BUILD_DAYS). Day 1: a fresh concrete slab in its wooden forms, rebar
+     poking up, the cement mixer turning. Day 2: the slab has cured and the stud walls are framed, half sheathed, with
+     a ladder and scaffold plank. Both days: striped barricades, cones and an UNDER CONSTRUCTION sign out front. */
+  function constructionSite(c, x0, x1, stage, side, season) {
+    const L = x0 * T, Rr = (x1 + 1) * T, top = 4 * T, bot = 18 * T, winter = season === "Winter";
+    const outerX = side === "w" ? L : Rr - T;                       // the outside wall of the new bay
+    const box = (x, y, w, h, hex, f) => pixW(c, x, y, w, h, (px, py) => { const P = RMP(hex); return f ? f(px - x, py - y, P, px, py) : P[2]; });
+    const shadow = (x, y, w, h) => R(c, "rgba(0,0,0,0.25)", x, y, w, h);
+
+    // ---- the slab: inside the new walls, rows 6..16
+    const sx = side === "w" ? L + T : L, sw = 5 * T, sy = 6 * T, sh = 11 * T;
+    const SL = RMP(stage === 1 ? "#8d939a" : "#b4b8bc");
+    pixW(c, sx, sy, sw, sh, (px, py) => {
+      let l = 0.5 + (hash(px >> 2, py >> 2, 560) - 0.5) * 0.2 + (hash(px, py, 561) - 0.5) * 0.14;
+      if (stage === 1) {
+        // still wet toward the back: a glossy sheen where the crew is floating it
+        const wet = (py - sy) < sh * 0.45 && hash(px >> 4, py >> 4, 562) > 0.25;
+        if (wet) l -= 0.18;
+        if (wet && ((px + py) % 23 === 0)) l += 0.5;                                 // light catching the wet surface
+        if (!wet && Math.abs(Math.sin((px - sx) * 0.11 + (py - sy) * 0.05)) < 0.04) l -= 0.15;   // trowel swirls
+      } else {
+        if ((px - sx) % 64 === 0 || (py - sy) % 64 === 0) l -= 0.3;                  // saw-cut control joints
+      }
+      return SL[Math.max(0, Math.min(4, Math.floor(l * 4.6)))];
+    });
+    if (stage === 1) {
+      // wooden forms around the pour, with stakes
+      const F = "#9a6d3a";
+      box(sx - 3, sy - 3, sw + 6, 3, F, (lx, ly, P) => P[ly === 0 ? 4 : 2]);
+      box(sx - 3, sy + sh, sw + 6, 4, F, (lx, ly, P) => P[ly === 0 ? 3 : ly === 3 ? 0 : 2]);
+      box(sx - 3, sy, 3, sh, F, (lx, ly, P) => P[lx === 0 ? 3 : 1]);
+      box(sx + sw, sy, 3, sh, F, (lx, ly, P) => P[lx === 2 ? 0 : 2]);
+      for (let y = sy + 20; y < sy + sh; y += 48) { box(sx - 6, y, 3, 6, "#7b5431"); box(sx + sw + 3, y, 3, 6, "#7b5431"); }
+      // rebar dowels sticking up where the walls will stand
+      for (let y = sy + 10; y < sy + sh - 4; y += 22) { const rx = side === "w" ? sx + 3 : sx + sw - 6; box(rx, y, 2, 5, "#8a4b2a", (lx, ly, P) => P[ly === 0 ? 4 : 2]); }
+      for (let x = sx + 12; x < sx + sw - 4; x += 22) box(x, sy + 3, 2, 5, "#8a4b2a", (lx, ly, P) => P[ly === 0 ? 4 : 2]);
+      // a bull float left lying on the wet concrete
+      L2(sx + 40, sy + 60, sx + 90, sy + 30, "#c9a46a");
+      box(sx + 32, sy + 58, 16, 6, "#a9b3be", (lx, ly, P) => P[ly === 0 ? 4 : ly === 5 ? 0 : 2]);
+    } else {
+      // ---- framed stud walls: the back (north) wall face, the outside wall and the front (south) wall face
+      const Wd = "#d8b47c", plate = (x, y, w) => box(x, y, w, 4, Wd, (lx, ly, P) => P[ly === 0 ? 4 : ly === 3 ? 0 : 2]);
+      const studs = (x, y, w, h) => { for (let k = x; k < x + w - 2; k += 12) box(k, y, 3, h, Wd, (lx, ly, P) => P[lx === 0 ? 3 : lx === 2 ? 0 : 2]); };
+      const sheath = (x, y, w, h) => box(x, y, w, h, "#c8a060", (lx, ly, P, px, py) => {                 // OSB: speckled chips
+        if (lx === 0 || ly === 0 || lx % 32 === 0) return P[4]; if (lx === w - 1 || ly === h - 1 || lx % 32 === 31) return P[0];
+        if ((lx % 12 === 6) && ly % 6 === 3) return [90, 70, 50];                                          // nail lines on the studs
+        const n = hash(px >> 1, py, 563); return P[n > 0.75 ? 3 : n < 0.25 ? 1 : 2];
+      });
+      // back wall (rows 4-5 are its face)
+      plate(L, top, Rr - L); studs(L, top + 4, Rr - L, 2 * T - 8); plate(L, top + 2 * T - 4, Rr - L);
+      const backSheath = side === "w" ? [L, top + 4, 2 * T + 16, 2 * T - 8] : [Rr - 2 * T - 16, top + 4, 2 * T + 16, 2 * T - 8];
+      sheath(...backSheath);
+      // outside wall seen from above: a doubled top plate with stud ends
+      box(outerX + 10, sy, 12, sh, Wd, (lx, ly, P) => P[lx === 0 || lx === 6 ? 4 : lx === 5 || lx === 11 ? 0 : (ly % 12 < 3 ? 1 : 2)]);
+      shadow(side === "w" ? outerX + 22 : outerX + 4, sy, 6, sh);
+      // front wall face (row 17), shorter, with a gap for the future door/window opening
+      const fy = 17 * T - 2;
+      plate(L, fy, Rr - L); studs(L, fy + 4, Rr - L, T - 6);
+      // a ladder against the back wall and a scaffold plank on two sawhorses
+      const lx0 = side === "w" ? L + 4 * T : L + T + 8;
+      for (let k = 0; k < 2; k++) box(lx0 + k * 12, top + 6, 3, 3 * T, "#d9a03a", (a, b, P) => P[a === 0 ? 4 : 2]);
+      for (let y = top + 14; y < top + 3 * T; y += 10) box(lx0 + 3, y, 9, 2, "#d9a03a", (a, b, P) => P[b === 0 ? 3 : 1]);
+      shadow(lx0 + 2, top + 3 * T + 6, 16, 3);
+      const px0 = sx + 30, py0 = sy + 5 * T;
+      [[px0, py0 + 8], [px0 + 70, py0 + 8]].forEach(([hx, hy]) => { box(hx, hy, 3, 14, "#7b5431"); box(hx + 10, hy, 3, 14, "#7b5431"); shadow(hx, hy + 14, 14, 3); });
+      box(px0 - 6, py0 + 2, 96, 7, "#c49656", (a, b, P) => P[b === 0 ? 4 : b === 6 ? 0 : (hash(a >> 3, b, 564) > 0.8 ? 1 : 2)]);
+      // a nail gun and a tool belt left on the plank
+      box(px0 + 10, py0 - 3, 12, 5, "#c0392b"); box(px0 + 50, py0 - 2, 14, 4, "#8a5a2b");
+    }
+
+    // ---- dirt strip in front of the old wall line (row 4-5 on day 1 shows the cement mixer there)
+    if (stage === 1) {
+      const mx = side === "w" ? L + 2 * T : L + 2 * T, my = top + 4;
+      shadow(mx + 2, my + 52, 46, 5);
+      box(mx + 6, my + 44, 4, 10, "#3a3a3a"); box(mx + 38, my + 44, 4, 10, "#3a3a3a");      // legs/wheels
+      box(mx + 2, my + 38, 44, 7, "#5a6470", (a, b, P) => P[b === 0 ? 4 : 2]);              // frame
+      pixW(c, mx, my, 48, 40, (px, py) => {                                                   // the tilted orange drum
+        const a = px - mx - 24, b = py - my - 20, r2 = (a * a) / (24 * 24) + (b * b) / (18 * 18);
+        if (r2 > 1) return null;
+        const O = RMP("#e07a1f"), band = Math.abs(a + b * 0.6) < 3;
+        if (r2 > 0.86) return O[0];
+        return band ? RMP("#f2c230")[2] : O[a + b < -10 ? 4 : a + b > 14 ? 1 : 2];
+      });
+      pixW(c, mx + 30, my + 2, 14, 10, (px, py) => { const a = px - mx - 37, b = py - my - 7; return a * a / 49 + b * b / 25 <= 1 ? (a * a / 49 + b * b / 25 > 0.5 ? [60, 60, 60] : [130, 134, 140]) : null; });
+      // wheelbarrow with a load of wet mix
+      const wx = side === "w" ? L + 4 * T + 4 : L + 8, wy = top + 20;
+      shadow(wx, wy + 22, 34, 4);
+      pixW(c, wx, wy, 30, 18, (px, py) => { const a = px - wx, b = py - wy; if (b > 14 - Math.abs(a - 15) * 0.3 || a < b * 0.4 || a > 30 - b * 0.4) return null; return b < 4 ? RMP("#8d939a")[3] : RMP("#3d6f9e")[b > 12 ? 1 : 2]; });
+      box(wx + 12, wy + 18, 6, 6, "#2a2a2a"); box(wx + 28, wy + 6, 12, 2, "#7b5431"); box(wx + 28, wy + 12, 12, 2, "#7b5431");
+    }
+
+    // ---- lumber stack (day 1: full, day 2: mostly used) and a pallet of blocks
+    const st = side === "w" ? [L + 2 * T, bot - 2 * T + 4] : [L + 2 * T + 8, bot - 2 * T + 4];
+    const layers = stage === 1 ? 4 : 1;
+    shadow(st[0], st[1] + 4, 52, 4);
+    for (let k = 0; k < layers; k++) box(st[0] + (k % 2) * 2, st[1] - k * 5, 48, 5, ["#d8b47c", "#c9a46a"][k % 2], (a, b, P) => a === 47 ? RMP("#ecd29e")[(b + 1) % 2 ? 3 : 2] : P[b === 0 ? 3 : b === 4 ? 0 : hash(a >> 2, b + k, 565) > 0.8 ? 1 : 2]);
+
+    // ---- out front: striped barricades and cones across the lot, plus the sign
+    const by = bot - 10;
+    const barricade = (x) => {
+      shadow(x + 2, by + 14, 30, 3);
+      box(x + 3, by + 2, 3, 13, "#5a5a5a"); box(x + 26, by + 2, 3, 13, "#5a5a5a");
+      pixW(c, x, by - 6, 32, 8, (px, py) => { const a = px - x, b = py - by + 6; if (b === 0) return [250, 250, 250]; if (b === 7) return [120, 50, 20]; return ((a + b * 1) >> 2) % 2 ? [240, 240, 236] : [232, 110, 28]; });
+      R(c, "#f2c230", x + 14, by - 9, 4, 3); R(c, "#fff6b0", x + 15, by - 9, 2, 1);           // little amber lamp
+    };
+    const cone = (x) => {
+      shadow(x - 1, by + 12, 12, 3);
+      pixW(c, x, by - 2, 10, 14, (px, py) => { const a = px - x, b = py - by + 2; if (b > 11) return RMP("#e8701c")[1]; const half = 1 + b * 0.32; if (Math.abs(a - 4.5) > half) return null; return b >= 5 && b <= 7 ? [245, 245, 240] : RMP("#e8701c")[a < 4 ? 3 : 2]; });
+    };
+    if (side === "w") { barricade(L + 6); cone(L + 46); barricade(L + 3 * T + 4); cone(Rr - 18); }
+    else { cone(L + 8); barricade(L + T + 12); cone(L + 3 * T + 2); barricade(Rr - 40); }
+
+    // the sign: hazard-striped frame, black letters on yellow, on two posts
+    const sw2 = 84, sh2 = 30, sgx = Math.round((L + Rr) / 2 - sw2 / 2) + (side === "w" ? -8 : 8), sgy = 11 * T - 4;
+    shadow(sgx + 10, sgy + sh2 + 18, sw2 - 20, 4);
+    box(sgx + 12, sgy + sh2, 4, 20, "#5a3a1c"); box(sgx + sw2 - 16, sgy + sh2, 4, 20, "#5a3a1c");
+    pixW(c, sgx, sgy, sw2, sh2, (px, py) => {
+      const a = px - sgx, b = py - sgy;
+      if (a < 3 || b < 3 || a >= sw2 - 3 || b >= sh2 - 3) return ((a + b) >> 2) % 2 ? [30, 26, 22] : [242, 194, 48];
+      return b === 3 ? [255, 226, 120] : b === sh2 - 4 ? [200, 150, 30] : [242, 194, 48];
+    });
+    if (ACM.PixelFont) {
+      ACM.PixelFont.draw(c, "UNDER", sgx + sw2 / 2, sgy + 6, { align: "center", color: "#1e1a16" });
+      ACM.PixelFont.draw(c, "CONSTRUCTION", sgx + sw2 / 2, sgy + 16, { align: "center", color: "#1e1a16" });
+    }
+    if (winter) for (let k = 0; k < 14; k++) R(c, "rgba(240,246,250,0.85)", L + Math.floor(hash(k, x0, 566) * (Rr - L)), top + Math.floor(hash(k, x1, 567) * (bot - top)), 5, 2);
+
+    function L2(xa, ya, xb, yb, col) {                     // a 2px handle line, drawn pixel by pixel
+      const n = Math.max(Math.abs(xb - xa), Math.abs(yb - ya));
+      for (let i = 0; i <= n; i++) R(c, col, Math.round(xa + (xb - xa) * i / n), Math.round(ya + (yb - ya) * i / n), 2, 2);
+    }
+  }
+
   /* the workshop: walls, un-built lots and the floor rug depend on which additions the student has built */
   const wsCache = {};
   function getWorkshop(season, z) {
-    const k = season + "|" + (z.west ? "W" : "-") + (z.east ? "E" : "-");
+    const k = season + "|" + (z.west ? "W" : "-") + (z.east ? "E" : "-") + (z.westBuild || 0) + (z.eastBuild || 0);
     if (wsCache[k]) return wsCache[k];
     const X0 = 3, Y0 = 3, cw = 26, ch = 16;
     const cv = mk(cw * T, ch * T), c = cv.getContext("2d");
@@ -481,9 +614,10 @@ ACM.ArtWorld = (function () {
       });
     }
     const lots = [];
-    if (!z.west) lots.push([4, 9]);
-    if (!z.east) lots.push([22, 27]);
-    lots.forEach(([x0, x1]) => {
+    if (!z.west) lots.push([4, 9, z.westBuild || 0, "w"]);
+    if (!z.east) lots.push([22, 27, z.eastBuild || 0, "e"]);
+    lots.forEach(([x0, x1, stage, side]) => {
+      if (stage) { constructionSite(c, x0, x1, stage, side, season); return; }
       const a0 = x0 * T + 6, a1 = (x1 + 1) * T - 6;
       for (let x = a0; x < a1; x += 5) { R(c, "#e8d9ae", x, 6 * T + 10, 3, 1); R(c, "#e8d9ae", x, 16 * T + 6, 3, 1); }
       [[x0 * T + 8, 6 * T + 4], [(x1 + 1) * T - 10, 6 * T + 4], [x0 * T + 8, 16 * T], [(x1 + 1) * T - 10, 16 * T]].forEach(([sx, sy]) => {
