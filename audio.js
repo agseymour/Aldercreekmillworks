@@ -238,5 +238,6 @@ ACM.Audio = (function () {
     master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(Math.max(0, target), t + (secs || 1));
   }
 
-  return { init, update, sfx, step, setMuted, isMuted, context, duck };
+  const output = () => master;   // the music plays through here, so mute and the cutscene duck apply to it
+  return { init, update, sfx, step, setMuted, isMuted, context, duck, output };
 })();

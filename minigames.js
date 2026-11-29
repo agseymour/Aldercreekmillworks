@@ -3,6 +3,8 @@ window.ACM = window.ACM || {};
 ACM.Minigames = (function () {
   // layout and fastening tools are used at the layout and assembly steps; everything else in a workflow is a shop operation
   const BENCH_ONLY = ["tape_measure", "framing_square", "hammer", "screwdriver", "cordless_drill"];
+  // the project sheet button that sits at the top of the bench and assembly windows
+  const sheetBtn = (job) => (ACM.Sheet && job ? `<div class="ps-btn-row">${ACM.Sheet.button(job.id)}</div>` : "");
   // Unbiased Fisher-Yates shuffle (returns a new array).
   function shuffled(arr) {
     const a = arr.slice();
@@ -160,36 +162,52 @@ ACM.Minigames = (function () {
 
     const prog = game.state.jobProgress;
     if (!prog.lumberAssigned) {
-      const validStocks = ACM.LUMBER.filter(
-        (l) => ACM.lumberAllowed(job, l.id) && (game.state.lumberStock[l.id] || 0) >= job.lumberReq.units
-      );
-
-      let html = `<p><strong>Active Project:</strong> ${job.title} (Needs ${job.lumberReq.units} units of approved stock)</p>`;
-      if (validStocks.length === 0) {
-        html += `<p style="color:#b91c1c; margin-top:8px;">You don't have enough approved lumber in stock! Visit <strong>Routledge's Sawmill</strong> or harvest mature trees in <strong>Your Woodlot</strong> to gather ${job.lumberReq.units} units of one kind of board (the stock you mill from your own trees counts too; boards of different kinds can't be mixed). Store-bought options: <strong>${job.lumberReq.allowedIds.map((id) => ACM.LUMBER.find((x) => x.id === id).name).join(", ")}</strong>.</p>`;
+      // every board in the rack is offered; choosing the right one is part of the job
+      const ORDER = { best: 0, good: 1, ok: 2, poor: 3 };
+      const stocks = ACM.LUMBER.filter((l) => l.id.indexOf("sapling") !== 0 && (game.state.lumberStock[l.id] || 0) >= job.lumberReq.units)
+        .map((l) => ({ l, f: ACM.woodFit ? ACM.woodFit(job, l.id) : { level: "ok", label: "Suitable", reason: "" } }))
+        .sort((a, b) => ORDER[a.f.level] - ORDER[b.f.level]);
+      const use = ACM.PROJECT_USE ? ACM.PROJECT_USE[job.id] : null;
+      let html = sheetBtn(job) + `<p><strong>Active Project:</strong> ${job.title} (needs ${job.lumberReq.units} units of one kind of board)</p>${use && ACM.USE_LABEL ? `<p class="item-meta">${ACM.USE_LABEL[use]}. Check the project sheet for the best wood.</p>` : ""}`;
+      if (stocks.length === 0) {
+        html += `<p style="color:#b91c1c; margin-top:8px;">You don't have ${job.lumberReq.units} units of any one kind of board. Buy some at <strong>Routledge's Sawmill</strong> or mill logs from <strong>Your Woodlot</strong> (boards of different kinds can't be mixed). This piece was written for: <strong>${job.lumberReq.allowedIds.map((id) => ACM.LUMBER.find((x) => x.id === id).name).join(", ")}</strong>.</p>`;
       } else {
-        html += `<p style="margin-top:8px;">Select lumber from your rack to begin layout:</p><div class="card-grid">`;
-        validStocks.forEach((l) => {
+        html += `<p style="margin-top:8px;">Choose the lumber from your rack:</p><div class="card-grid">`;
+        stocks.forEach(({ l, f }) => {
           html += `
-            <div class="item-card">
+            <div class="item-card wood-${f.level}">
               <div class="item-title">${l.name}</div>
-              <div class="item-meta">In Rack: ${game.state.lumberStock[l.id]} ${l.unitLabel} | Type: ${l.milled.toUpperCase()}</div>
-              <button class="btn-brass btn-sm assign-lumber-btn" data-lid="${l.id}">Use ${job.lumberReq.units} ${l.unitLabel}</button>
+              <div class="wood-fit wood-fit-${f.level}">${f.label}</div>
+              <div class="item-meta">${f.reason}</div>
+              <div class="item-meta">In rack: ${game.state.lumberStock[l.id]} ${l.unitLabel} | ${l.milled.toUpperCase()}</div>
+              <button class="btn-brass btn-sm assign-lumber-btn" data-lid="${l.id}" data-fit="${f.level}">Use ${job.lumberReq.units} ${l.unitLabel}</button>
             </div>
           `;
         });
         html += `</div>`;
       }
       game.openModal("Layout & Milling Bench", html);
+      const assign = (lid, fit) => {
+        game.state.lumberStock[lid] -= job.lumberReq.units;
+        prog.lumberAssigned = lid;
+        prog.lumberFit = fit;
+        prog.cutIndex = 0;
+        prog.completedTools = [];
+        prog.nailChecked = false;
+        game.logEvent("lumber", { pid: job.id, lumber: lid, fit });
+        if (ACM.Sheet) ACM.Sheet.refresh();
+        openLayoutBench(game);
+      };
       document.querySelectorAll(".assign-lumber-btn").forEach((b) => {
         b.onclick = () => {
-          const lid = b.dataset.lid;
-          game.state.lumberStock[lid] -= job.lumberReq.units;
-          prog.lumberAssigned = lid;
-          prog.cutIndex = 0;
-          prog.completedTools = [];
-          prog.nailChecked = false;
-          openLayoutBench(game);
+          const lid = b.dataset.lid, fit = b.dataset.fit;
+          if (fit !== "poor") { assign(lid, fit); return; }
+          const f = ACM.woodFit(job, lid), l = ACM.LUMBER.find((x) => x.id === lid);
+          game.openModal("Are you sure about this wood?", `<p><strong>${l.name}</strong> is a poor choice for the ${job.title}.</p><p class="item-meta" style="margin:6px 0;">${f.reason}</p>
+            <p class="item-meta">You can still build it, but ${(job.client || "the client").replace(/\s*\(.*\)\s*/, "")} will notice: the pay and the rating will be lower.</p>
+            <div class="dialog-actions"><button class="btn-brass" id="wood-back" data-space>Pick another wood</button><button class="btn-wood btn-sm" id="wood-anyway">Use it anyway</button></div>`);
+          document.getElementById("wood-back").onclick = () => openLayoutBench(game);
+          document.getElementById("wood-anyway").onclick = () => assign(lid, "poor");
         };
       });
       return;
@@ -221,7 +239,7 @@ ACM.Minigames = (function () {
         </div>
       `;
 
-      game.openModal("Fractional Tape Measure Layout", html);
+      game.openModal("Fractional Tape Measure Layout", sheetBtn(job) + html);
       const canvas = document.getElementById("tape-canvas");
       const readout = document.getElementById("tape-readout");
 
@@ -260,7 +278,7 @@ ACM.Minigames = (function () {
         const diff = Math.abs(currentVal - cut.target);
         if (diff <= stepSize * 0.5) {
           ACM.Game.playTone(620, 0.14);
-          prog.cutIndex++;
+          prog.cutIndex++; if (ACM.Sheet) ACM.Sheet.refresh();
           game.spendWork(15, 2);
           game.toast(`Accurate layout at ${cut.display}!`, "good");
           openLayoutBench(game);
@@ -319,7 +337,7 @@ ACM.Minigames = (function () {
       html += `<div style="margin-top:14px; text-align:center;"><p style="color:#15803d; font-weight:bold;">All parts milled and cut to spec! Walk to the <strong>Assembly & Finishing Table</strong> to fasten and deliver.</p><button class="btn-brass" data-act="close" data-space>OK</button></div>`;
     }
 
-    game.openModal("Milling & Sawing Floor", html);
+    game.openModal("Milling & Sawing Floor", sheetBtn(job) + html);
 
     const scanBtn = document.getElementById("btn-scan-nails");
     if (scanBtn) {
@@ -547,7 +565,7 @@ ACM.Minigames = (function () {
       `;
     }
 
-    game.openModal("Assembly & Finishing Table", html);
+    game.openModal("Assembly & Finishing Table", sheetBtn(job) + html);
 
     document.getElementById("btn-do-square").onclick = () => {
       prog.squared = true;

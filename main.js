@@ -84,7 +84,7 @@ ACM.Game = (function () {
     treeFormat: 2,
     selectedSapling: null,
     slots: [],
-    sel: -1,      // -1 = nothing in hand (just looking)
+    sel: 0,       // slot 0 is Inspect: nothing in hand (just looking)
     answeredQuestions: [],
     completedProjectIds: [],
     timeMin: 445,          // a new game starts at 7:25 AM: the walk to Seymour's shop takes ~10 game minutes, and it opens at 7:30
@@ -206,6 +206,8 @@ ACM.Game = (function () {
     document.getElementById("hud-job").textContent = (job ? job.title.slice(0, 16) + (job.title.length > 16 ? "…" : "") : "None") + (extra ? ` +${extra}` : "");
     const snd = document.getElementById("btn-sound");
     if (snd && ACM.Audio) snd.textContent = ACM.Audio.isMuted() ? "🔇" : "🔊";
+    const mus = document.getElementById("btn-music");
+    if (mus && ACM.Music) { mus.classList.toggle("music-off", !ACM.Music.isOn()); mus.title = ACM.Music.isOn() ? "Music on (click to turn off)" : "Music off (click to turn on)"; }
   }
 
   function getActiveProject() {
@@ -1095,7 +1097,8 @@ ACM.Game = (function () {
           <div class="item-title">${p.title}</div>
           <div class="item-meta">Client: ${p.client} | Pays: <strong>$${doneCount && !p.design ? Math.max(1, Math.round(p.basePay * Math.max(0.1, Math.pow(0.5, doneCount)))) + " (repeat order)" : p.basePay}</strong> | +${p.starGain}★ | Tier ${p.tier}</div>
           <p class="item-meta" style="margin-top:4px;">${p.desc}</p>
-          <p class="item-meta" style="margin-top:4px;"><strong>Stock:</strong> ${p.lumberReq.units} units (${p.lumberReq.allowedIds.map((id) => (lumberDef(id) || {}).name || id).join(" / ")}, or boards you milled yourself)</p>
+          <p class="item-meta" style="margin-top:4px;"><strong>Stock:</strong> ${p.lumberReq.units} units${p.lumberReq.preferredId ? ` · <strong>Best wood:</strong> ${(lumberDef(p.lumberReq.preferredId) || {}).name || ""}` : ` (${p.lumberReq.allowedIds.map((id) => (lumberDef(id) || {}).name || id).join(" / ")})`}</p>
+          ${ACM.Sheet ? `<div style="margin-top:4px;">${ACM.Sheet.button(p.id)}</div>` : ""}
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; gap:6px; flex-wrap:wrap;">
           ${doneCount > 0 ? `<span class="tag">Built ${doneCount}×</span>` : `<span></span>`}
@@ -1229,6 +1232,16 @@ ACM.Game = (function () {
     if (ACM.Chatter && Math.random() < 0.2) {
       const g = ACM.Chatter.candidates(npc, chatterCtx(h)).filter((c) => c.key.indexOf("ghost_") === 0 && !r.said.some((x) => x.k === c.key));
       if (g.length) { const c = g[Math.floor(Math.random() * g.length)]; r.said.push({ k: c.key, d: state.dayCount }); return c.text; }
+    }
+    // helpful game tips: any neighbour may share one, and they can come round again (not from the same person within 3 days)
+    if (ACM.Hints && Math.random() < (h < 3 ? 0.35 : 0.25)) {
+      const tips = ACM.Hints.forNpc(npc, state).filter((c) => !r.said.some((x) => x.k === c.key));
+      if (tips.length) {
+        let roll = Math.random() * tips.reduce((t, c) => t + c.w, 0), pick = tips[0];
+        for (const c of tips) { roll -= c.w; if (roll <= 0) { pick = c; break; } }
+        r.said.push({ k: pick.key, d: state.dayCount });
+        return pick.text;
+      }
     }
     // their own lines: unheard small talk first; once you're close they stop repeating first-meeting talk
     const unseenTalk = npc.talk.findIndex((_, k) => !r.seen["talk" + k]);
@@ -1395,6 +1408,10 @@ ACM.Game = (function () {
     return { key: "board", html: "Pick a commission at the <strong>Town Board</strong>, then talk with neighbours to build friendships.", npc: null };
   }
   const stripTags = (h) => String(h || "").replace(/<[^>]+>/g, "");
+  /* Write text into the page only when it actually changes. Rewriting the same words every frame makes Chrome's
+     page translation redo them each time, so the text flickers between languages and the bars jump in height. */
+  function setHTML(el, html) { if (el && el.dataset.src !== html) { el.dataset.src = html; el.innerHTML = html; } }
+  function setText(el, text) { if (el && el.dataset.src !== text) { el.dataset.src = text; el.textContent = text; } }
   function updateObjective() {
     const el = document.getElementById("objective-bar");
     if (!el || !state.tut) return;
@@ -1402,7 +1419,7 @@ ACM.Game = (function () {
     const ms = mission();
     state.tut.target = ms && ms.npc && ms.key.indexOf("tut:") === 0 ? ms.npc : null;
     el.classList.remove("hidden");
-    el.innerHTML = ms ? (ms.key === "job" ? ms.html : `<strong>Next:</strong> ${ms.html}`) : "";
+    setHTML(el, ms ? (ms.key === "job" ? ms.html : `<strong>Next:</strong> ${ms.html}`) : "");
     if (ACM.Guide) ACM.Guide.refresh();
   }
 
@@ -1492,12 +1509,16 @@ ACM.Game = (function () {
     return out;
   }
 
+  /* Slot 1 always holds Inspect (the side-eye): it can't be moved, sold or replaced, and holding it means nothing is
+     in the player's hands. Anything that was sitting in slot 1 in an older save moves to the first free slot. */
+  const INSPECT = "inspect";
+  const isInspect = (i) => i === 0;
   function reconcileSlots() {
     const items = invItems();
     if (!Array.isArray(state.slots)) state.slots = [];
     while (state.slots.length < 36) state.slots.push(null);
     const seen = new Set();
-    state.slots = state.slots.map((k) => (k && items.has(k) && !seen.has(k) && seen.add(k) ? k : null));
+    state.slots = state.slots.map((k, i) => (i === 0 ? INSPECT : k && k !== INSPECT && items.has(k) && !seen.has(k) && seen.add(k) ? k : null));
     items.forEach((_, k) => {
       if (seen.has(k)) return;
       let i = state.slots.indexOf(null);
@@ -1514,7 +1535,13 @@ ACM.Game = (function () {
     el.className = "slot" + (i === state.sel && !big ? " sel" : "") + (big && i === invCur ? " sel" : "") + (big && invHeld === i ? " held" : "");
     el.dataset.i = i;
     if (!big || i < 12) { const n = document.createElement("span"); n.className = "num"; n.textContent = i < 12 ? SLOT_KEYS[i] : ""; el.appendChild(n); }
-    if (it) {
+    if (key === INSPECT) {
+      el.classList.add("slot-inspect"); el.title = "Inspect: nothing in hand, just looking";
+      const cv = document.createElement("canvas");
+      cv.width = 32; cv.height = 32;
+      cv.getContext("2d").drawImage(ACM.Icons.get(INSPECT), 0, 0);
+      el.appendChild(cv);
+    } else if (it) {
       const cv = document.createElement("canvas");
       cv.width = 32; cv.height = 32;
       cv.getContext("2d").drawImage(ACM.Icons.get(key), 0, 0);
@@ -1539,20 +1566,20 @@ ACM.Game = (function () {
     const info = document.getElementById("info-bar");
     const key = hoverKey || state.slots[state.sel];
     const it = key ? items.get(key) : null;
-    if (!hoverKey && state.sel < 0) { info.innerHTML = `<span style="color:#e8d9b0;">👀 Nothing in hand: just looking. Face something and press <strong>E</strong> for a closer look. Pick a slot to hold a tool; press it again (or X) to put it away.</span>`; return; }
-    info.innerHTML = it ? `${infoText(items, key)}${it.extra ? " · " + escapeHtml(it.extra) : ""} <span class="item-meta" style="color:#d9c08a;">— ${escapeHtml(String(it.desc || "").split(". ")[0].slice(0, 100))}</span>` : `<span style="color:#b9a47a;">Empty slot. Number keys 1–0, - and = pick a slot; ← → or Q or the mouse wheel cycle.</span>`;
+    if (key === INSPECT || (!hoverKey && state.sel <= 0)) { setHTML(info, `<span style="color:#e8d9b0;"><strong>Inspect</strong>: nothing in hand, just looking. Face something and press <strong>E</strong> for a closer look. Pick another slot to hold a tool; press it again (or X, or 1) to come back here.</span>`); return; }
+    setHTML(info, it ? `${infoText(items, key)}${it.extra ? " · " + escapeHtml(it.extra) : ""} <span class="item-meta" style="color:#d9c08a;">— ${escapeHtml(String(it.desc || "").split(". ")[0].slice(0, 100))}</span>` : `<span style="color:#b9a47a;">Empty slot. Number keys 1–0, - and = pick a slot; ← → or Q or the mouse wheel cycle.</span>`);
   }
   function renderPlantBar() { renderHotbar(); }
 
   function selectSlot(i, toggle) {
     const n = ((i % 12) + 12) % 12;
-    state.sel = toggle && n === state.sel ? -1 : n;      // press the selected slot again to put it away
+    state.sel = toggle && n === state.sel ? 0 : n;       // press the selected slot again to put it away (back to Inspect)
     hoverKey = null;
     renderHotbar();
     if (ACM.Audio) ACM.Audio.sfx("click");
   }
-  function cycleSapling() { selectSlot(state.sel < 0 ? 0 : state.sel + 1); }
-  function emptyHands() { state.sel = -1; hoverKey = null; renderHotbar(); if (ACM.Audio) ACM.Audio.sfx("click"); }
+  function cycleSapling() { selectSlot(state.sel + 1); }
+  function emptyHands() { state.sel = 0; hoverKey = null; renderHotbar(); if (ACM.Audio) ACM.Audio.sfx("click"); }
 
   function useSelected() {
     const key = state.slots[state.sel];
@@ -1581,7 +1608,9 @@ ACM.Game = (function () {
     const key = state.slots[invCur];
     const it = key ? items.get(key) : null;
     const held = invHeld != null ? ` <span class="tag">Holding: ${escapeHtml((items.get(state.slots[invHeld]) || {}).name || "")}. Pick a slot to swap.</span>` : "";
-    document.getElementById("inv-info").innerHTML = it
+    document.getElementById("inv-info").innerHTML = key === INSPECT
+      ? `<div><strong>Inspect</strong> (always slot 1)</div><div class="item-meta" style="color:#d9c08a;margin-top:4px;">Nothing in your hands: face anything and press E for a closer look. Tools, trees, machines and more all have something to teach.</div>`
+      : it
       ? `<div><strong>${escapeHtml(it.name)}</strong> ×${it.qty}${held}</div><div class="item-meta" style="color:#d9c08a;margin-top:4px;">${escapeHtml(it.desc || "")}${it.extra ? " " + escapeHtml(it.extra) : ""}</div>
          <div class="dialog-actions">${it.food ? `<button class="btn-green btn-sm" data-act="eat" data-id="${it.food}">Eat one [E] (+${ACM.FOODS[it.food].energy}⚡)</button>` : ""}${key.indexOf("sapling:") === 0 || key.indexOf("tool:") === 0 ? `<button class="btn-brass btn-sm" data-act="inv-hold" data-i="${invCur}">Equip [E]</button>` : ""}</div>`
       : `<div class="item-meta" style="color:#b9a47a;">Empty slot.${held}</div>`;
@@ -1589,6 +1618,7 @@ ACM.Game = (function () {
 
   function invClickSlot(i) {
     invCur = i;
+    if (isInspect(i) || (invHeld != null && isInspect(invHeld))) { invHeld = null; toast("Inspect always stays in the first slot.", ""); drawInvGrid(); return; }
     if (invHeld == null) { if (state.slots[i]) invHeld = i; }
     else if (invHeld === i) invHeld = null;
     else { const t = state.slots[i]; state.slots[i] = state.slots[invHeld]; state.slots[invHeld] = t; invHeld = null; }
@@ -1598,10 +1628,11 @@ ACM.Game = (function () {
   function equipOrUse(i) {
     const key = state.slots[i];
     if (!key) return;
+    if (key === INSPECT) { selectSlot(0); drawInvGrid(); return; }
     if (key.indexOf("food:") === 0) { eatFood(key.slice(5)); drawInvGrid(); return; }
     if (key.indexOf("prod:") === 0) { const it = invItems().get(key); toast(it ? `${it.name}: ${it.desc}` : "Take it to the person who asked for it.", ""); return; }
     if (key.indexOf("tool:") === 0 || key.indexOf("sapling:") === 0) {
-      if (i >= 12) { let h = state.sel; if (h < 0) { h = state.slots.slice(0, 12).indexOf(null); if (h < 0) h = 0; } const t = state.slots[h]; state.slots[h] = key; state.slots[i] = t; i = h; }
+      if (i >= 12) { let h = state.sel; if (h <= 0) { h = state.slots.slice(1, 12).indexOf(null) + 1; if (h <= 0) h = 1; } const t = state.slots[h]; state.slots[h] = key; state.slots[i] = t; i = h; }
       selectSlot(i); invHeld = null; drawInvGrid();
       const it = invItems().get(key);
       toast(`Equipped: ${it ? it.name : key}`, "good");
@@ -1634,6 +1665,7 @@ ACM.Game = (function () {
       <div class="dialog-actions" style="flex-wrap:wrap;gap:6px">
         <button class="btn-brass" id="ps-resume" data-space>Resume</button>
         <button class="btn-wood btn-sm" id="ps-phone">📱 Phone</button>
+        <button class="btn-wood btn-sm" id="ps-music">${ACM.Music && ACM.Music.isOn() ? "🎵 Music: on" : "🎵 Music: off"}</button>
         <button class="btn-wood btn-sm" id="ps-help">Controls</button>
         <button class="btn-wood btn-sm" id="ps-save">Save</button>
         <button class="btn-wood btn-sm" id="ps-signout" title="Save, then return to the sign-in screen">Sign out</button>
@@ -1641,6 +1673,7 @@ ACM.Game = (function () {
       <p class="item-meta" style="margin-top:8px">Press Esc again to resume.</p>`);
     document.getElementById("ps-resume").onclick = closeModal;
     document.getElementById("ps-phone").onclick = () => ACM.Guide && ACM.Guide.openPhone();
+    document.getElementById("ps-music").onclick = (e) => { if (!ACM.Music) return; ACM.Music.setOn(!ACM.Music.isOn()); e.target.textContent = ACM.Music.isOn() ? "🎵 Music: on" : "🎵 Music: off"; updateHUD(); };
     document.getElementById("ps-help").onclick = openControls;
     document.getElementById("ps-save").onclick = () => document.getElementById("btn-save").click();
     document.getElementById("ps-signout").onclick = async () => {
@@ -1861,13 +1894,18 @@ ACM.Game = (function () {
     // repeat orders of the same commission pay less (so the board can't be farmed); designs and heritage pieces have their own rules
     const repeats = state.completedProjectIds.filter((id) => id === job.id).length;
     const repeatF = job.design || job.heritage ? 1 : Math.max(0.1, Math.pow(0.5, repeats));
-    const netPay = Math.max(1, Math.round(job.basePay * Q.pay * (1 + fx.payBonus) * homeMultiplier * repeatF));
-    const preferredBonus = job.lumberReq.preferredId && prog.lumberAssigned === job.lumberReq.preferredId ? 0.15 : 0;
+    // the wood chosen: the client's favourite earns a bonus, a poor choice costs pay and reputation (and they say why)
+    const fit = ACM.woodFit && prog.lumberAssigned ? ACM.woodFit(job, prog.lumberAssigned) : { level: "ok" };
+    const woodPay = fit.level === "poor" ? 0.6 : 1, woodStar = fit.level === "poor" ? 0.4 : 1;
+    const netPay = Math.max(1, Math.round(job.basePay * Q.pay * (1 + fx.payBonus) * homeMultiplier * repeatF * woodPay));
+    const preferredBonus = fit.level === "best" ? 0.15 : 0;
     // reputation from easy or repeated work shrinks, so stars can't be farmed on one small job
     const prevBuilds = state.completedProjectIds.filter((id) => id === job.id).length;
     const outgrown = state.stars - job.tier >= 1 ? 0.3 : state.stars - job.tier >= 0.5 ? 0.65 : 1;
     const freshness = job.heritage ? 1 : outgrown * (prevBuilds ? 0.5 : 1);
-    const starDelta = Math.max(0.02, (job.starGain + preferredBonus) * Q.star * fx.starMult * homeMultiplier * freshness);
+    const starDelta = Math.max(0.02, (job.starGain + preferredBonus) * Q.star * fx.starMult * homeMultiplier * freshness * woodStar);
+    const clientName = String(job.client || "The client").replace(/\s*\(.*\)\s*/, "");
+    const woodNote = fit.level === "poor" ? `${clientName}: "${fit.comment}" (Poor wood choice: pay and rating reduced.)` : fit.level === "best" ? `${clientName} loves the ${((lumberDef(prog.lumberAssigned) || {}).name || "wood").replace(/\s*\(.*?\)\s*/g, "")}: +0.15★ for the best wood.` : "";
 
     state.cash += netPay;
     state.stars = Math.min(5.0, state.stars + starDelta);
@@ -1887,7 +1925,8 @@ ACM.Game = (function () {
     state.products = state.products.filter((p) => p.id !== prodId);
     const who = deliveryTarget(job);
     if (who.type === "npc") addFriend(who.id, 20);
-    logEvent("deliver", { pid: job.id, pay: netPay, stars: Number(starDelta.toFixed(2)), mistakes: prog.mistakes, quality: Q.name, lumber: prog.lumberAssigned });
+    logEvent("deliver", { pid: job.id, pay: netPay, stars: Number(starDelta.toFixed(2)), mistakes: prog.mistakes, quality: Q.name, lumber: prog.lumberAssigned, fit: fit.level });
+    if (woodNote) setTimeout(() => toast(woodNote, fit.level === "poor" ? "bad" : "good"), job.choice ? 300 : 1600);
     if (ACM.Audio) ACM.Audio.sfx("coin");
     tutDone("first_delivery");
     if (job.boat) { state.boat = true; logEvent("boat_built", {}); }
@@ -2075,7 +2114,7 @@ ACM.Game = (function () {
     if (!state.logs) state.logs = {};
     if (!state.pantry) state.pantry = {};
     if (!Array.isArray(state.slots)) state.slots = [];
-    if (typeof state.sel !== "number") state.sel = -1;
+    state.sel = 0;   // every start and resume begins on Inspect (nothing in hand)
     if (!state.forageTaken) state.forageTaken = {};
     if (!state.rel) state.rel = {};
     if (!state.stats) state.stats = {};
@@ -2105,7 +2144,7 @@ ACM.Game = (function () {
     // the short-lived "eyeballs" item is gone: hands are simply empty by default now
     state.ownedTools = state.ownedTools.filter((t) => t !== "eyeballs");
     if (Array.isArray(state.slots)) state.slots = state.slots.map((k) => (k === "tool:eyeballs" ? null : k));
-    if (!state.handsFree) { state.handsFree = true; state.sel = -1; }
+    state.sel = 0;
   }
 
   function checkMissingModules() {
@@ -2444,8 +2483,8 @@ ACM.Game = (function () {
       const idx = SLOT_KEYS.indexOf(lk);
       if (idx >= 0) selectSlot(idx, true);
       else if (lk === "x") emptyHands();
-      else if (k === "ArrowLeft") { e.preventDefault(); selectSlot(state.sel < 0 ? 11 : state.sel - 1); }
-      else if (k === "ArrowRight") { e.preventDefault(); selectSlot(state.sel < 0 ? 0 : state.sel + 1); }
+      else if (k === "ArrowLeft") { e.preventDefault(); selectSlot(state.sel - 1); }
+      else if (k === "ArrowRight") { e.preventDefault(); selectSlot(state.sel + 1); }
       else if (lk === "f") useSelected();
       else if (lk === "i" || k === "Tab") { e.preventDefault(); openInventoryModal("items"); }
       else if (lk === "h") openControls();
@@ -2469,6 +2508,8 @@ ACM.Game = (function () {
 
     const sndBtn = document.getElementById("btn-sound");
     if (sndBtn) sndBtn.onclick = () => { ACM.Audio.init(); ACM.Audio.setMuted(!ACM.Audio.isMuted()); updateHUD(); };
+    const musBtn = document.getElementById("btn-music");
+    if (musBtn) musBtn.onclick = () => { if (ACM.Music) ACM.Music.setOn(!ACM.Music.isOn()); updateHUD(); };
 
     const plantBar = document.getElementById("plant-bar");
     if (plantBar) {
@@ -2527,15 +2568,15 @@ ACM.Game = (function () {
 
         const st = ACM.World.getActiveStation();
         if (st) {
-          hintEl.textContent = st.prompt;
+          setText(hintEl, st.prompt);
           interactBtn.disabled = false;
-          interactBtn.textContent = st.id === "exit" ? "Leave [E]" : String(st.id).indexOf("forage:") === 0 ? "Pick [E]" : st.measure ? "Measure [E]" : st.npc ? `Talk to ${st.shortLabel} [E]` : `Open ${st.shortLabel} [E]`;
+          setText(interactBtn, st.id === "exit" ? "Leave [E]" : String(st.id).indexOf("forage:") === 0 ? "Pick [E]" : st.measure ? "Measure [E]" : st.npc ? `Talk to ${st.shortLabel} [E]` : `Open ${st.shortLabel} [E]`);
         } else {
-          hintEl.textContent = selectedSaplingId()
+          setText(hintEl, selectedSaplingId()
             ? "Planting mode: click an open grass tile within reach (or face one and press E). Q or ← → changes slot."
-            : "WASD to move · click to travel · E interact · 1–0 hotbar · F eat · I backpack · H help";
+            : "WASD to move · click to travel · E interact · 1–0 hotbar · F eat · I backpack · H help");
           interactBtn.disabled = true;
-          interactBtn.textContent = "Walk to a Building";
+          setText(interactBtn, "Walk to a Building");
         }
       } catch (err) {
         console.error("Frame render error:", err);
