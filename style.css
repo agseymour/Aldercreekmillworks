@@ -958,3 +958,4 @@ body.fs #game-canvas { max-width: none; }
 #modal-box.rumble { animation: rumble 0.12s linear infinite; }
 #modal-box.rumble-hard { animation: rumble-hard 0.09s linear infinite; }
 @media (prefers-reduced-motion: reduce) { #modal-box.rumble, #modal-box.rumble-hard { animation: none; } }
+#modal-box.fx-locked #modal-close { visibility: hidden; }
