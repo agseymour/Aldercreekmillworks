@@ -1787,6 +1787,7 @@ ACM.Game = (function () {
       <div class="inv-tabs"><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>
       <p><strong>Title:</strong> ${escapeHtml(state.legacyTitle)} | <strong>Certified:</strong> Tier ${state.certifiedTier}★ | <strong>Homestead:</strong> Stage ${state.homeStage || 0}/5</p>
       <p><strong>Energy:</strong> ${Math.round(state.energy)}/${state.maxEnergy} | Rating ★ ${state.stars.toFixed(2)} | Cash $${Math.round(state.cash)}</p>
+      <p><strong>Layout level:</strong> ${(state.homeStage || 0) + 1}${(state.homeStage || 0) < 5 ? ` · practice toward the next homestead stage: 📏 ${Math.min(ACM.HOME_PRACTICE, (state.homePractice || {}).tape || 0)}/${ACM.HOME_PRACTICE} measurements, 📐 ${Math.min(ACM.HOME_PRACTICE, (state.homePractice || {}).square || 0)}/${ACM.HOME_PRACTICE} squaring checks` : " · master builder"}</p>
       <h3 style="margin-top:10px;">Friendship rewards earned</h3>
       <ul style="margin-left:18px;margin-top:4px;">${perks || "<li>None yet. Chat and give gifts to earn hearts.</li>"}</ul>
       <div class="dialog-actions"><button class="btn-brass btn-sm" data-act="report">My progress report</button><button class="btn-wood btn-sm" data-act="howto">How it works</button></div>`);
@@ -1881,6 +1882,9 @@ ACM.Game = (function () {
   }
 
   // --- BUILD YOUR OWN HOME (HOMESTEAD PLOT) ---
+  ACM.HOME_PRACTICE = 3;   // correct tape readings and squaring checks needed before each homestead stage
+  // raising a stage of a house is a long, hard day: 80 energy for Stage 1, up to 140 for Stage 5, and 4 hours
+  const homeEnergy = (stage) => 65 + 15 * stage;
   function openHomesteadModal() {
     const currentStage = state.homeStage || 0;
     const nextSpec = ACM.HOME_STAGES.find((s) => s.stage === currentStage + 1);
@@ -1907,6 +1911,10 @@ ACM.Game = (function () {
       const haveLumber = (state.lumberStock[nextSpec.lumberId] || 0) >= nextSpec.lumberUnits;
       const haveCash = state.cash >= nextSpec.cashCost;
       const haveTool = state.ownedTools.includes(nextSpec.requiredTool);
+      const need = ACM.HOME_PRACTICE, hp = state.homePractice || { tape: 0, square: 0 };
+      const tapeN = Math.min(need, hp.tape || 0), sqN = Math.min(need, hp.square || 0), havePractice = tapeN >= need && sqN >= need;
+      const energyNeed = homeEnergy(nextSpec.stage), haveEnergy = (state.energy || 0) >= energyNeed;
+      const pips = (n) => Array.from({ length: need }, (_, i) => `<span class="hp-pip ${i < n ? "on" : ""}"></span>`).join("");
       nextHtml = `
         <div class="item-card">
           <div class="item-title">Next Build Stage: ${nextSpec.name}</div>
@@ -1915,8 +1923,16 @@ ACM.Game = (function () {
             <li>Materials: <strong>${nextSpec.lumberUnits} ${lumberObj.name}</strong> (You have: ${state.lumberStock[nextSpec.lumberId] || 0}) ${haveLumber ? "✓" : "✗"}</li>
             <li>Supplies & Hardware Cost: <strong>$${nextSpec.cashCost}</strong> (You have: $${Math.round(state.cash)}) ${haveCash ? "✓" : "✗"}</li>
             <li>Required Tool: <strong>${toolObj.name}</strong> ${haveTool ? "✓" : "(Buy at Seymour's Hardware)"}</li>
+            <li>Energy: <strong>${energyNeed}⚡</strong>, a long, hard day of building (about 4 hours) (You have: ${Math.floor(state.energy || 0)}) ${haveEnergy ? "✓" : "✗ Rest and eat well first"}</li>
           </ul>
-          <button class="btn-brass" id="btn-build-home" ${haveLumber && haveCash && haveTool ? "" : "disabled"}>
+          <div class="hp-box">
+            <div class="item-title" style="font-size:0.9rem">Layout practice · Level ${currentStage + 1}</div>
+            <p class="item-meta">A house is only as good as its layout. Before each stage, practise around the village: hold your tape measure or framing square and face things you could measure (fences, benches, doors, crates...).</p>
+            <div class="hp-row"><span>📏 Tape measurements</span><span class="hp-pips">${pips(tapeN)}</span><strong>${tapeN}/${need}</strong></div>
+            <div class="hp-row"><span>📐 Squaring checks</span><span class="hp-pips">${pips(sqN)}</span><strong>${sqN}/${need}</strong></div>
+            ${havePractice ? `<p class="item-meta" style="color:#15803d;margin-top:4px;">✓ Layout practice done for this stage.</p>` : `<p class="item-meta" style="margin-top:4px;">Only correct readings count. Each spot can be measured once a day.</p>`}
+          </div>
+          <button class="btn-brass" id="btn-build-home" ${haveLumber && haveCash && haveTool && havePractice && haveEnergy ? "" : "disabled"}>
             Construct Stage ${nextSpec.stage}: ${nextSpec.name}
           </button>
         </div>`;
@@ -1945,9 +1961,14 @@ ACM.Game = (function () {
     const buildBtn = document.getElementById("btn-build-home");
     if (buildBtn && nextSpec) {
       buildBtn.onclick = () => {
+        const e = homeEnergy(nextSpec.stage);
+        if ((state.energy || 0) < e) { toast(`Building a stage of the house takes ${e}⚡. Rest and eat well first.`, "bad"); return; }
+        spendTime(240, e);
         state.cash -= nextSpec.cashCost;
         state.lumberStock[nextSpec.lumberId] -= nextSpec.lumberUnits;
         state.homeStage = nextSpec.stage;
+        state.homePractice = { tape: 0, square: 0 };       // the next stage needs its own practice
+        logEvent("home_stage", { stage: nextSpec.stage });
         state.stars = Math.min(5.0, state.stars + 0.15);
         playTone(680, 0.25);
         updateHUD();

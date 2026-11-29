@@ -1034,3 +1034,11 @@ body.fs #game-canvas { max-height: none; width: 100%; }
 .sfr-ans { display: inline-block; padding: 1px 8px; border-radius: 10px; font-weight: bold; font-size: 0.82rem; }
 .sfr-ans.yes { background: #d1f2d9; color: #15803d; } .sfr-ans.no { background: #fbd5d0; color: #b91c1c; }
 @media (max-width: 600px) { .sfr-art { width: 84px; } }
+
+/* homestead layout practice */
+.hp-box { background: #fff8e6; border: 2px solid #e2cfa6; border-radius: 6px; padding: 8px 10px; margin: 6px 0 10px; }
+.hp-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 0.9rem; }
+.hp-row > span:first-child { flex: 1; }
+.hp-pips { display: inline-flex; gap: 4px; }
+.hp-pip { width: 14px; height: 14px; border-radius: 3px; background: #e2d6bc; border: 2px solid #b9a27a; }
+.hp-pip.on { background: #2e9b6a; border-color: #1f6e4b; }

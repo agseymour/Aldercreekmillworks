@@ -196,6 +196,13 @@ ACM.Measure = (function () {
         msg = `<p style="color:#b91c1c;font-weight:bold;">Not quite.</p><p class="item-meta">${right}</p><p class="item-meta">No penalty. You can measure it again tomorrow${m.kind === "tape" && m.parts && m.parts.length > 1 ? ", and there's another part of it to measure" : ""}.</p>`;
         if (ACM.Audio) ACM.Audio.sfx("bad");
       }
+      // layout practice for the homestead: every correct reading counts toward the next build stage
+      if (ok && (S.homeStage || 0) < 5) {
+        const hp = S.homePractice || (S.homePractice = { tape: 0, square: 0 });
+        hp[m.kind] = (hp[m.kind] || 0) + 1;
+        const need = ACM.HOME_PRACTICE || 3;
+        if (hp[m.kind] <= need) msg += `<p class="item-meta">🏡 Homestead practice: <strong>${Math.min(need, hp[m.kind])}/${need}</strong> ${m.kind === "tape" ? "measurements" : "squaring checks"} toward Stage ${(S.homeStage || 0) + 1}.${hp.tape >= need && hp.square >= need ? " Ready to build!" : ""}</p>`;
+      }
       game.updateHUD();
       game.logEvent("measure", { id: m.id, kind: m.kind, ok, first });
       document.getElementById("ms-fb").innerHTML = msg + `<div class="dialog-actions"><button class="btn-brass btn-sm" id="ms-done" data-space>Done</button></div>`;
