@@ -110,12 +110,35 @@ ACM.Guide = (function () {
     G().toast(`📱 Text from ${msg.from === "unknown" ? "Unknown number" : nm(msg.from)}`, "good");
     badge();
   }
+  /* food on its last good day texts you itself ("Hello? This is blueberries. Eat me today!"), once per food per day */
+  function foodDue() {
+    const s = S(), p = phone();
+    for (const [id, batches] of Object.entries(s.pantry || {})) {
+      const f = ACM.FOODS[id];
+      if (!f || f.shelf == null || p.last["food_" + id] === s.dayCount) continue;
+      const n = (batches || []).filter((b) => b.n > 0 && s.dayCount - b.d === f.shelf - 1).reduce((a, b) => a + b.n, 0);
+      if (!n) continue;
+      const short = f.name.replace(/^Wild\s+/, "").toLowerCase(), one = n === 1;
+      const me = one ? "me" : "us", im = one ? "I'm" : "we're", my = one ? "my" : "our";
+      const lines = [
+        `Hello? This is ${short}. Eat ${me} today! Tomorrow ${im} compost.`,
+        `Psst. It's the ${short} in your backpack${one ? "" : " (all " + n + " of us)"}. Today is ${my} last good day. Press F! 😋`,
+        `${short.charAt(0).toUpperCase() + short.slice(1)} here, just checking in. ${one ? "I'm" : "We're"} getting a bit soft... Eat ${me} today, please!`,
+        `Knock knock. Who's there? ${short.charAt(0).toUpperCase() + short.slice(1)}. ${short.charAt(0).toUpperCase() + short.slice(1)} who? ${short.charAt(0).toUpperCase() + short.slice(1)} that spoil tomorrow! Eat ${me} today.`
+      ];
+      return { id, from: `${f.icon || "🍽️"} ${f.name}`, text: lines[(s.dayCount * 7 + [...id].reduce((a, ch) => a + ch.charCodeAt(0), 0)) % lines.length] };
+    }
+    return null;
+  }
+
   function maybeText() {
     const s = S(), p = phone();
     if (s.dayCount !== p.day) {                       // a new day: pick two quiet times for possible texts
       p.day = s.dayCount; p.n = 0;
       p.slots = [570 + Math.floor(Math.random() * 90), 870 + Math.floor(Math.random() * 120)];
     }
+    // spoiling food speaks up first thing in the morning, on top of the neighbours' one or two texts a day
+    if (!p.mute && s.timeMin >= 400 && s.timeMin <= 1260 && !modalOpen()) { const ft = foodDue(); if (ft) { sendText({ from: ft.from, text: ft.text }, "food_" + ft.id); return; } }
     if (p.mute || p.n >= 2 || s.timeMin < p.slots[p.n] || s.timeMin > 1080 || modalOpen()) return;
     p.n++;
     // now and then, a lost hiker texts the wrong number (no more than once every few days)
@@ -139,7 +162,7 @@ ACM.Guide = (function () {
   function openPhone() {
     const s = S(), p = phone();
     const bubble = (m) => `<div class="ph-msg ${m.read ? "" : "new"}"><div class="ph-from">${m.from === "unknown" ? "Unknown number" : esc(npc(m.from) ? npc(m.from).name : m.from)} <span>Day ${m.d}, ${hhmm(m.m)}</span></div><div class="ph-text">${esc(m.text)}</div></div>`;
-    G().openModal("📱 Phone", `<div class="ph-wrap"><p class="item-meta" style="margin:0 0 6px;">Texts from neighbours about what to do next. ${p.mute ? "Texts are muted." : "You'll get one or two a day at most."}</p>
+    G().openModal("📱 Phone", `<div class="ph-wrap"><p class="item-meta" style="margin:0 0 6px;">Texts from neighbours about what to do next (and from any food about to spoil). ${p.mute ? "Texts are muted." : "Neighbours text one or two a day at most."}</p>
       <div class="ph-list">${p.msgs.length ? p.msgs.map(bubble).join("") : '<p class="item-meta">No messages yet.</p>'}</div>
       <div class="dialog-actions"><button class="btn-wood btn-sm" id="ph-mute">${p.mute ? "Unmute texts" : "Mute texts"}</button><button class="btn-brass btn-sm" data-act="close" data-space>Close</button></div></div>`);
     p.msgs.forEach((m) => { m.read = true; });
