@@ -100,14 +100,47 @@ ACM.ShopFX = (function () {
     },
     dust_collector(c, t) {
       backdrop(c);
-      const pulse = 1 + Math.sin(t * 3) * 0.06;
-      c.fillStyle = "#c8c0b0"; c.beginPath(); c.ellipse(70, 36, 22 * pulse, 26 * pulse, 0, 0, Math.PI * 2); c.fill();   // filter bag
-      c.fillStyle = "#e0d8c8"; c.beginPath(); c.ellipse(64, 30, 8, 12, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = "#8a8070"; c.beginPath(); c.ellipse(70, 84, 22, 14, 0, 0, Math.PI * 2); c.fill();   // collection bag
-      R(c, "#3a5a8a", 56, 56, 28, 16); disc(c, STEELDD, 70, 64, 6);
-      for (let i = 0; i < 4; i++) { const a = t * 18 + i * 1.571; R(c, "#9aa4ae", 70 + Math.cos(a) * 5 - 1, 64 + Math.sin(a) * 5 - 1, 2, 2); }   // impeller
-      R(c, "#4a4f57", 84, 62, 100, 6);                                              // hose
-      c.fillStyle = "#e9d3a4"; for (let i = 0; i < 14; i++) { const x = 184 - ((t * 70 + i * 13) % 100); c.fillRect(Math.round(x), 63 + (i % 3), 1, 1); }
+      // a two-stage cyclone: dust-laden air comes in from the machines, spins down the cone, chips drop into the
+      // clear bin and the cleaned air goes up through the motor and out the pleated filter
+      const cx = 92;
+      R(c, STEELDD, 70, 104, 44, 4); R(c, STEELDD, 74, 96, 4, 8); R(c, STEELDD, 106, 96, 4, 8);           // stand feet
+      // clear collection bin with the sawdust pile growing (empties and starts again every 14 s)
+      const fill = ((t % 14) / 14);
+      R(c, "rgba(200,225,240,0.25)", 72, 70, 40, 28); R(c, "#9fb4c2", 72, 70, 40, 2); R(c, "#9fb4c2", 72, 70, 1, 28); R(c, "#9fb4c2", 111, 70, 1, 28); R(c, "#7a8a96", 72, 97, 40, 2);
+      const ph = Math.round(3 + fill * 20);
+      for (let x = 73; x < 111; x++) {                                                                         // a mounded pile, higher in the middle
+        const bump = Math.round(Math.sin((x - 73) / 38 * Math.PI) * (2 + fill * 6)), top = 97 - ph - bump + Math.round(Math.sin(x * 1.7) * 0.8);
+        R(c, "#c9a46a", x, top, 1, 97 - top); R(c, "#e2c48e", x, top, 1, 1);
+        if ((x * 7) % 5 === 0) R(c, "#a8844e", x, top + 3 + (x % 4), 1, 1);
+        if ((x * 11) % 9 === 0) R(c, "#f0dcb0", x, top + 6 + (x % 3), 2, 1);
+      }
+      R(c, "rgba(255,255,255,0.18)", 74, 72, 3, 24);                                                          // glint on the bin
+      R(c, STEELD, 84, 66, 16, 5);                                                                            // drop tube
+      // the cyclone cone, with chips spiralling down it
+      c.fillStyle = STEEL; c.beginPath(); c.moveTo(cx - 22, 30); c.lineTo(cx + 22, 30); c.lineTo(cx + 6, 66); c.lineTo(cx - 6, 66); c.closePath(); c.fill();
+      c.fillStyle = "#dfe6ec"; c.beginPath(); c.moveTo(cx - 22, 30); c.lineTo(cx - 16, 30); c.lineTo(cx - 3, 66); c.lineTo(cx - 6, 66); c.closePath(); c.fill();
+      c.fillStyle = STEELD; c.beginPath(); c.moveTo(cx + 22, 30); c.lineTo(cx + 18, 30); c.lineTo(cx + 4, 66); c.lineTo(cx + 6, 66); c.closePath(); c.fill();
+      for (let i = 0; i < 16; i++) {
+        const k = (t * 0.5 + i / 16) % 1, rr = 20 * (1 - k) + 4, y = 32 + k * 34, a = t * 9 + i * 1.3 + k * 12;
+        if (Math.sin(a) > -0.2) R(c, i % 3 ? "#d8b47a" : "#a8844e", cx + Math.cos(a) * rr, y, 2, 1);
+      }
+      R(c, STEELDD, cx - 24, 26, 48, 6); R(c, STEEL, cx - 24, 26, 48, 1);                                     // cyclone top ring
+      // motor and impeller housing on top
+      R(c, "#2a5a8a", cx - 14, 8, 28, 18); R(c, "#4a8ac8", cx - 14, 8, 28, 2); for (let y = 12; y < 24; y += 3) R(c, "#1a3a5a", cx - 12, y, 24, 1);
+      R(c, STEELDD, cx - 6, 2, 12, 6); disc(c, RED, cx + 9, 20, 2);
+      // the motor's cooling fan spinning
+      for (let i = 0; i < 3; i++) { const a = t * 20 + i * 2.094; R(c, "#9aa4ae", cx + Math.cos(a) * 3 - 1, 4 + Math.sin(a) * 2, 2, 1); }
+      // intake hose from the shop, with chips racing in
+      R(c, "#3a3f46", cx + 22, 36, 90, 8); for (let x = cx + 26; x < 200; x += 6) R(c, "#2a2e34", x, 36, 1, 8);
+      c.fillStyle = "#e9d3a4"; for (let i = 0; i < 16; i++) { const x = 198 - ((t * 80 + i * 11) % 86); c.fillRect(Math.round(x), 38 + (i % 4), 1 + (i % 2), 1); }
+      // exhaust to the pleated filter cartridge, which puffs gently
+      R(c, STEELD, cx - 40, 12, 26, 6);
+      const puff = Math.sin(t * 3) * 1.5;
+      R(c, "#d8d2c0", 20 - puff, 14, 26 + puff * 2, 64); for (let y = 16; y < 76; y += 3) R(c, "#b0a890", 20 - puff, y, 26 + puff * 2, 1);
+      R(c, STEELDD, 18, 10, 30, 5); R(c, STEELDD, 18, 78, 30, 5); R(c, "#8a8070", 22, 83, 22, 6);             // filter caps and fine-dust bag
+      R(c, "rgba(255,255,255,0.25)", 24, 16, 2, 60);
+      // label: when the bin is nearly full a red tag appears, a reminder to empty it before it overflows
+      if (fill > 0.8 && Math.floor(t * 3) % 2) { R(c, RED, 114, 74, 26, 10); R(c, "#ffffff", 117, 77, 20, 1); R(c, "#ffffff", 117, 80, 14, 1); }
     },
     sawmachine(c, t, w) {
       backdrop(c);
@@ -442,14 +475,16 @@ ACM.ShopFX = (function () {
       const ok = ACM.Safety.has(game, I.permit);
       permitLine = `<p class="insp-permit ${ok ? "ok" : ""}">${ok ? "✓ You hold the safety permit for this machine." : "You don't hold the permit yet: take the test at the Safety Permit Board in the schoolhouse."}</p>`;
     }
+    const sec = (h, v) => `<h4>${esc(h)}</h4>` + (Array.isArray(v) ? `<ul>${v.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>` : `<p>${esc(v)}</p>`);
+    const body = I.sections ? I.sections.map(([h, v]) => sec(h, v)).join("") + (I.tag ? `<p class="insp-ppe">${esc(I.tag)}</p>` : "") : null;
     game.openModal(I.title, `<div class="inspect"><canvas class="insp-cv" width="${W}" height="${H}"></canvas>
-      <div class="insp-info">
+      <div class="insp-info">${body != null ? body + "</div></div>" : `
         <h4>What it does</h4><p>${esc(I.does)}</p>
         <h4>Stage of production</h4><p>${esc(I.stage)}</p>
         <h4>Main dangers</h4><ul>${I.dangers.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
         <h4>Safe use</h4><ul>${I.safe.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
         <p class="insp-ppe"><strong>PPE:</strong> ${esc(I.ppe)}</p>${permitLine}
-      </div></div>
+      </div></div>`}
       <div class="dialog-actions">${back ? `<button class="btn-wood btn-sm insp-back" data-space>← Back to the shop</button>` : `<button class="btn-wood btn-sm" data-act="close" data-space>Done looking</button>`}</div>`);
     const bk = document.querySelector("#modal-body .insp-back"); if (bk) bk.onclick = back;
     const cv = document.querySelector("#modal-body .insp-cv");
@@ -502,6 +537,9 @@ ACM.ShopFX = (function () {
     work("Milling the log", "sawmachine", 3, done, { steps: ["Loading the log...", "Slicing off the slab...", "Sawing boards..."] });
   }
 
-  const api = { locked: false, inspect, use, fabricate, mill, has: (id) => !!INFO[id], canInspect: (id) => !!(INFO[id] || toolCard(id)), INFO };
+  // other modules (ACM.Nature) add their own close-ups: register(id, info, scene(c, t)) with info.sections
+  function register(id, info, scene) { INFO[id] = info; if (scene) SCENES[id] = scene; }
+  const draw = { W, H, R, disc, backdrop, board, dust, sweep, blade };
+  const api = { register, draw, locked: false, inspect, use, fabricate, mill, has: (id) => !!INFO[id], canInspect: (id) => !!(INFO[id] || toolCard(id)), INFO };
   return api;
 })();
