@@ -1395,6 +1395,10 @@ ACM.Game = (function () {
     return { key: "board", html: "Pick a commission at the <strong>Town Board</strong>, then talk with neighbours to build friendships.", npc: null };
   }
   const stripTags = (h) => String(h || "").replace(/<[^>]+>/g, "");
+  /* Write text into the page only when it actually changes. Rewriting the same words every frame makes Chrome's
+     page translation redo them each time, so the text flickers between languages and the bars jump in height. */
+  function setHTML(el, html) { if (el && el.dataset.src !== html) { el.dataset.src = html; el.innerHTML = html; } }
+  function setText(el, text) { if (el && el.dataset.src !== text) { el.dataset.src = text; el.textContent = text; } }
   function updateObjective() {
     const el = document.getElementById("objective-bar");
     if (!el || !state.tut) return;
@@ -1402,7 +1406,7 @@ ACM.Game = (function () {
     const ms = mission();
     state.tut.target = ms && ms.npc && ms.key.indexOf("tut:") === 0 ? ms.npc : null;
     el.classList.remove("hidden");
-    el.innerHTML = ms ? (ms.key === "job" ? ms.html : `<strong>Next:</strong> ${ms.html}`) : "";
+    setHTML(el, ms ? (ms.key === "job" ? ms.html : `<strong>Next:</strong> ${ms.html}`) : "");
     if (ACM.Guide) ACM.Guide.refresh();
   }
 
@@ -1539,8 +1543,8 @@ ACM.Game = (function () {
     const info = document.getElementById("info-bar");
     const key = hoverKey || state.slots[state.sel];
     const it = key ? items.get(key) : null;
-    if (!hoverKey && state.sel < 0) { info.innerHTML = `<span style="color:#e8d9b0;">👀 Nothing in hand: just looking. Face something and press <strong>E</strong> for a closer look. Pick a slot to hold a tool; press it again (or X) to put it away.</span>`; return; }
-    info.innerHTML = it ? `${infoText(items, key)}${it.extra ? " · " + escapeHtml(it.extra) : ""} <span class="item-meta" style="color:#d9c08a;">— ${escapeHtml(String(it.desc || "").split(". ")[0].slice(0, 100))}</span>` : `<span style="color:#b9a47a;">Empty slot. Number keys 1–0, - and = pick a slot; ← → or Q or the mouse wheel cycle.</span>`;
+    if (!hoverKey && state.sel < 0) { setHTML(info, `<span style="color:#e8d9b0;">👀 Nothing in hand: just looking. Face something and press <strong>E</strong> for a closer look. Pick a slot to hold a tool; press it again (or X) to put it away.</span>`); return; }
+    setHTML(info, it ? `${infoText(items, key)}${it.extra ? " · " + escapeHtml(it.extra) : ""} <span class="item-meta" style="color:#d9c08a;">— ${escapeHtml(String(it.desc || "").split(". ")[0].slice(0, 100))}</span>` : `<span style="color:#b9a47a;">Empty slot. Number keys 1–0, - and = pick a slot; ← → or Q or the mouse wheel cycle.</span>`);
   }
   function renderPlantBar() { renderHotbar(); }
 
@@ -2527,15 +2531,15 @@ ACM.Game = (function () {
 
         const st = ACM.World.getActiveStation();
         if (st) {
-          hintEl.textContent = st.prompt;
+          setText(hintEl, st.prompt);
           interactBtn.disabled = false;
-          interactBtn.textContent = st.id === "exit" ? "Leave [E]" : String(st.id).indexOf("forage:") === 0 ? "Pick [E]" : st.measure ? "Measure [E]" : st.npc ? `Talk to ${st.shortLabel} [E]` : `Open ${st.shortLabel} [E]`;
+          setText(interactBtn, st.id === "exit" ? "Leave [E]" : String(st.id).indexOf("forage:") === 0 ? "Pick [E]" : st.measure ? "Measure [E]" : st.npc ? `Talk to ${st.shortLabel} [E]` : `Open ${st.shortLabel} [E]`);
         } else {
-          hintEl.textContent = selectedSaplingId()
+          setText(hintEl, selectedSaplingId()
             ? "Planting mode: click an open grass tile within reach (or face one and press E). Q or ← → changes slot."
-            : "WASD to move · click to travel · E interact · 1–0 hotbar · F eat · I backpack · H help";
+            : "WASD to move · click to travel · E interact · 1–0 hotbar · F eat · I backpack · H help");
           interactBtn.disabled = true;
-          interactBtn.textContent = "Walk to a Building";
+          setText(interactBtn, "Walk to a Building");
         }
       } catch (err) {
         console.error("Frame render error:", err);
