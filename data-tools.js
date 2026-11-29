@@ -81,6 +81,20 @@ ACM.TOOLS = [
     curriculumNote: "Plan an escape path at 45° away from the felling direction before making the back cut."
   },
 
+  {
+    id: "watering_can",
+    name: "Watering Can",
+    category: "forestry",
+    tier: 1,
+    price: 0,
+    starter: true,
+    noShop: true,
+    maxDurability: 999,
+    sharpenCost: 0,
+    desc: "A gift from Routledge's nursery. Water a young sapling you planted once a day (hold the can, face the sapling, press E) and it grows a day faster.",
+    curriculumNote: "Young trees need about 2-3 cm of water a week. Water at the base, not the leaves, and less often but deeply so roots grow down."
+  },
+
   // --- TIER 1 PURCHASABLE TOOLS ---
   {
     id: "screwdriver",

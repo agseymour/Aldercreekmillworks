@@ -198,6 +198,8 @@ ACM.Minigames = (function () {
         game.state.lumberStock[lid] -= job.lumberReq.units;
         prog.lumberAssigned = lid;
         prog.lumberFit = fit;
+        prog.kiln = false;
+        if (ACM.Daily) ACM.Daily.onLumberAssigned(job, lid, prog);
         prog.cutIndex = 0;
         prog.completedTools = [];
         prog.nailChecked = false;
@@ -380,6 +382,7 @@ ACM.Minigames = (function () {
           game.toast(`Safety Stop! Buy ${names} at Seymour's Hardware first.`, "bad");
           return;
         }
+        if (ACM.Daily && !ACM.Daily.machinesOk()) { game.toast(ACM.Daily.tagOutMessage(), "bad"); return; }
         if (!game.canWork(3, "run the " + toolObj.name)) return;
 
         if (game.state.toolDurability[tid] !== undefined && game.state.toolDurability[tid] < 500) {
@@ -534,13 +537,15 @@ ACM.Minigames = (function () {
   function openAssemblyTable(game) {
     const job = game.getActiveProject();
     if (!job) {
-      game.openModal("Assembly & Finishing Table", `<p>No active build on the bench. Accept a customer order at the <strong>Town Commission Board</strong>.</p>`);
+      game.openModal("Assembly & Finishing Table", (ACM.Daily ? ACM.Daily.clampPanel() : "") + `<p>No active build on the bench. Accept a customer order at the <strong>Town Commission Board</strong>.</p>`);
+      if (ACM.Daily) ACM.Daily.bindClampPanel(() => openAssemblyTable(game));
       return;
     }
 
     const prog = game.state.jobProgress;
     if (!partsReady(job, prog)) {
-      game.openModal("Assembly & Finishing Table", `<p>Your parts aren't ready for assembly yet! Complete all layout measurements and sawing steps at the <strong>Layout & Milling Bench</strong> first.</p>`);
+      game.openModal("Assembly & Finishing Table", (ACM.Daily ? ACM.Daily.clampPanel() : "") + `<p>Your parts aren't ready for assembly yet! Complete all layout measurements and sawing steps at the <strong>Layout & Milling Bench</strong> first.</p>`);
+      if (ACM.Daily) ACM.Daily.bindClampPanel(() => openAssemblyTable(game));
       return;
     }
 
@@ -562,14 +567,19 @@ ACM.Minigames = (function () {
     `;
 
     if (prog.fastened) {
+      const canClamp = ACM.Daily && ACM.Daily.canClamp(job), busy = ACM.Daily && !job.heritage && !job.boat && !canClamp;
       html += `
         <div style="margin-top:16px; text-align:center;">
           <button class="btn-green btn-lg" id="btn-deliver-job">Finish & Wrap the Project · ${game.fabricateEnergy(job)}⚡ (then take it to ${job.client})</button>
+          ${canClamp ? `<div style="margin-top:8px;"><button class="btn-brass" id="btn-clamp-job">Glue & clamp it overnight · ${game.fabricateEnergy(job)}⚡</button>
+            <p class="item-meta">Glue cures best overnight. Take it out of the clamps ${ACM.Daily.nextClassDayName()} (or the class day after) for <strong>+10% pay</strong>. Leave it longer and the clamps dent the wood.</p></div>`
+            : busy ? `<p class="item-meta" style="margin-top:6px;">Your clamps are holding another glue-up. Free them up to glue this one overnight.</p>` : ""}
         </div>
       `;
     }
 
-    game.openModal("Assembly & Finishing Table", sheetBtn(job) + html);
+    game.openModal("Assembly & Finishing Table", (ACM.Daily ? ACM.Daily.clampPanel() : "") + sheetBtn(job) + html);
+    if (ACM.Daily) ACM.Daily.bindClampPanel(() => openAssemblyTable(game));
 
     document.getElementById("btn-do-square").onclick = () => {
       if (!game.canWork(2, "check the diagonals")) return;
@@ -624,8 +634,9 @@ ACM.Minigames = (function () {
     };
 
     const deliverBtn = document.getElementById("btn-deliver-job");
-    if (deliverBtn) {
-      deliverBtn.onclick = () => {
+    const clampBtn = document.getElementById("btn-clamp-job");
+    if (clampBtn) clampBtn.onclick = () => finish(true);
+    const finish = (clamp) => {
         const job = game.getActiveProject();
         if (job) {
           // the build itself takes energy too: 8 for a Tier 1 piece, up to 24 for Tier 5
@@ -635,10 +646,10 @@ ACM.Minigames = (function () {
           game.updateHUD();
           game.tiredSlip("finishing");
         }
-        if (ACM.ShopFX && job) ACM.ShopFX.fabricate(job, () => game.completeActiveProject());
-        else game.completeActiveProject();
-      };
-    }
+        if (ACM.ShopFX && job) ACM.ShopFX.fabricate(job, () => game.completeActiveProject({ clamp }));
+        else game.completeActiveProject({ clamp });
+    };
+    if (deliverBtn) deliverBtn.onclick = () => finish(false);
   }
 
   return {

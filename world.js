@@ -554,7 +554,7 @@ ACM.World = (function () {
   /* ----------------------------------------------------------- effects */
   const bursts = [];
   function spawnBurst(tx, ty, kind) {
-    const cols = kind === "leaves" ? ["#4f9a3c", "#6fbf55", "#3b7a2e", "#8a5a30"] : kind === "dirt" ? ["#6a4a2a", "#8a6a40"] : ["#d9b680", "#a87a44", "#7a5232"];
+    const cols = kind === "leaves" ? ["#4f9a3c", "#6fbf55", "#3b7a2e", "#8a5a30"] : kind === "dirt" ? ["#6a4a2a", "#8a6a40"] : kind === "water" ? ["#7cc4e8", "#b8e2f6", "#3d8fd0", "#e6f6ff"] : ["#d9b680", "#a87a44", "#7a5232"];
     const n = kind === "dirt" ? 8 : 18;
     for (let i = 0; i < n; i++) {
       bursts.push({ x: tx * T + 16 + (Math.random() - 0.5) * 20, y: ty * T + 10 + Math.random() * 20, vx: (Math.random() - 0.5) * 3.2, vy: -1 - Math.random() * 3, life: 26 + Math.random() * 16, col: cols[i % cols.length], s: 2 + Math.floor(Math.random() * 3) });
@@ -1168,6 +1168,7 @@ ACM.World = (function () {
         const cv = plantedSprite(t, season);
         ctx.drawImage(cv, t.tx * T - 16, t.ty * T + 30 - 92); edgeLight(ctx, cv, t.tx * T - 16, t.ty * T + 30 - 92);
         if ((t.stage || 0) >= 2) AW.drawReadyMark(ctx, t.tx, t.ty, tick);
+        else if (ACM.Daily && ACM.Daily.treeOverlay) ACM.Daily.treeOverlay(ctx, t, tick);
         break;
       }
       case "scen": AW.drawScenery(ctx, e.s, season); break;
@@ -1184,6 +1185,7 @@ ACM.World = (function () {
         break;
       }
       case "furn": AB.drawFurniture(ctx, e.f); break;
+      case "custom": e.draw(ctx); break;
       case "mach": AB.drawMachine(ctx, e.m); break;
       case "npc": {
         const n = e.n;
@@ -1326,6 +1328,7 @@ ACM.World = (function () {
     ctx.drawImage(ground, camera.x, camera.y, VW, VH, camera.x, camera.y, VW, VH);
     if (AW.warmGround) AW.warmGround(season, camera.x + VW / 2, camera.y + VH / 2, 1);
     { const wk = AW.getWorkshop(season, ACM.Workshop ? ACM.Workshop.zones(curState) : { west: true, east: true }); ctx.drawImage(wk.cv, wk.x, wk.y); }
+    if (ACM.Daily && ACM.Daily.drawFloor) ACM.Daily.drawFloor(ctx, state, tick);   // sawdust on the shop floor
     AW.drawWaterShimmer(ctx, camera.x, camera.y, tick, VW, VH);
     if (atm) AT.water(ctx, camera, VW, VH, atm, tick);
 
@@ -1386,6 +1389,7 @@ ACM.World = (function () {
       if ((state.ownedTools || []).includes(m.tool)) list.push({ k: "mach", by: (m.y + m.h) * T, m });
     });
     rabbits.forEach((r) => list.push({ k: "rabbit", by: r.y, r }));
+    if (ACM.Daily && ACM.Daily.entities) ACM.Daily.entities(state, list, tick);   // drying stack, broom, dust haze, tag-outs
     { const sg = state.story, hr = (state.timeMin / 60) % 24; if (sg && sg.met && sg.stage < 5 && (hr >= 17.5 || hr < 6)) list.push({ k: "ghost", by: 1e6, x: 76.5 * T, y: 47.5 * T }); }
     list.push({ k: "player", by: player.y });
     list.sort((a, b) => a.by - b.by);

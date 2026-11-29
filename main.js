@@ -76,7 +76,7 @@ ACM.Game = (function () {
     sawdustHazard: 0,
     safetyIncidents: 0,
     legacyTitle: "Apprentice Woodworker",
-    ownedTools: ["tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"],
+    ownedTools: ["tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe", "watering_can"],
     toolDurability: { crosscut_saw: 18 },
     lumberStock: { pine_s4s: 3 },
     saplingBag: { sapling_pine: 2 },
@@ -281,7 +281,7 @@ ACM.Game = (function () {
           <strong>Seymour (Hardware Shopkeeper):</strong>
           <p class="item-meta">"Morning! Need sharp blades, a new saw, or safety gear? Keep your edges honed and your shop dust swept."</p>
         </div>
-        <button class="btn-wood btn-sm" id="btn-sweep-shop">Sweep Workshop Sawdust (Free)</button>
+        <button class="btn-wood btn-sm" id="btn-sweep-shop">Send Seymour's nephew to sweep your shop ($10)</button>
       </div>
     `;
 
@@ -326,9 +326,14 @@ ACM.Game = (function () {
     openModal("Seymour's Hardware & Tool Shop", html);
 
     document.getElementById("btn-sweep-shop").onclick = () => {
+      if (!(state.sawdustHazard > 0)) { toast("Seymour: 'Your floor's already clean. Good habits!'", ""); return; }
+      if (state.cash < 10) { toast("Seymour: 'My nephew charges $10. Or grab the broom in your workshop, that's free!'", "bad"); return; }
+      state.cash -= 10;
       state.sawdustHazard = 0;
+      if (state.daily) { state.daily.tagged = false; state.daily.sweptAt = ACM.Daily ? ACM.Daily.now() : Date.now(); }
+      logEvent("sweep", { paid: true });
       updateHUD();
-      toast("Workshop floor swept clean! Sawdust hazard reset to 0%.", "good");
+      toast("Seymour's nephew swept your workshop clean (-$10). Next time, the broom on your north wall is free!", "good");
       openToolShop();
     };
 
@@ -903,6 +908,13 @@ ACM.Game = (function () {
     const fg = ACM.Map.forageIndex.get(ty * ACM.Map.W + tx);
     if (fg && !ACM.World.treeInfoAt(tx, ty) && ACM.Forage.available(state, fg)) { harvestForage(fg.i); return; }
     const info = ACM.World.treeInfoAt(tx, ty);
+    if (heldTool() === "watering_can" && ACM.Daily) {
+      if (info && info.kind === "planted" && info.stage < 2) { ACM.Daily.water(info.obj, tx, ty); renderPlantBar(); updateHUD(); }
+      else if (info && info.stage >= 2) toast("This tree is grown. Save your water for young saplings.", "");
+      else if (info) toast("Wild seedlings look after themselves. Water the saplings you planted.", "");
+      else toast("Face a young sapling you planted and press E to water it.", "");
+      return;
+    }
     if (info) {
       if (info.stage >= 2) fellTree(tx, ty, info);
       else if (heldTool() === "felling_axe") {
@@ -934,6 +946,7 @@ ACM.Game = (function () {
     const sap = ACM.SAPLINGS.find((s) => s.id === sid);
     state.saplingBag[sid]--;
     state.trees.push(makeTree(sap, tx, ty, Math.min(perkFx().growBonus, sap.growDays - 1)));
+    if (ACM.Daily) ACM.Daily.onPlanted(state.trees[state.trees.length - 1]);
     if (state.saplingBag[sid] <= 0) state.selectedSapling = availableSaplingIds()[0] || null;
     state.stats.planted = (state.stats.planted || 0) + 1;
     spendTime(5, 2);
@@ -1639,7 +1652,7 @@ ACM.Game = (function () {
   /* Only tools you use out in the world travel in the backpack: the axe for felling, and the tape measure and
      framing square for measuring things around town. Everything else (saws, hammer, drill, machines, safety gear)
      stays in the workshop, on the Tool Wall or the shop floor, and is used from the benches. */
-  const CARRIED_TOOLS = ["felling_axe", "tape_measure", "framing_square"];
+  const CARRIED_TOOLS = ["felling_axe", "tape_measure", "framing_square", "watering_can"];
   function invItems() {
     const out = new Map();
     (state.ownedTools || []).forEach((id) => {
@@ -2033,7 +2046,8 @@ ACM.Game = (function () {
     }
   }
 
-  function completeActiveProject() {
+  function completeActiveProject(opts) {
+    opts = opts || {};
     const job = getActiveProject();
     if (!job) return;
 
@@ -2057,8 +2071,9 @@ ACM.Game = (function () {
     }
     // the build is finished: wrap it up. It sits in the backpack until it is handed to the client.
     if (!Array.isArray(state.products)) state.products = [];
-    const prod = { id: "pr" + Date.now().toString(36) + state.products.length, pid: job.id, quality: Q, mistakes: prog.mistakes, lumber: prog.lumberAssigned, built: state.dayCount };
-    state.products.push(prod);
+    const prod = { id: "pr" + Date.now().toString(36) + state.products.length, pid: job.id, quality: Q, mistakes: prog.mistakes, lumber: prog.lumberAssigned, built: state.dayCount, bonus: { kiln: prog.kiln ? 0.1 : 0 } };
+    const clamped = !!(opts.clamp && ACM.Daily && ACM.Daily.canClamp(job));
+    if (clamped) ACM.Daily.clamp(prod); else state.products.push(prod);
     state.accepted = state.accepted.filter((x) => x !== job.id);
     state.activeProjectId = null;
     state.jobProgress = freshProgress();
@@ -2071,7 +2086,7 @@ ACM.Game = (function () {
     updateObjective();
     renderHotbar();
     closeModal();
-    toast(`Finished the ${job.title} (${Q.name} work). It's in your backpack: ${targetText(job)}`, "good");
+    if (!clamped) toast(`Finished the ${job.title} (${Q.name} work). It's in your backpack: ${targetText(job)}`, "good");
     ACM.CloudSync.saveToCloud(state);
   }
 
@@ -2086,7 +2101,7 @@ ACM.Game = (function () {
     return { type: "board", label: "the Town Hall commission board (" + c + ")" };
   }
   const targetText = (job) => { const t = deliveryTarget(job); return t.type === "npc" ? `take it to ${t.label} and hand it over.` : t.type === "gate" ? `take it to ${t.label}.` : t.type === "dock" ? `take it to ${t.label} and launch it.` : `hand it in at ${t.label}.`; };
-  const pendingProduct = (pid) => (state.products || []).some((p) => p.pid === pid);
+  const pendingProduct = (pid) => (state.products || []).some((p) => p.pid === pid) || (ACM.Daily && state.daily ? ACM.Daily.clampedPids().includes(pid) : false);
   function productsFor(t) {   // products addressed to an npc id / "board" / "gate"
     return (state.products || []).filter((p) => { const job = projectById(p.pid); if (!job) return false; const d = deliveryTarget(job); return t === "board" ? d.type === "board" : t === "gate" ? d.type === "gate" : t === "dock" ? d.type === "dock" : d.type === "npc" && d.id === t; });
   }
@@ -2107,7 +2122,8 @@ ACM.Game = (function () {
     // the wood chosen: the client's favourite earns a bonus, a poor choice costs pay and reputation (and they say why)
     const fit = ACM.woodFit && prog.lumberAssigned ? ACM.woodFit(job, prog.lumberAssigned) : { level: "ok" };
     const woodPay = fit.level === "poor" ? 0.6 : 1, woodStar = fit.level === "poor" ? 0.4 : 1;
-    const netPay = Math.max(1, Math.round(job.basePay * Q.pay * (1 + fx.payBonus) * homeMultiplier * repeatF * woodPay));
+    const bonus = ACM.Daily ? ACM.Daily.payBonus(prod) : { mult: 1, notes: [] };
+    const netPay = Math.max(1, Math.round(job.basePay * Q.pay * (1 + fx.payBonus) * homeMultiplier * repeatF * woodPay * bonus.mult));
     const preferredBonus = fit.level === "best" ? 0.15 : 0;
     // reputation from easy or repeated work shrinks, so stars can't be farmed on one small job
     const prevBuilds = state.completedProjectIds.filter((id) => id === job.id).length;
@@ -2138,6 +2154,7 @@ ACM.Game = (function () {
     if (who.type === "npc") addFriend(who.id, 20);
     logEvent("deliver", { pid: job.id, pay: netPay, stars: Number(starDelta.toFixed(2)), mistakes: prog.mistakes, quality: Q.name, lumber: prog.lumberAssigned, fit: fit.level });
     if (woodNote) setTimeout(() => toast(woodNote, fit.level === "poor" ? "bad" : "good"), job.choice ? 300 : 1600);
+    if (bonus.notes.length) setTimeout(() => toast(`${clientName} runs a hand over it: "Lovely work." Bonus: ${bonus.notes.join(", ")}.`, "good"), job.choice ? 600 : 2600);
     if (ACM.Audio) ACM.Audio.sfx("coin");
     tutDone("first_delivery");
     if (job.boat) { state.boat = true; logEvent("boat_built", {}); }
@@ -2290,6 +2307,8 @@ ACM.Game = (function () {
     else if (id === "ranger_map") openForestReport();
     else if (id === "bed") { sleepNow(false); }
     else if (id === "lumber_rack") openLumberRack();
+    else if (id === "drying_stack" && ACM.Daily) ACM.Daily.openStack();
+    else if (id === "broom" && ACM.Daily) ACM.Daily.openBroom();
     else if (id === "tool_wall") openToolWall();
     else if (id === "blueprint_desk") ACM.Minigames.openBlueprintDesk(this);
     else if (id === "drafting_table") ACM.Drafting.open(ACM.Game);
@@ -2350,7 +2369,7 @@ ACM.Game = (function () {
     if (typeof state.dayCount !== "number") state.dayCount = 1;
     if (!state.season) state.season = "Spring";
     if (!state.weather) state.weather = "Sunny";
-    ["tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe"].forEach((tid) => {
+    ["tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe", "watering_can"].forEach((tid) => {
       if (!state.ownedTools.includes(tid)) state.ownedTools.push(tid);
     });
     // the short-lived "eyeballs" item is gone: hands are simply empty by default now
@@ -2492,6 +2511,7 @@ ACM.Game = (function () {
       }
       $in("input-pin").value = "";
       startAutosave();
+      if (ACM.Daily) ACM.Daily.onLogin();
       document.getElementById("creator-modal").classList.add("hidden");
       updateHUD();
       renderPlantBar();
@@ -2843,6 +2863,8 @@ ACM.Game = (function () {
     goalTarget,
     deliveryTargets,
     mission,
+    projectById,
+    updateObjectiveNow: () => updateObjective(),
     stripTags,
     testAuto() {                       // used by the hidden teacher panel: finish whatever the next task is
       const out = [];

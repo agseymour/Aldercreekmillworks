@@ -33,7 +33,7 @@ ACM.Guide = (function () {
     el.id = "bulletin";
     const wx = { Sunny: "Clear skies today.", Cloudy: "Grey and cloudy.", Rain: "Rain today. Dress for mud.", Snow: "Snow is falling.", Windy: "Breezy out." }[s.weather] || "";
     el.innerHTML = `<div class="bl-head">📰 Blomidon Bulletin <span>${esc(s.season)}, Day ${s.dayCount}</span></div>
-      <div class="bl-body">${wx} <strong>Today:</strong> ${ms ? ms.html : "Look around the village."}</div>
+      <div class="bl-body">${wx} <strong>Today:</strong> ${ms ? ms.html : "Look around the village."}${ACM.Daily ? ACM.Daily.choresLine() : ""}</div>
       <button class="btn-brass btn-sm" id="bl-ok">Got it</button>`;
     document.getElementById("viewport-wrap").appendChild(el);
     const close = () => { el.classList.add("out"); setTimeout(() => el.remove(), 400); };
@@ -123,6 +123,8 @@ ACM.Guide = (function () {
       sendText({ from: "unknown", text: ACM.Eggs.wrongNumber(s.dayCount * 131 + p.n) }, "wrong");
       return;
     }
+    // daily chores (drying stack, glue-up, sawdust, thirsty saplings): at most one reminder per chore per real day
+    if (ACM.Daily) { const dm = ACM.Daily.reminder(); if (dm) { sendText({ from: dm.from, text: dm.text }, dm.key); return; } }
     // now and then (never more than one every 3 days), a neighbour texts a clue about something worth a closer look;
     // each clue is only ever sent once
     if (ACM.Hints && s.dayCount >= 2 && Math.random() < 0.35 && (p.last.clue == null || s.dayCount - p.last.clue >= 3)) {

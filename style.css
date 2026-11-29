@@ -1066,3 +1066,18 @@ body.fs #game-canvas { max-width: none; }
 .page-btn { font: inherit; font-weight: bold; padding: 8px 14px; border: 2px solid #d49b35; border-bottom: none; border-radius: 8px 8px 0 0; background: #ead9b4; color: #5a3d24; cursor: pointer; margin-bottom: -2px; }
 .page-btn.on { background: #fff7e6; color: #2a1a0e; border-bottom: 2px solid #fff7e6; }
 .page-btn:hover:not(.on) { background: #f3e5c6; }
+
+/* ---- daily chores (daily.js): pictures beside short news items, the moisture bar, the clamp panel ---- */
+.dl-news { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
+.dl-news p { margin: 0; }
+.dl-pic { width: 144px; height: 108px; flex: none; image-rendering: pixelated; border: 2px solid #d49b35; border-radius: 6px; background: #efe4cc; }
+.dl-pic.dl-big { width: 192px; height: 144px; }
+.dl-mc { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.dl-mc span { font-size: 0.85rem; width: 64px; }
+.dl-mc b { display: block; height: 12px; border-radius: 6px; min-width: 6px; flex: none; max-width: 160px; }
+.dl-mc em { font-style: normal; font-weight: bold; }
+.dl-clamp { display: flex; flex-direction: row; gap: 12px; align-items: center; margin-bottom: 12px; border-color: #d49b35; background: #fff7e6; }
+.dl-clamp .dl-pic { width: 112px; height: 84px; }
+.dl-meter-wrap { text-align: center; }
+.dl-meter-wrap canvas { width: 100%; max-width: 480px; image-rendering: pixelated; cursor: crosshair; border: 2px solid #d49b35; border-radius: 6px; }
+@media (max-width: 600px) { .dl-news, .dl-clamp { flex-direction: column; align-items: flex-start; } }

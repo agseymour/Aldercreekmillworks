@@ -156,6 +156,12 @@ ACM.Map = (function () {
     { id: 'tool_wall', kind: 'toolwall', x: 17, y: 6, w: 1, h: 1 }     // pegboard where the workshop tools hang
   ];
   furniture.forEach((f) => rect(blocked, f.x, f.y, f.x + f.w - 1, f.y + f.h - 1));
+  // daily chores (daily.js): the broom leans on the north wall, the drying stack stands outside the east wall
+  const broomSpot = { x: 14, y: 6, w: 1, h: 1 }, dryStack = { x: 30, y: 14, w: 3, h: 2 };
+  rect(blocked, broomSpot.x, broomSpot.y, broomSpot.x, broomSpot.y);
+  rect(blocked, dryStack.x, dryStack.y, dryStack.x + 2, dryStack.y + 1);
+  rect(noPlant, dryStack.x - 1, dryStack.y - 1, dryStack.x + 3, dryStack.y + 3);
+  rect(occ, dryStack.x, dryStack.y, dryStack.x + 2, dryStack.y + 1);
   // power tools appear (and become solid) once the student owns them. They stand against the walls, leaving
   // the middle of the shop open, and they move as the shop grows (see layoutMachines below).
   const machines = [
@@ -200,6 +206,8 @@ ACM.Map = (function () {
     { id: 'assembly_table', shortLabel: 'Assembly & Finish', prompt: 'Assembly & Finishing Table — Framing square check, pilot holes, fastening & delivery', ix: 18, iy: 12.5, hit: furniture[2] },
     { id: 'tool_wall', shortLabel: 'Tool Wall', prompt: 'Tool Wall: your workshop tools hang here. Look them over and learn about each one.', ix: 17.5, iy: 7.5, hit: furniture[6] },
     { id: 'lumber_rack', shortLabel: 'Lumber Rack & Milling', prompt: 'Lumber Rack — check your boards and logs, and mill logs into lumber if you own the right machines', ix: 19.5, iy: 8.5, hit: furniture[3] },
+    { id: 'broom', shortLabel: 'Broom & Dustpan', prompt: 'Broom & Dustpan: sweep the sawdust off the workshop floor', ix: 14.5, iy: 7.9, hit: broomSpot },
+    { id: 'drying_stack', shortLabel: 'Drying Stack', prompt: 'Drying Stack: sticker boards to air-dry, and check them with the moisture meter each class day', ix: 31.5, iy: 16.6, hit: dryStack },
     { id: 'tool_shop', shortLabel: "Seymour's Hardware", prompt: "Seymour's Hardware & Tools — Chat with Seymour, buy tools, PPE & sharpen blades", ix: 52, iy: 13.5, hit: bld('hardware') },
     { id: 'lumber_mill', shortLabel: "Routledge's Sawmill", prompt: "Routledge's Sawmill & Nursery — Buy S4S/Rough lumber & tree saplings from Routledge", ix: 74, iy: 13.5, hit: bld('sawmill') },
     { id: 'town_board', shortLabel: 'Town Commissions', prompt: 'Village Commission Board — Browse customer jobs, advance day & view Class Leaderboard', ix: 63.5, iy: 27.5, hit: { x: 62, y: 25, w: 3, h: 2 } },
