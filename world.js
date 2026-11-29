@@ -496,6 +496,9 @@ ACM.World = (function () {
     }
     n.blockedFor = 0;
     n.px += vx * sp; n.py += vy * sp; n.walking = true;
+    n.walkDist = (n.walkDist || 0) + sp;
+    const nf = 1 + (Math.floor(n.walkDist / STRIDE_N) % 8);
+    if (nf !== n.frame) { n.frame = nf; if (CONTACT.includes(nf)) footfall(n.px, n.py, n.face, nf === 3 ? -1 : 1, n.id); }
     n.face = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? "right" : "left") : vy > 0 ? "down" : "up";
   }
 
@@ -590,6 +593,62 @@ ACM.World = (function () {
 
   /* ----------------------------------------------------------- effects */
   const bursts = [];
+  /* Walking: the step frame follows the distance actually walked (so feet don't slide), one frame every
+     STRIDE px of an 8-frame cycle. Each footfall (frames 3 and 7) can leave a mark on the ground. */
+  const STRIDE_P = 9, STRIDE_N = 7, CONTACT = [3, 7];
+  const marks = [];               // { k: "print" | "puff" | "splash", x, y, life, max, face, side, seed }
+  function footfall(x, y, face, side, who) {
+    if (scene || !curState) return;
+    if (x < camera.x - 40 || x > camera.x + VW + 40 || y < camera.y - 40 || y > camera.y + VH + 40) return;   // only what's on screen
+    const t = M.tileAt(Math.floor(x / T), Math.floor(y / T)), st = curState;
+    const winter = st.season === "Winter", rain = st.weather === "Rain";
+    const across = face === "left" || face === "right";
+    const fx = x + (across ? 0 : side * 4), fy = y + (across ? side * 2 : 0);
+    const seed = (marks.length * 7919 + Math.floor(x) * 31 + Math.floor(y)) % 997;
+    if (t === M.TYPE.SAND || (winter && (t === M.TYPE.GRASS || t === M.TYPE.PATH)))
+      marks.push({ k: "print", x: fx, y: fy, life: 720, max: 720, face, side, snow: winter && t !== M.TYPE.SAND, seed });
+    if (rain && t !== M.TYPE.FLOOR) marks.push({ k: "splash", x: fx, y: fy, life: 18, max: 18, seed });
+    else if (!winter && (t === M.TYPE.PATH || t === M.TYPE.SAND)) marks.push({ k: "puff", x: fx, y: fy, life: 30, max: 30, sand: t === M.TYPE.SAND, seed });
+    if (marks.length > 220) marks.splice(0, marks.length - 220);
+  }
+  function updateMarks() { for (let i = marks.length - 1; i >= 0; i--) if (--marks[i].life <= 0) marks.splice(i, 1); }
+  // footprints sit on the ground, under everyone
+  function drawPrints(ctx) {
+    marks.forEach((m) => {
+      if (m.k !== "print") return;
+      const a = Math.min(1, m.life / (m.max * 0.4)) * (m.snow ? 0.7 : 0.55);
+      const x = Math.round(m.x), y = Math.round(m.y), across = m.face === "left" || m.face === "right";
+      // a pressed-in boot print: sole and heel, darker in the dip, with a lit rim where snow is pushed up
+      ctx.fillStyle = m.snow ? `rgba(70,86,118,${a})` : `rgba(92,62,32,${a})`;
+      if (across) { const d = m.face === "right" ? 1 : -1; ctx.fillRect(x - 3, y, 5, 3); ctx.fillRect(x + (d > 0 ? 3 : -6), y, 3, 3); }   // sole and heel
+      else { ctx.fillRect(x - 2, y - 3, 4, 4); ctx.fillRect(x - 2, y + 2, 4, 2); }
+      ctx.fillStyle = m.snow ? `rgba(255,255,255,${a * 0.9})` : `rgba(236,214,160,${a * 0.8})`;
+      if (across) ctx.fillRect(x - 6, y + 3, 12, 1); else ctx.fillRect(x - 2, y + 4, 4, 1);
+    });
+  }
+  // dust puffs and rain splashes rise around the boots, over the ground
+  function drawPuffs(ctx) {
+    marks.forEach((m) => {
+      if (m.k === "print") return;
+      const t = 1 - m.life / m.max, a = (1 - t);
+      if (m.k === "puff") {
+        // a little cloud of dust kicked up by the boot: a pale core that spreads, rises and thins out
+        const core = Math.round(3 + t * 5);
+        ctx.fillStyle = `rgba(246,232,198,${0.45 * a})`;
+        ctx.fillRect(Math.round(m.x - core), Math.round(m.y - 2 - t * 5), core * 2, Math.max(2, Math.round(core * 0.7)));
+        for (let i = 0; i < 8; i++) {
+          const ang = ((m.seed + i * 47) % 360) * Math.PI / 180, r = 3 + t * 9, sz = i % 3 === 0 ? 3 : 2;
+          ctx.fillStyle = i % 2 ? `rgba(250,238,210,${0.85 * a})` : (m.sand ? `rgba(226,200,140,${0.8 * a})` : `rgba(200,170,120,${0.8 * a})`);
+          ctx.fillRect(Math.round(m.x + Math.cos(ang) * r), Math.round(m.y - 1 - t * 6 + Math.sin(ang) * r * 0.4), sz, sz);
+        }
+      } else {
+        const r = 2 + t * 6;
+        ctx.strokeStyle = `rgba(200,230,250,${0.8 * a})`; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.ellipse(Math.round(m.x) + 0.5, Math.round(m.y) + 0.5, r, r * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
+        if (t < 0.5) { ctx.fillStyle = `rgba(220,240,255,${a})`; ctx.fillRect(Math.round(m.x - 2), Math.round(m.y - t * 10), 1, 2); ctx.fillRect(Math.round(m.x + 2), Math.round(m.y - t * 8), 1, 2); }
+      }
+    });
+  }
   function spawnBurst(tx, ty, kind) {
     const cols = kind === "leaves" ? ["#4f9a3c", "#6fbf55", "#3b7a2e", "#8a5a30"] : kind === "dirt" ? ["#6a4a2a", "#8a6a40"] : kind === "water" ? ["#7cc4e8", "#b8e2f6", "#3d8fd0", "#e6f6ff"] : ["#d9b680", "#a87a44", "#7a5232"];
     const n = kind === "dirt" ? 8 : 18;
@@ -1007,6 +1066,7 @@ ACM.World = (function () {
     const spd = player.speed * (sprint && !tired ? 1.55 : 1) * (tired ? 0.8 : 1) * (state.speedMult || 1);
 
     let moved = false;
+    const ox0 = player.x, oy0 = player.y;
     if (dx || dy) {
       cancelWalk();
       const len = Math.hypot(dx, dy);
@@ -1041,17 +1101,23 @@ ACM.World = (function () {
     }
 
     if (moved) {
-      player.stepTimer++;
-      if (player.stepTimer % (sprint ? 5 : 7) === 0) {
-        player.frame = (player.frame + 1) % 4;
-        if (player.frame % 2 === 1 && ACM.Audio) {
-          const tt = M.tileAt(Math.floor(player.x / T), Math.floor(player.y / T));
-          ACM.Audio.step(scene ? "floor" : tt === M.TYPE.PATH ? "path" : tt === M.TYPE.FLOOR ? "floor" : tt === M.TYPE.BRIDGE ? "bridge" : tt === M.TYPE.SAND ? "sand" : tt === M.TYPE.COBBLE ? "cobble" : "grass");
+      player.walkDist = (player.walkDist || 0) + Math.hypot(player.x - ox0, player.y - oy0);
+      const nf = 1 + (Math.floor(player.walkDist / STRIDE_P) % 8);
+      if (nf !== player.frame) {
+        player.frame = nf;
+        if (CONTACT.includes(nf)) {
+          if (ACM.Audio) {
+            const tt = M.tileAt(Math.floor(player.x / T), Math.floor(player.y / T));
+            ACM.Audio.step(scene ? "floor" : tt === M.TYPE.PATH ? "path" : tt === M.TYPE.FLOOR ? "floor" : tt === M.TYPE.BRIDGE ? "bridge" : tt === M.TYPE.SAND ? "sand" : tt === M.TYPE.COBBLE ? "cobble" : "grass");
+          }
+          footfall(player.x, player.y, player.facing, nf === 3 ? -1 : 1, "player");
         }
       }
     } else {
       player.frame = 0;
+      player.walkDist = STRIDE_P * 0.99;            // the next walk starts straight into a step
     }
+    updateMarks();
 
     if (scene) {
       const z = scene.zoom = Math.min(2, Math.floor(Math.min(VIEW_W / (scene.def.w * T), (VIEW_H - 40) / (scene.def.h * T)) * 4) / 4);
@@ -1165,7 +1231,7 @@ ACM.World = (function () {
         if (!ACM.ArtSprites.sprite) return null;
         const n = e.n, isP = e.k === "player";
         const sp = isP ? ACM.ArtSprites.sprite(state.appearance, player.frame, player.facing, {})
-          : ACM.ArtSprites.sprite(n.def.appearance, n.walking ? Math.floor(tick / 8) % 4 : 0, n.face, n.def.gear || {});
+          : ACM.ArtSprites.sprite(n.def.appearance, n.walking ? n.frame || 1 : 0, n.face, n.def.gear || {});
         const px = isP ? player.x : n.px, py = isP ? player.y - 19 : n.py - 18;
         return { cv: sp.cv, x: px - sp.ox * 1.3, y: py - sp.oy * 1.3, w: sp.cv.width * 1.3, h: sp.cv.height * 1.3, base: py + 14 * 1.3 };
       }
@@ -1226,7 +1292,7 @@ ACM.World = (function () {
       case "mach": AB.drawMachine(ctx, e.m); break;
       case "npc": {
         const n = e.n;
-        const fr = n.walking ? Math.floor(tick / 8) % 4 : 0;
+        const fr = n.walking ? n.frame || 1 : 0;
         ACM.ArtSprites.drawCharacter(ctx, n.px, n.py - 18, n.def.appearance, 1.3, fr, n.face, n.def.gear || {});
         const b = !n.goingHome && handlers.npcBubble && handlers.npcBubble(n.id);
         if (b) AW.drawNpcBubble(ctx, n.px, n.py - 52, tick, b);
@@ -1259,7 +1325,7 @@ ACM.World = (function () {
         }
         if (held && player.facing !== "up") {
           const hx = player.facing === "left" ? -24 : player.facing === "right" ? 6 : 8;
-          const bob = player.frame % 2 === 1 ? -1 : 0;
+          const bob = ACM.ArtSprites.gait ? ACM.ArtSprites.gait(player.frame).bob : 0;
           // the icons point their working end one way (axe bit and hammer face to the right, saw blades to the
           // left); mirror the tool so its working end always points the way the player is facing
           const pointsLeft = HELD_POINTS_LEFT.has(hk.slice(5));
@@ -1366,6 +1432,7 @@ ACM.World = (function () {
     if (AW.warmGround) AW.warmGround(season, camera.x + VW / 2, camera.y + VH / 2, 1);
     { const wk = AW.getWorkshop(season, ACM.Workshop ? ACM.Workshop.zones(curState) : { west: true, east: true }); ctx.drawImage(wk.cv, wk.x, wk.y); }
     if (ACM.Daily && ACM.Daily.drawFloor) ACM.Daily.drawFloor(ctx, state, tick);   // sawdust on the shop floor
+    drawPrints(ctx);                                                                  // footprints in sand and snow
     AW.drawWaterShimmer(ctx, camera.x, camera.y, tick, VW, VH);
     if (atm) AT.water(ctx, camera, VW, VH, atm, tick);
 
@@ -1460,6 +1527,7 @@ ACM.World = (function () {
       ctx.fillStyle = "#e8b84a"; ctx.fillRect(bx, by, Math.round(28 * f), 5);
     });
     bursts.forEach((b) => { ctx.fillStyle = b.col; ctx.fillRect(Math.round(b.x), Math.round(b.y), b.s, b.s); });
+    drawPuffs(ctx);                                                                   // dust puffs and rain splashes at footfalls
     if (atm) AT.sky(ctx, camera, VW, VH, atm, tick);
     if (activeStation) AW.drawStationMarker(ctx, activeStation, tick);
     ctx.restore();
@@ -1540,6 +1608,7 @@ ACM.World = (function () {
       teleportTile(tx, ty) { player.x = tx * T + 16; player.y = ty * T + 16; cancelWalk(); },
       canStand,
       refresh: refreshDynamic,
+      marks: () => marks,
       birds
     }
   };

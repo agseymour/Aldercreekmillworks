@@ -78,15 +78,32 @@ ACM.ArtSprites = (function () {
     orchard:   { top: "solid", apron: "none", skirt: "#7a4a6a", hat: "sunhat", hatCol: "#e2c47a", dots: true }
   };
 
+  /* The walk. Frame 0 is standing still; frames 1..8 are an 8-step walk cycle (k = frame - 1):
+       k=0 and k=4  passing: legs together, the swinging foot lifted highest, body at its highest
+       k=2 and k=6  contact: legs furthest apart, both feet down, body dipped
+     sep (-1..1) is how far the left/near leg is ahead; arms swing the other way. */
+  const STEPS = 8;
+  function gait(frame) {
+    if (!frame) return { sep: 0, liftL: 0, liftR: 0, bob: 0, contact: true };
+    const k = (frame - 1) % STEPS, u = (k / STEPS) * Math.PI * 2, sep = Math.sin(u), cs = Math.cos(u);
+    return {
+      sep,
+      liftL: cs > 0.1 ? Math.round(2 * cs * cs) : 0,          // the left/near foot swings through while cos > 0
+      liftR: cs < -0.1 ? Math.round(2 * cs * cs) : 0,
+      bob: Math.abs(sep) < 0.8 ? -1 : 0,                      // up while the legs pass, down at each footfall
+      contact: Math.abs(sep) > 0.9
+    };
+  }
+
   /* paints the character facing down / up / right at the origin (feet ~y=14) onto a 40x50 sprite canvas.
      "left" is drawn as "right" and mirrored by getCharacterSprite. */
   function paintCharacter(c, app, frame, facing, gear) {
     const R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
     const P = (col, x, y) => R(col, x, y, 1, 1);
-    const b = frame % 2 === 1 ? -1 : 0;
+    const G = gait(frame), b = G.bob;
     const S = ramp(app.skin || "#f3c69f"), H = ramp(app.hair || "#3b2618");
     const F = ramp(app.shirt || "#a83232"), A = ramp(app.apron || "#6b4423");
-    const liftL = frame === 3 ? 1 : 0, liftR = frame === 1 ? 1 : 0;
+    const liftL = G.liftL, liftR = G.liftR;
     const O = OUTFITS[app.outfit] || OUTFITS.carpenter;
     const PANTS = O.pants ? ramp(O.pants) : DENIM, BLT = O.belt ? ramp(O.belt) : BELT;
 
@@ -114,21 +131,22 @@ ACM.ArtSprites = (function () {
         P(col, x, y);
       }
     };
-    const boot = (x, lift, w, toeRight) => {
-      const y = 9 - lift;
+    const boot = (x, lift, w, toeRight, dy) => {
+      const y = 9 - lift + (dy || 0);
       R(BOOT.d2, x, y, w, 5); R(BOOT.b, x, y, w, 3); R(BOOT.d1, x, y + 2, w, 1);
       P(BOOT.l1, x + 1, y); P(BOOT.l1, x + 1, y + 1);
       R(BOOT.b, toeRight ? x + w - 3 : x, y + 3, 3, 1); P(BOOT.l2, toeRight ? x + w - 2 : x + 1, y + 3);
       R("#1a0f08", x, y + 4, w, 1); R(BOOT.d3, x, y + 4, w, 1); P("#120a05", x, y + 4); P("#120a05", x + w - 1, y + 4);
     };
-    const leg = (x, lift, inner, D) => {
-      const y0 = 2 + b, h = 8 - b - lift;
+    const leg = (x, lift, inner, D, dy) => {
+      dy = dy || 0;
+      const y0 = 2 + b, h = 8 - b - lift + dy;
       R(D.b, x, y0, 6, h);
       R(D.l1, inner === "r" ? x : x + 5, y0 + 1, 1, h - 2);           // outer edge catches light
       R(D.d1, inner === "r" ? x + 5 : x, y0 + 2, 1, h - 2);           // inseam in shadow
       R(D.l1, x + 1, y0 + 3, 3, 1); P(D.l2, x + 2, y0 + 3);           // knee wear
       for (let yy = y0 + 1; yy < y0 + h - 2; yy += 2) P(D.d1, inner === "r" ? x + 1 : x + 4, yy); // stitched seam
-      R(D.l1, x, 8 - lift, 6, 1); R(D.d1, x, 9 - lift, 6, 1);         // rolled cuff
+      R(D.l1, x, 8 - lift + dy, 6, 1); R(D.d1, x, 9 - lift + dy, 6, 1);         // rolled cuff
     };
     const hand = (x, y, thumbDx) => {
       R(S.b, x, y, 3, 3); P(S.l1, x, y); R(S.d1, x, y + 2, 3, 1); P(S.d2, x + 2, y + 2);
@@ -176,15 +194,17 @@ ACM.ArtSprites = (function () {
 
     if (facing === "right") {
       /* ---------------- profile, facing +x ---------------- */
-      const s = frame === 1 ? 2 : frame === 3 ? -2 : 0;
-      // far leg + boot (in shade)
-      R(PANTS.d2, -3 - s, 2 + b, 5, 8 - b); R(PANTS.d1, -3 - s, 8, 5, 1);
-      boot(-3 - s, 0, 6, true); R("rgba(20,12,8,0.35)", -3 - s, 9, 6, 4);
+      const s = Math.round(3 * G.sep), ln = liftL, lf = liftR;    // near leg ahead by s; each foot lifts as it swings
+      // far leg + boot (in shade), angled toward its foot
+      R(PANTS.d2, -3 - s, 2 + b, 5, 8 - b - lf); R(PANTS.d1, -3 - s, 8 - lf, 5, 1);
+      if (s) R(PANTS.d2, -3 - Math.round(s / 2), 2 + b, 5, 3);                       // hip: the thigh leans toward the foot
+      boot(-3 - s, lf, 6, true); R("rgba(20,12,8,0.35)", -3 - s, 9 - lf, 6, 4);
       // near leg + boot
-      R(PANTS.b, -3 + s, 2 + b, 5, 8 - b - (s ? 1 : 0)); R(PANTS.l1, -3 + s, 3 + b, 1, 5);
+      if (s) R(PANTS.b, -3 + Math.round(s / 2), 2 + b, 5, 3);
+      R(PANTS.b, -3 + s, 2 + b, 5, 8 - b - ln); R(PANTS.l1, -3 + s, 3 + b, 1, 5 - ln);
       R(PANTS.l1, -2 + s, 5 + b, 2, 1); P(PANTS.d1, 1 + s, 4 + b); P(PANTS.d1, 1 + s, 6 + b);
-      R(PANTS.l1, -3 + s, 8 - (s ? 1 : 0), 5, 1);
-      boot(-3 + s, s ? 1 : 0, 6, true);
+      R(PANTS.l1, -3 + s, 8 - ln, 5, 1);
+      boot(-3 + s, ln, 6, true);
       if (O.skirt) { const K = ramp(O.skirt); R(K.b, -6, 2 + b, 12, 6); R(K.l1, -6, 2 + b, 1, 6); R(K.d1, 5, 3 + b, 1, 5); R(K.d2, -6, 7 + b, 12, 1); for (let x = -4; x < 5; x += 3) P(K.d1, x, 4 + b); }
       // torso
       top(-5, -8 + b, 10, 11);
@@ -228,7 +248,7 @@ ACM.ArtSprites = (function () {
       if (O.glasses) { R("#5a4636", 1, -16 + b, 4, 1); R("#5a4636", 1, -12 + b, 4, 1); P("#5a4636", 1, -15 + b); P("#5a4636", 1, -14 + b); P("#5a4636", 1, -13 + b); P("#5a4636", 4, -14 + b); R("#5a4636", -2, -15 + b, 3, 1); }
       hat("right");
       // near arm, swinging opposite to the near leg
-      const a = s > 0 ? -1 : s < 0 ? 1 : 0;
+      const a = -Math.round(2 * G.sep);
       sleeveArm(-2 + a, -7 + b, null, 0);
       if (gear.safety_glasses) {
         R(LENS, 2, -16 + b, 4, 3); R(FRAME, 2, -16 + b, 4, 1); R(FRAME, -1, -16 + b, 3, 1); P("#e0f4ff", 4, -15 + b);
@@ -242,12 +262,13 @@ ACM.ArtSprites = (function () {
 
     const back = facing === "up";
     // legs + boots
-    leg(-6, liftL, "l", PANTS); leg(0, liftR, "r", PANTS);
+    const fwd = Math.round(1.5 * G.sep) * (back ? -1 : 1), dyL = fwd, dyR = -fwd;   // left foot forward when sep > 0
+    leg(-6, liftL, "l", PANTS, dyL); leg(0, liftR, "r", PANTS, dyR);
     if (back) { R(PANTS.d1, -5, 4 + b, 3, 2); R(PANTS.d1, 1, 4 + b, 3, 2); P(PANTS.l1, -4, 4 + b); P(PANTS.l1, 2, 4 + b); }
     else R(PANTS.d2, -1, 5 + b, 2, 4 - Math.max(liftL, liftR));
-    boot(-6, liftL, 5, false); boot(1, liftR, 5, true);
-    if (back) { R(BOOT.d2, -6, 12 - liftL, 5, 1); R(BOOT.d2, 1, 12 - liftR, 5, 1); }
-    else { P("#d8b57e", -4, 9 - liftL); P("#d8b57e", 3, 9 - liftR); P("#d8b57e", -4, 10 - liftL); P("#d8b57e", 3, 10 - liftR); }
+    boot(-6, liftL, 5, false, dyL); boot(1, liftR, 5, true, dyR);
+    if (back) { R(BOOT.d2, -6, 12 - liftL + dyL, 5, 1); R(BOOT.d2, 1, 12 - liftR + dyR, 5, 1); }
+    else { P("#d8b57e", -4, 9 - liftL + dyL); P("#d8b57e", 3, 9 - liftR + dyR); P("#d8b57e", -4, 10 - liftL + dyL); P("#d8b57e", 3, 10 - liftR + dyR); }
     // a skirt (over the legs, the boots show below)
     if (O.skirt) {
       const K = ramp(O.skirt);
@@ -300,7 +321,7 @@ ACM.ArtSprites = (function () {
 
     }
     // arms (swing when walking)
-    const sw = frame === 1 ? 1 : frame === 3 ? -1 : 0;
+    const sw = Math.round(2 * G.sep);                                            // arms swing opposite the legs
     sleeveArm(-10, -7 + b + sw, "l", back ? 0 : 3);
     sleeveArm(7, -7 + b - sw, "r", back ? 0 : -1);
     // neck + collar
@@ -370,14 +391,14 @@ ACM.ArtSprites = (function () {
 
   /* cached sprite + 1px outline tinted from the neighbouring colour (selective outlining) */
   function getCharacterSprite(app, frame, facing, gear) {
-    const key = [app.skin, app.hair, app.shirt, app.apron, app.outfit || "", frame % 4, facing, gear.safety_glasses ? 1 : 0, gear.ear_muffs ? 1 : 0].join("|");
+    const key = [app.skin, app.hair, app.shirt, app.apron, app.outfit || "", frame % (STEPS + 1), facing, gear.safety_glasses ? 1 : 0, gear.ear_muffs ? 1 : 0].join("|");
     if (spriteCache[key]) return spriteCache[key];
     const W = 40, H = 54, OX = 20, OY = 36;
     const raw = document.createElement("canvas"); raw.width = W; raw.height = H;
     const rc = raw.getContext("2d"); rc.imageSmoothingEnabled = false;
     if (facing === "left") { rc.translate(W - OX, OY); rc.scale(-1, 1); }
     else rc.translate(OX, OY);
-    paintCharacter(rc, app, frame % 4, facing === "left" ? "right" : facing, gear);
+    paintCharacter(rc, app, frame % (STEPS + 1), facing === "left" ? "right" : facing, gear);
     const out = document.createElement("canvas"); out.width = W; out.height = H;
     const oc = out.getContext("2d"); oc.imageSmoothingEnabled = false;
     oc.drawImage(raw, 0, 0);
@@ -420,10 +441,12 @@ ACM.ArtSprites = (function () {
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     ctx.scale(scale, scale);
+    // the shadow tightens a little when the body rises between steps
+    const up = gait(frame).bob ? 1 : 0;
     ctx.fillStyle = "rgba(0,0,0,0.3)";
-    ctx.fillRect(-8, 12, 16, 4);
+    ctx.fillRect(-8 + up, 12, 16 - up * 2, 4);
     ctx.fillStyle = "rgba(0,0,0,0.12)";
-    ctx.fillRect(-10, 13, 20, 3);
+    ctx.fillRect(-10 + up, 13, 20 - up * 2, 3);
     const sp = getCharacterSprite(app, frame, facing, gear || {});
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(sp.cv, -sp.ox, -sp.oy);
@@ -431,6 +454,8 @@ ACM.ArtSprites = (function () {
   }
 
   return {
+    STEPS,
+    gait,
     drawCharacter,
     sprite: (appearance, frame, facing, gear) => getCharacterSprite(appearance || {}, frame || 0, facing || "down", gear || {})
   };
