@@ -268,9 +268,14 @@ ACM.Game = (function () {
     }
   }
 
+  /* the money bar pinned to the top of every shop window, so you always see what you can afford */
+  function walletBar(note) {
+    return `<div class="wallet-bar"><span class="wallet-cash">💰 <strong>$${Math.round(state.cash).toLocaleString()}</strong> <span class="wallet-lbl">to spend</span></span>${note ? `<span class="wallet-note">${note}</span>` : ""}</div>`;
+  }
+
   // --- SEYMOUR'S HARDWARE & TOOL SHOP ---
   function openToolShop() {
-    let html = `
+    let html = walletBar() + `
       <div class="npc-banner">
         <div>
           <strong>Seymour (Hardware Shopkeeper):</strong>
@@ -367,43 +372,33 @@ ACM.Game = (function () {
   }
 
   // --- ROUTLEDGE'S SAWMILL & TREE NURSERY ---
-  function openLumberMill() {
-    let html = `
-      <div class="npc-banner">
-        <div>
-          <strong>Routledge (Sawmill & Nursery Owner):</strong>
-          <p class="item-meta">"Fresh boards off the carriage! Or grab some saplings and plant them on any open grass—grow your own timber and save a fortune."</p>
-        </div>
-      </div>
-
-      <p><button class="btn-wood btn-sm" data-act="rack">Sell or mill your logs…</button></p>
-      <h3>Tree Saplings (Plant on any open grass)</h3>
-      <div class="card-grid">
-    `;
-
-    (ACM.SAPLINGS || []).forEach((sap) => {
-      const inBag = state.saplingBag[sap.id] || 0;
-      html += `
-        <div class="item-card">
-          <div>
-            <div class="item-title">${sap.species} Sapling</div>
-            <span class="tag">${sap.growDays} Days to Mature</span> <span class="tag">+${sap.yieldUnits} bd ft</span>
-            <p class="item-meta" style="margin-top:4px;">${sap.desc}</p>
-          </div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
-            <span class="item-meta">In Bag: <strong>${inBag}</strong></span>
-            <button class="btn-green btn-sm buy-sapling-btn" data-sid="${sap.id}">Buy Sapling ($${money(sap.price)})</button>
-          </div>
-        </div>
-      `;
-    });
-
-    html += `</div><h3 style="margin-top:16px;">Milled & Rough-Sawn Lumber</h3><div class="card-grid">`;
-
-    ACM.LUMBER.forEach((l) => {
-      const locked = l.tier > state.certifiedTier;
-      const inStock = state.lumberStock[l.id] || 0;
-      html += `
+  /* Three pages: BUY lumber and saplings, the MILLING SERVICE (pay Routledge to saw your logs into boards),
+     and SELL your logs and boards. The selling and milling buttons share rackAction with the workshop's
+     Lumber Rack; after each one we come back to the same page here. */
+  let millPage = "buy", rackReturn = null;
+  function openLumberMill(page, note) {
+    if (page) millPage = page;
+    rackReturn = (msg) => openLumberMill(millPage, msg);
+    const logs = Object.entries(state.logs || {}).filter(([, n]) => n > 0);
+    const boards = Object.entries(state.lumberStock || {}).filter(([id, n]) => n > 0 && lumberDef(id));
+    const nLogs = logs.reduce((a, [, n]) => a + n, 0), nBoards = boards.length;
+    const pages = [
+      { key: "buy", label: "🛒 Buy lumber & saplings" },
+      { key: "mill", label: "🪵 Milling service", count: nLogs || null },
+      { key: "sell", label: "💵 Sell wood", count: (nLogs + nBoards) || null }
+    ];
+    const nav = `<div class="page-nav" role="tablist">${pages.map((pg) => `<button type="button" role="tab" class="page-btn ${pg.key === millPage ? "on" : ""}" data-mill-page="${pg.key}">${pg.label}${pg.count ? ` <span class="rv-n">${pg.count}</span>` : ""}</button>`).join("")}</div>`;
+    const lines = {
+      buy: "Fresh boards off the carriage! Or grab some saplings and plant them on open grass. Grow your own timber and save a fortune.",
+      mill: "Bring me your logs and I'll run them through the big saw. Small fee per log, boards go straight to your rack.",
+      sell: "I'll buy good logs and spare boards. I take a dozen pieces a day at full price."
+    };
+    let body = "";
+    if (millPage === "buy") {
+      body += `<h3>Lumber</h3><div class="card-grid">`;
+      ACM.LUMBER.forEach((l) => {
+        const locked = l.tier > state.certifiedTier, inStock = state.lumberStock[l.id] || 0, price = money(l.pricePerUnit);
+        body += `
         <div class="item-card ${locked ? "locked" : ""}">
           <div>
             <div class="item-title">${l.name}</div>
@@ -411,48 +406,78 @@ ACM.Game = (function () {
             <p class="item-meta" style="margin-top:4px;">${l.desc}</p>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
-            <span class="item-meta">In Rack: <strong>${inStock}</strong></span>
-            ${
-              locked
-                ? `<span class="tag">Tier ${l.tier}★</span>`
-                : `<button class="btn-brass btn-sm buy-lumber-btn" data-lid="${l.id}">+1 ${l.unitLabel} ($${money(l.pricePerUnit)})</button>`
-            }
+            <span class="item-meta">In rack: <strong>${inStock}</strong></span>
+            ${locked ? `<span class="tag">Tier ${l.tier}★</span>`
+              : `<button class="btn-brass btn-sm buy-lumber-btn" data-lid="${l.id}" ${state.cash < price ? "disabled" : ""}>+1 ${l.unitLabel} ($${price})</button>`}
           </div>
-        </div>
-      `;
-    });
-
-    html += `</div>`;
+        </div>`;
+      });
+      body += `</div><h3 style="margin-top:16px;">Tree saplings <span class="item-meta">(plant on any open grass)</span></h3><div class="card-grid">`;
+      (ACM.SAPLINGS || []).forEach((sap) => {
+        const inBag = state.saplingBag[sap.id] || 0, price = money(sap.price);
+        body += `
+        <div class="item-card">
+          <div>
+            <div class="item-title">${sap.species} Sapling</div>
+            <span class="tag">${sap.growDays} Days to Mature</span> <span class="tag">+${sap.yieldUnits} bd ft</span>
+            <p class="item-meta" style="margin-top:4px;">${sap.desc}</p>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+            <span class="item-meta">In bag: <strong>${inBag}</strong></span>
+            <button class="btn-green btn-sm buy-sapling-btn" data-sid="${sap.id}" ${state.cash < price ? "disabled" : ""}>Buy sapling ($${price})</button>
+          </div>
+        </div>`;
+      });
+      body += `</div>`;
+    } else if (millPage === "mill") {
+      const fee = perkFx().millFree ? 0 : ACM.LOG_MILL_FEE;
+      body += `<div class="tut-box">Routledge saws each log into <strong>${ACM.LOG_BOARDS} board feet</strong> of lumber for <strong>${fee ? "$" + fee + " a log" : "free (he's your friend!)"}</strong>. The boards go straight onto your workshop rack. Once you own the machines, you can mill logs yourself for free at the <strong>Lumber Rack</strong> in your workshop.</div>`;
+      body += logs.length ? `<table class="shop-table"><tbody>${logs.map(([type, n]) => {
+        const L = ACM.LOGS[type], ld = lumberDef(L.lumberId);
+        return `<tr><td><strong>${L.name}</strong> × ${n}<br><span class="item-meta">becomes ${ld ? ld.name : "lumber"}</span></td>
+          <td><button class="btn-wood btn-sm" data-act="log-mill-paid" data-type="${type}" data-n="1" ${state.cash < fee ? "disabled" : ""}>Mill 1 (${fee ? "$" + fee : "free"})</button>
+          ${n > 1 ? `<button class="btn-wood btn-sm" data-act="log-mill-paid" data-type="${type}" data-n="${n}" ${state.cash < fee * n ? "disabled" : ""}>Mill all ${n} (${fee ? "$" + fee * n : "free"})</button>` : ""}</td></tr>`;
+      }).join("")}</tbody></table>` : `<p class="item-meta">You have no logs to mill. Fell a tree with your axe, then bring the logs here.</p>`;
+    } else {
+      body += `<p class="tag" style="margin-bottom:8px;">${marketNote() || `Routledge will buy ${MARKET_FULL} items at full price today.`}</p>`;
+      body += `<h3>Logs</h3>` + (logs.length ? `<table class="shop-table"><tbody>${logs.map(([type, n]) => {
+        const L = ACM.LOGS[type], each = Math.round(L.sell * perkFx().sellMult);
+        return `<tr><td><strong>${L.name}</strong> × ${n}</td>
+          <td><button class="btn-brass btn-sm" data-act="log-sell" data-type="${type}" data-n="1">Sell 1 ($${each})</button>
+          ${n > 1 ? `<button class="btn-brass btn-sm" data-act="log-sell" data-type="${type}" data-n="${n}">Sell all ${n} ($${each * n})</button>` : ""}</td></tr>`;
+      }).join("")}</tbody></table>` : `<p class="item-meta">No logs to sell.</p>`);
+      body += `<h3 style="margin-top:12px;">Boards from your rack</h3>` + (boards.length ? `<table class="shop-table"><tbody>${boards.map(([id, n]) => {
+        const l = lumberDef(id), each = Math.max(1, Math.round(l.pricePerUnit * ACM.LUMBER_SELL_RATIO));
+        return `<tr><td><strong>${l.name}</strong> × ${n} ${l.unitLabel}</td><td><button class="btn-brass btn-sm" data-act="board-sell" data-id="${id}">Sell 1 ($${each})</button></td></tr>`;
+      }).join("")}</tbody></table><p class="item-meta">Boards sell for ${Math.round(ACM.LUMBER_SELL_RATIO * 100)}% of their buying price. Keep what you need for commissions!</p>` : `<p class="item-meta">Your rack is empty.</p>`);
+    }
+    const html = walletBar(millPage === "sell" ? marketNote() : "") + `
+      ${note ? `<p class="tag" style="background:#bbf7d0;margin-bottom:8px;">${escapeHtml(note)}</p>` : ""}
+      <div class="npc-banner"><div><strong>Routledge (Sawmill & Nursery Owner):</strong><p class="item-meta">"${lines[millPage]}"</p></div></div>
+      ${nav}${body}`;
     openModal("Routledge's Sawmill & Tree Nursery", html);
 
+    document.querySelectorAll("#modal-body [data-mill-page]").forEach((b) => (b.onclick = () => openLumberMill(b.dataset.millPage)));
     document.querySelectorAll(".buy-sapling-btn").forEach((btn) => {
       btn.onclick = () => {
         const sap = ACM.SAPLINGS.find((x) => x.id === btn.dataset.sid);
-        if (state.cash < money(sap.price)) {
-          toast("Routledge: 'You need a few more dollars for that sapling.'", "bad");
-          return;
-        }
+        if (state.cash < money(sap.price)) { toast("Routledge: 'You need a few more dollars for that sapling.'", "bad"); return; }
         state.cash -= money(sap.price);
         state.saplingBag[sap.id] = (state.saplingBag[sap.id] || 0) + 1;
         playTone(540, 0.1);
         updateHUD();
-        toast(`Bought 1 ${sap.species} Sapling! Plant it in Your Woodlot.`, "good");
-        openLumberMill();
+        openLumberMill("buy", `Bought 1 ${sap.species} sapling. Pick it in the green bar, then click open grass to plant.`);
       };
     });
-
     document.querySelectorAll(".buy-lumber-btn").forEach((btn) => {
       btn.onclick = () => {
         const l = ACM.LUMBER.find((x) => x.id === btn.dataset.lid);
-        if (state.cash < money(l.pricePerUnit)) {
-          toast("Not enough cash for lumber.", "bad");
-          return;
-        }
+        if (state.cash < money(l.pricePerUnit)) { toast("Not enough cash for lumber.", "bad"); return; }
         state.cash -= money(l.pricePerUnit);
         state.lumberStock[l.id] = (state.lumberStock[l.id] || 0) + 1;
         playTone(490, 0.1);
         updateHUD();
-        openLumberMill();
+        openLumberMill("buy", `Bought 1 ${l.unitLabel} of ${l.name}. It's on your workshop rack.`);
       };
     });
   }
@@ -981,6 +1006,7 @@ ACM.Game = (function () {
     return left > 0 ? `Routledge will buy ${left} more item${left === 1 ? "" : "s"} at full price today.` : "Routledge has all the wood he needs today. Anything more sells at a quarter price. Try again tomorrow.";
   }
   function openLumberRack(note) {
+    rackReturn = null;
     const logRows = Object.entries(state.logs || {}).filter(([, n]) => n > 0).map(([type, n]) => {
       const L = ACM.LOGS[type];
       const ld = lumberDef(L.lumberId);
@@ -997,7 +1023,7 @@ ACM.Game = (function () {
       const p = Math.max(1, Math.round(l.pricePerUnit * ACM.LUMBER_SELL_RATIO));
       return `<tr><td><strong>${l.name}</strong> × ${n} ${l.unitLabel}</td><td><button class="btn-brass btn-sm" data-act="board-sell" data-id="${id}">Sell 1 ($${p})</button></td></tr>`;
     }).join("");
-    openModal("Lumber Rack & Log Pile", `
+    openModal("Lumber Rack & Log Pile", walletBar() + `
       ${note ? `<p class="tag" style="background:#bbf7d0;margin-bottom:8px;">${escapeHtml(note)}</p>` : ""}
       <p class="item-meta" style="margin-bottom:6px">${marketNote() || "Routledge will buy 12 items at full price each day."}</p>
       <div class="tut-box"><strong>How wood works:</strong> Fell trees for <em>logs</em>. Sell logs for quick cash, or <em>mill</em> them into boards you can use in commissions (save the money you'd spend on lumber). Milling yourself is free but takes time and energy, and needs the right machines. Routledge will do it for a small fee.</div>
@@ -1010,6 +1036,7 @@ ACM.Game = (function () {
 
   function rackAction(el) {
     const act = el.dataset.act, type = el.dataset.type;
+    const back = rackReturn || openLumberRack;          // stay in Routledge's window if that's where the click came from
     // selling logs and boards, or paying for milling, goes through Routledge, who only trades in business hours
     if (["log-sell", "board-sell", "log-mill-paid"].includes(act) && !businessOpen("routledge")) { toast("Routledge's sawmill is closed for the day. He buys logs and boards from 7:30 AM to 5 PM.", "bad"); return; }
     const L = type ? ACM.LOGS[type] : null;
@@ -1024,12 +1051,13 @@ ACM.Game = (function () {
       logEvent("sell_log", { type, n, val: sellVal });
       tutDone("rack");
       updateHUD();
-      openLumberRack(`Sold ${n} ${L.name} log${n > 1 ? "s" : ""} for $${sellVal}.`);
+      back(`Sold ${n} ${L.name} log${n > 1 ? "s" : ""} for $${sellVal}.`);
     } else if (act === "log-mill" || act === "log-mill-paid") {
       if ((state.logs[type] || 0) < 1) return;
       const paid = act === "log-mill-paid";
+      const count = paid ? Math.max(1, Math.min(Number(el.dataset.n) || 1, state.logs[type] || 0)) : 1;
       if (paid) {
-        const fee = perkFx().millFree ? 0 : ACM.LOG_MILL_FEE;
+        const fee = (perkFx().millFree ? 0 : ACM.LOG_MILL_FEE) * count;
         if (state.cash < fee) { toast("Not enough cash for Routledge's fee.", "bad"); return; }
         state.cash -= fee;
       } else {
@@ -1037,14 +1065,14 @@ ACM.Game = (function () {
         if (!needEnergy(2)) return;
         spendTime(15, 2);
       }
-      state.logs[type]--;
-      state.lumberStock[L.lumberId] = (state.lumberStock[L.lumberId] || 0) + ACM.LOG_BOARDS;
+      state.logs[type] -= count;
+      state.lumberStock[L.lumberId] = (state.lumberStock[L.lumberId] || 0) + ACM.LOG_BOARDS * count;
       if (ACM.Audio) ACM.Audio.sfx("good");
-      logEvent("mill", { type, paid });
+      logEvent("mill", { type, paid, n: count });
       tutDone("rack");
       updateHUD();
-      const milledMsg = `Milled 1 ${L.name} log into ${ACM.LOG_BOARDS} ${lumberDef(L.lumberId).unitLabel} of ${lumberDef(L.lumberId).name}.`;
-      if (!paid && ACM.ShopFX) ACM.ShopFX.mill(() => openLumberRack(milledMsg)); else openLumberRack(milledMsg);
+      const milledMsg = `Milled ${count} ${L.name} log${count > 1 ? "s" : ""} into ${ACM.LOG_BOARDS * count} ${lumberDef(L.lumberId).unitLabel} of ${lumberDef(L.lumberId).name}.`;
+      if (!paid && ACM.ShopFX) ACM.ShopFX.mill(() => back(milledMsg)); else back(milledMsg);
     } else if (act === "board-sell") {
       const l = lumberDef(el.dataset.id);
       if (!l || (state.lumberStock[l.id] || 0) < 1) return;
@@ -1055,7 +1083,7 @@ ACM.Game = (function () {
       if (ACM.Audio) ACM.Audio.sfx("coin");
       logEvent("sell_board", { id: l.id });
       updateHUD();
-      openLumberRack(`Sold 1 ${l.unitLabel} of ${l.name} for $${p}.`);
+      back(`Sold 1 ${l.unitLabel} of ${l.name} for $${p}.`);
     }
   }
 
@@ -1401,7 +1429,7 @@ ACM.Game = (function () {
         ${id === "clara" && open ? `<button class="btn-brass btn-sm" data-act="provisions">Pantry food that keeps</button>` : ""}
         ${meal ? `<button class="btn-green btn-sm" data-act="meal" data-npc="${id}">${meal.name} ($${meal.cost}, +${meal.energy}⚡)</button>` : ""}
         ${id === "seymour" && open ? `<button class="btn-wood btn-sm" data-act="shop-tools">Browse tools</button>` : ""}
-        ${id === "routledge" && open ? `<button class="btn-wood btn-sm" data-act="shop-mill">Saplings & lumber</button><button class="btn-wood btn-sm" data-act="rack">Sell / mill logs</button>` : ""}
+        ${id === "routledge" && open ? `<button class="btn-wood btn-sm" data-act="shop-mill">Buy lumber & saplings</button><button class="btn-wood btn-sm" data-act="shop-mill-svc">Milling service</button><button class="btn-wood btn-sm" data-act="shop-mill-sell">Sell wood</button>` : ""}
         <button class="btn-wood btn-sm" data-act="close">Goodbye</button></div>
         ${!open && SELLERS.includes(id) ? `<p class="item-meta" style="margin-top:4px;">🌙 ${id === "clara" ? "The café's" : id === "mateo" ? "The market's" : "The shop's"} closed for the day. ${id === "mateo" || id === "clara" ? "Come by" : "Come and see me"} for anything you need after 7:30 tomorrow morning.</p>` : ""}`;
     }
@@ -2578,7 +2606,9 @@ ACM.Game = (function () {
       else if (act === "sleep") { if (houseBuilt()) { toast("Sleep in your bed at home.", ""); return; } sleepNow(false); closeModal(); }
       else if (act === "rack") openLumberRack();
       else if (act === "shop-tools") openToolShop();
-      else if (act === "shop-mill") openLumberMill();
+      else if (act === "shop-mill") openLumberMill("buy");
+      else if (act === "shop-mill-svc") openLumberMill("mill");
+      else if (act === "shop-mill-sell") openLumberMill("sell");
       else if (act === "job-accept") { if (acceptJob(el.dataset.pid)) toast("Commission accepted!", "good"); openTownBoard(); }
       else if (act === "job-switch") { switchActive(el.dataset.pid); updateHUD(); updateObjective(); toast("Now working on that commission. Go to the Layout Bench.", "good"); openTownBoard(); }
       else if (act === "job-drop") askDropJob(el.dataset.pid);
