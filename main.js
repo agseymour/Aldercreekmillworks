@@ -1097,7 +1097,8 @@ ACM.Game = (function () {
           <div class="item-title">${p.title}</div>
           <div class="item-meta">Client: ${p.client} | Pays: <strong>$${doneCount && !p.design ? Math.max(1, Math.round(p.basePay * Math.max(0.1, Math.pow(0.5, doneCount)))) + " (repeat order)" : p.basePay}</strong> | +${p.starGain}★ | Tier ${p.tier}</div>
           <p class="item-meta" style="margin-top:4px;">${p.desc}</p>
-          <p class="item-meta" style="margin-top:4px;"><strong>Stock:</strong> ${p.lumberReq.units} units (${p.lumberReq.allowedIds.map((id) => (lumberDef(id) || {}).name || id).join(" / ")}, or boards you milled yourself)</p>
+          <p class="item-meta" style="margin-top:4px;"><strong>Stock:</strong> ${p.lumberReq.units} units${p.lumberReq.preferredId ? ` · <strong>Best wood:</strong> ${(lumberDef(p.lumberReq.preferredId) || {}).name || ""}` : ` (${p.lumberReq.allowedIds.map((id) => (lumberDef(id) || {}).name || id).join(" / ")})`}</p>
+          ${ACM.Sheet ? `<div style="margin-top:4px;">${ACM.Sheet.button(p.id)}</div>` : ""}
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; gap:6px; flex-wrap:wrap;">
           ${doneCount > 0 ? `<span class="tag">Built ${doneCount}×</span>` : `<span></span>`}
@@ -1893,13 +1894,18 @@ ACM.Game = (function () {
     // repeat orders of the same commission pay less (so the board can't be farmed); designs and heritage pieces have their own rules
     const repeats = state.completedProjectIds.filter((id) => id === job.id).length;
     const repeatF = job.design || job.heritage ? 1 : Math.max(0.1, Math.pow(0.5, repeats));
-    const netPay = Math.max(1, Math.round(job.basePay * Q.pay * (1 + fx.payBonus) * homeMultiplier * repeatF));
-    const preferredBonus = job.lumberReq.preferredId && prog.lumberAssigned === job.lumberReq.preferredId ? 0.15 : 0;
+    // the wood chosen: the client's favourite earns a bonus, a poor choice costs pay and reputation (and they say why)
+    const fit = ACM.woodFit && prog.lumberAssigned ? ACM.woodFit(job, prog.lumberAssigned) : { level: "ok" };
+    const woodPay = fit.level === "poor" ? 0.6 : 1, woodStar = fit.level === "poor" ? 0.4 : 1;
+    const netPay = Math.max(1, Math.round(job.basePay * Q.pay * (1 + fx.payBonus) * homeMultiplier * repeatF * woodPay));
+    const preferredBonus = fit.level === "best" ? 0.15 : 0;
     // reputation from easy or repeated work shrinks, so stars can't be farmed on one small job
     const prevBuilds = state.completedProjectIds.filter((id) => id === job.id).length;
     const outgrown = state.stars - job.tier >= 1 ? 0.3 : state.stars - job.tier >= 0.5 ? 0.65 : 1;
     const freshness = job.heritage ? 1 : outgrown * (prevBuilds ? 0.5 : 1);
-    const starDelta = Math.max(0.02, (job.starGain + preferredBonus) * Q.star * fx.starMult * homeMultiplier * freshness);
+    const starDelta = Math.max(0.02, (job.starGain + preferredBonus) * Q.star * fx.starMult * homeMultiplier * freshness * woodStar);
+    const clientName = String(job.client || "The client").replace(/\s*\(.*\)\s*/, "");
+    const woodNote = fit.level === "poor" ? `${clientName}: "${fit.comment}" (Poor wood choice: pay and rating reduced.)` : fit.level === "best" ? `${clientName} loves the ${((lumberDef(prog.lumberAssigned) || {}).name || "wood").replace(/\s*\(.*?\)\s*/g, "")}: +0.15★ for the best wood.` : "";
 
     state.cash += netPay;
     state.stars = Math.min(5.0, state.stars + starDelta);
@@ -1919,7 +1925,8 @@ ACM.Game = (function () {
     state.products = state.products.filter((p) => p.id !== prodId);
     const who = deliveryTarget(job);
     if (who.type === "npc") addFriend(who.id, 20);
-    logEvent("deliver", { pid: job.id, pay: netPay, stars: Number(starDelta.toFixed(2)), mistakes: prog.mistakes, quality: Q.name, lumber: prog.lumberAssigned });
+    logEvent("deliver", { pid: job.id, pay: netPay, stars: Number(starDelta.toFixed(2)), mistakes: prog.mistakes, quality: Q.name, lumber: prog.lumberAssigned, fit: fit.level });
+    if (woodNote) setTimeout(() => toast(woodNote, fit.level === "poor" ? "bad" : "good"), job.choice ? 300 : 1600);
     if (ACM.Audio) ACM.Audio.sfx("coin");
     tutDone("first_delivery");
     if (job.boat) { state.boat = true; logEvent("boat_built", {}); }
