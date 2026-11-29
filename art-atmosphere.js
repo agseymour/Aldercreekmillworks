@@ -245,59 +245,67 @@ ACM.Atmos = (function () {
     ctx.restore();
   }
 
-  /* tileable chunky noise, used for cloud shadows and fog banks */
+  /* tileable soft noise, used for cloud shadows and fog banks.
+     Every octave wraps on its own lattice period, so the tile has no seams (seams read as big squares),
+     and the alpha is continuous (no dithering or steps) and drawn with smoothing on, so shadows drift as
+     soft, rounded blobs instead of pixel blocks. */
   let noiseCv = null;
   function noise() {
     if (noiseCv) return noiseCv;
-    const N = 24, g = new Float32Array(N * N);
+    const N = 64, g = new Float32Array(N * N);
     let s = 9137;
     const r = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
     for (let i = 0; i < N * N; i++) g[i] = r();
-    const val = (x, y) => g[(((y % N) + N) % N) * N + (((x % N) + N) % N)];
-    const smooth = (x, y) => {
+    const val = (x, y, per) => g[(((y % per) + per) % per) * N + (((x % per) + per) % per)];
+    const smooth = (x, y, per) => {
       const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
       const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-      const a = val(xi, yi) + (val(xi + 1, yi) - val(xi, yi)) * sx, b = val(xi, yi + 1) + (val(xi + 1, yi + 1) - val(xi, yi + 1)) * sx;
+      const v00 = val(xi, yi, per), v10 = val(xi + 1, yi, per), v01 = val(xi, yi + 1, per), v11 = val(xi + 1, yi + 1, per);
+      const a = v00 + (v10 - v00) * sx, b = v01 + (v11 - v01) * sx;
       return a + (b - a) * sy;
     };
-    // 192 samples across a 384px tile (2px each, drawn at 2x = 4px steps), six levels with ordered dithering
-    // between them, so cloud shadows and fog drift as soft shapes rather than obvious squares
-    const P = 192, BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+    const P = 160;
     noiseCv = mk(P, P);
     const x = noiseCv.getContext("2d"), img = x.createImageData(P, P);
     for (let yy = 0; yy < P; yy++) for (let xx = 0; xx < P; xx++) {
-      const u = (xx / P) * N, v = (yy / P) * N;
-      let n = smooth(u / 4, v / 4) * 0.55 + smooth(u / 2, v / 2) * 0.3 + smooth(u, v) * 0.15;
-      n = Math.max(0, Math.min(1, (n - 0.42) * 2.6));
-      const lv = n * 6 + (BY[(yy & 3) * 4 + (xx & 3)] / 16 - 0.5);
-      img.data[(yy * P + xx) * 4 + 3] = Math.round(Math.max(0, Math.min(6, Math.round(lv))) / 6 * 255);
+      const u = xx / P, v = yy / P;
+      // a gentle domain warp makes the blobs lumpy and cloud-like rather than round
+      const wx = smooth(u * 4 + 7.3, v * 4, 4) - 0.5, wy = smooth(u * 4, v * 4 + 3.1, 4) - 0.5;
+      const uu = u + wx * 0.12, vv = v + wy * 0.12;
+      let n = smooth(uu * 3, vv * 3, 3) * 0.55 + smooth(uu * 6, vv * 6, 6) * 0.3 + smooth(uu * 12, vv * 12, 12) * 0.15;
+      n = Math.max(0, Math.min(1, (n - 0.44) / 0.22));
+      n = n * n * (3 - 2 * n);
+      img.data[(yy * P + xx) * 4 + 3] = Math.round(n * 255);
     }
     x.putImageData(img, 0, 0);
     return noiseCv;
   }
+  const TILE = 960;
   const patCache = {};
   function pattern(ctx, col) {
     const k = col;
     if (patCache[k]) return patCache[k];
-    const n = noise(), big = mk(n.width * 2, n.height * 2), x = big.getContext("2d");
-    x.drawImage(n, 0, 0, big.width, big.height); x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, big.width, big.height);
+    const n = noise(), big = mk(TILE, TILE), x = big.getContext("2d");
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+    x.drawImage(n, 0, 0, TILE, TILE); x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, TILE, TILE);
     return (patCache[k] = ctx.createPattern(big, "repeat"));
   }
 
   function sky(ctx, cam, vw, vh, P, tick) {
     // cloud shadows drift with the wind and fall on everything, roofs included
     if (P.clouds && P.clouds[3] > 0.02) {
-      const col = rgba(P.clouds, 1), off = (tick * 0.35) % 384;
-      ctx.save(); ctx.globalAlpha = P.clouds[3]; ctx.globalCompositeOperation = "multiply";
-      ctx.translate(Math.floor(off), Math.floor(off * 0.4)); ctx.fillStyle = pattern(ctx, col);
-      ctx.fillRect(cam.x - off - 4, cam.y - off * 0.4 - 4, vw + 8, vh + 8);
+      // x and y wrap separately on the tile, so the drift never jumps
+      const col = rgba(P.clouds, 1), ox = (tick * 0.35) % TILE, oy = (tick * 0.14) % TILE;
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = P.clouds[3]; ctx.globalCompositeOperation = "multiply";
+      ctx.translate(ox, oy); ctx.fillStyle = pattern(ctx, col);
+      ctx.fillRect(cam.x - ox - 4, cam.y - oy - 4, vw + 8, vh + 8);
       ctx.restore();
     }
     if (P.fog > 0.02) {
-      const off = (tick * 0.12) % 384;
-      ctx.save(); ctx.globalAlpha = P.fog; ctx.globalCompositeOperation = "screen";
-      ctx.translate(-Math.floor(off), Math.floor(off * 0.2)); ctx.fillStyle = pattern(ctx, "rgb(214,220,236)");
-      ctx.fillRect(cam.x + off - 4, cam.y - off * 0.2 - 4, vw + 8, vh + 8);
+      const ox = (tick * 0.12) % TILE, oy = (tick * 0.024) % TILE;
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = P.fog; ctx.globalCompositeOperation = "screen";
+      ctx.translate(-ox, oy); ctx.fillStyle = pattern(ctx, "rgb(214,220,236)");
+      ctx.fillRect(cam.x + ox - 4, cam.y - oy - 4, vw + 8, vh + 8);
       ctx.restore();
     }
   }

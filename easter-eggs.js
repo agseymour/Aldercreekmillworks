@@ -281,7 +281,7 @@ ACM.Eggs = (function () {
     outdoor: { rocker: ["Captain Doucet's ship's log", shipsLog, "egg-paper"], sawhorses: ["The scrap bin", scrapBin, "egg-shelf"] }
   };
   // shop machines and tools open a Tech Ed close-up instead (ACM.ShopFX)
-  const INSPECT = { machine: null, sawmill: { sawmachine: 1 }, shed: { toolrack: 1 } };
+  const INSPECT = { machine: null, nature: null, sawmill: { sawmachine: 1 }, shed: { toolrack: 1 } };
   const inspectable = (building, kind) => !!(ACM.ShopFX && building in INSPECT && (INSPECT[building] ? INSPECT[building][kind] : ACM.ShopFX.has(kind)));
   function isSecret(building, kind) { return inspectable(building, kind) || !!(SECRETS[building] && SECRETS[building][kind]); }
 

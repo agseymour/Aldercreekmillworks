@@ -70,6 +70,7 @@ ACM.World = (function () {
     const key = (state.ownedTools || []).filter((t) => MACHINE_TOOLS.includes(t)).join(",") + "|" + (state.homeStage || 0) + "|" + wz.west + wz.east;
     if (key === dynKey) return;
     dynKey = key;
+    if (M.layoutMachines) M.layoutMachines(wz);              // machines rearrange as the shop grows
     dyn.fill(0);
     M.lotTiles(wz).forEach((i) => { dyn[i] = 1; });          // walls and the empty lots of the workshop
     M.machines.forEach((m) => {
@@ -624,6 +625,22 @@ ACM.World = (function () {
       return null;
     }
     const day = (curState.dayCount || 1) * 7919;
+    // nature: trees, stumps, rocks... (never while the axe or a sapling is in hand, so chopping and planting work as before)
+    const held = (curState.slots || [])[curState.sel];
+    const busy = held === "tool:felling_axe" || (typeof held === "string" && held.indexOf("sapling:") === 0);
+    const nat = (kind, obj, i) => (handlers.isSecret("nature", kind) ? { kind, obj, index: 300 + i, seed: day, building: "nature" } : null);
+    const k = ty * W + tx;
+    if (!busy) {
+      const tr = treeInfoAt(tx, ty);
+      if (tr) return nat("tree_" + tr.type, tr.obj, k);
+      if (felled[k] != null && !treeAt.has(k)) return nat("stump", null, k);
+      const sc = (M.scenery || []).find((s) => s.tx === tx && s.ty === ty && (s.kind === "stump" || s.kind === "rock"));
+      if (sc) return nat(sc.kind, sc, k);
+    }
+    for (let i = 0; i < M.props.length; i++) {
+      const p = M.props[i];
+      if (p.tx === tx && p.ty === ty && (p.kind === "logpile" || p.kind === "charlog" || p.kind === "fence")) { const r = nat(p.kind, p, i); if (r) return r; }
+    }
     for (let i = 0; i < M.machines.length; i++) {
       const m = M.machines[i];
       if ((curState.ownedTools || []).includes(m.tool) && inRect(tx, ty, m) && handlers.isSecret("machine", m.tool)) return { kind: m.tool, obj: m, index: 200 + i, seed: day, building: "machine" };

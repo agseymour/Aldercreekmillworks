@@ -155,20 +155,36 @@ ACM.Map = (function () {
     { id: 'drafting_table', kind: 'drafting', x: 15, y: 6, w: 2, h: 2 }
   ];
   furniture.forEach((f) => rect(blocked, f.x, f.y, f.x + f.w - 1, f.y + f.h - 1));
-  // power tools appear (and become solid) once the student owns them
+  // power tools appear (and become solid) once the student owns them. They stand against the walls, leaving
+  // the middle of the shop open, and they move as the shop grows (see layoutMachines below).
   const machines = [
-    { tool: 'mitre_saw', x: 19, y: 14, w: 2, h: 2, zone: 'core' },
-    { tool: 'dust_collector', x: 11, y: 15, w: 2, h: 2, zone: 'core' },
-    { tool: 'table_saw', x: 6, y: 10, w: 3, h: 2, zone: 'west' },
-    { tool: 'jointer', x: 6, y: 14, w: 2, h: 2, zone: 'west' },
-    { tool: 'planer', x: 23, y: 10, w: 2, h: 2, zone: 'east' },
-    { tool: 'band_saw', x: 23, y: 14, w: 2, h: 2, zone: 'east' },
-    { tool: 'drill_press', x: 18, y: 14, w: 1, h: 2, zone: 'core' },
-    { tool: 'scroll_saw', x: 13, y: 15, w: 2, h: 1, zone: 'core' },
-    { tool: 'belt_sander', x: 19, y: 12, w: 2, h: 2, zone: 'core' },
-    { tool: 'router_table', x: 8, y: 7, w: 2, h: 1, zone: 'west' },
-    { tool: 'wood_lathe', x: 23, y: 7, w: 3, h: 1, zone: 'east' }
+    { tool: 'mitre_saw', w: 2, h: 2, zone: 'core' },
+    { tool: 'dust_collector', w: 2, h: 2, zone: 'core' },
+    { tool: 'drill_press', w: 1, h: 2, zone: 'core' },
+    { tool: 'scroll_saw', w: 2, h: 1, zone: 'core' },
+    { tool: 'belt_sander', w: 2, h: 2, zone: 'core' },
+    { tool: 'table_saw', w: 3, h: 2, zone: 'west' },
+    { tool: 'jointer', w: 2, h: 2, zone: 'west' },
+    { tool: 'router_table', w: 2, h: 1, zone: 'west' },
+    { tool: 'planer', w: 2, h: 2, zone: 'east' },
+    { tool: 'band_saw', w: 2, h: 2, zone: 'east' },
+    { tool: 'wood_lathe', w: 3, h: 1, zone: 'east' }
   ];
+  /* Where each machine stands for the shop as built. The small shop lines its east and south walls; the West Bay
+     takes the milling machines (jointer, table saw) plus the sander and dust collector; the East Bay takes the
+     planer, band saw and lathe, and the mitre saw moves up beside the lumber rack and the drill press onto the east wall.
+     The centre of the room (the walkway from the door to the benches) always stays clear. */
+  const LAYOUT_CORE = {
+    mitre_saw: [19, 12], drill_press: [20, 15], belt_sander: [17, 15], scroll_saw: [13, 16], dust_collector: [11, 15],
+    table_saw: [6, 10], jointer: [5, 6], router_table: [5, 16], planer: [25, 6], band_saw: [25, 10], wood_lathe: [24, 16]
+  };
+  const LAYOUT_WEST = { belt_sander: [5, 13], dust_collector: [8, 6] };
+  const LAYOUT_EAST = { mitre_saw: [22, 6], drill_press: [26, 13] };
+  function layoutMachines(z) {
+    const L = Object.assign({}, LAYOUT_CORE, z && z.west ? LAYOUT_WEST : {}, z && z.west && z.east ? LAYOUT_EAST : {});
+    machines.forEach((m) => { const p = L[m.tool]; m.x = p[0]; m.y = p[1]; });
+  }
+  layoutMachines(null);
 
   // ---------------------------------------------------------------- stations (where the player interacts)
   const bld = (id) => buildings.find((b) => b.id === id);
@@ -323,7 +339,7 @@ ACM.Map = (function () {
   const isPlantable = (tx, ty) => inb(tx, ty) && tiles[idx(tx, ty)] === GRASS && !blocked[idx(tx, ty)] && !noPlant[idx(tx, ty)];
 
   return {
-    T, W, H, TYPE, tiles, blocked, noPlant, buildings, legacy, home, workshop, walls, wallsFor, lotTiles, furniture, machines,
+    T, W, H, TYPE, tiles, blocked, noPlant, buildings, legacy, home, workshop, walls, wallsFor, lotTiles, furniture, machines, layoutMachines,
     stations, props, fenceKeys, natureTrees, natureIndex, regrowTiles, forage, forageIndex, scenery, spawn, riverCx,
     hash, inb, idx, isStaticBlocked, tileAt, isPlantable
   };
