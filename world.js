@@ -1146,14 +1146,23 @@ ACM.World = (function () {
         if (held && player.facing !== "up") {
           const hx = player.facing === "left" ? -24 : player.facing === "right" ? 6 : 8;
           const bob = player.frame % 2 === 1 ? -1 : 0;
+          // the icons point their working end one way (axe bit and hammer face to the right, saw blades to the
+          // left); mirror the tool so its working end always points the way the player is facing
+          const pointsLeft = HELD_POINTS_LEFT.has(hk.slice(5));
+          const flip = (player.facing === "left" && !pointsLeft) || (player.facing === "right" && pointsLeft);
+          const dx = Math.round(player.x + hx), dy = Math.round(player.y - 24 + bob);
           ctx.save(); ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(held, Math.round(player.x + hx), Math.round(player.y - 24 + bob), 20, 20);
+          if (flip) { ctx.translate(dx + 20, dy); ctx.scale(-1, 1); ctx.drawImage(held, 0, 0, 20, 20); }
+          else ctx.drawImage(held, dx, dy, 20, 20);
           ctx.restore();
         }
         break;
       }
     }
   }
+
+  // tool icons drawn with their working end on the left (handles on the right)
+  const HELD_POINTS_LEFT = new Set(["crosscut_saw", "back_saw", "japanese_back_saw", "recip_saw", "brad_nailer", "circular_saw"]);
 
   function renderScene(ctx, state) {
     const AI = ACM.ArtInteriors, def = scene.def;

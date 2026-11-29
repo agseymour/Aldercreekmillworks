@@ -235,7 +235,7 @@ ACM.Minigames = (function () {
           <button class="btn-wood btn-sm" id="tape-plus-big">+ 1/4"</button>
         </div>
         <div style="text-align:center; margin-top:10px;">
-          <button class="btn-brass" id="btn-mark-cut" data-space>Strike Layout Line with Framing Square</button>
+          <button class="btn-brass" id="btn-mark-cut" data-space>Strike Layout Line with Framing Square · ${game.workEnergyCost(2)}⚡</button>
         </div>
       `;
 
@@ -275,11 +275,12 @@ ACM.Minigames = (function () {
       document.getElementById("tape-plus-big").onclick = () => { currentVal += 0.25; redraw(); };
 
       document.getElementById("btn-mark-cut").onclick = () => {
+        if (!game.canWork(2, "mark and cut")) return;
         const diff = Math.abs(currentVal - cut.target);
         if (diff <= stepSize * 0.5) {
           ACM.Game.playTone(620, 0.14);
           prog.cutIndex++; if (ACM.Sheet) ACM.Sheet.refresh();
-          game.spendWork(15, 2);
+          game.spendWork(15, 2, "layout line");
           game.toast(`Accurate layout at ${cut.display}!`, "good");
           openLayoutBench(game);
         } else {
@@ -326,7 +327,7 @@ ACM.Minigames = (function () {
           <div class="item-title">${tool.name}</div>
           <div class="item-meta">${owned ? `Sharpness: ${game.state.toolDurability[tid] ?? tool.maxDurability}/${tool.maxDurability}` : "Not owned — visit Seymour's Hardware"}</div>
           <button class="btn-wood btn-sm run-tool-btn" data-tid="${tid}" ${!owned || done ? "disabled" : ""} ${owned && !done && millingTools.find((x) => game.state.ownedTools.includes(x) && !prog.completedTools.includes(x)) === tid ? "data-space" : ""}>
-            ${done ? "Completed" : owned ? "Run Operation" : "Locked"}
+            ${done ? "Completed" : owned ? `Run Operation (${game.workEnergyCost(3)}⚡)` : "Locked"}
           </button>
         </div>
       `;
@@ -375,6 +376,7 @@ ACM.Minigames = (function () {
           game.toast(`Safety Stop! Buy ${names} at Seymour's Hardware first.`, "bad");
           return;
         }
+        if (!game.canWork(3, "run the " + toolObj.name)) return;
 
         if (game.state.toolDurability[tid] !== undefined && game.state.toolDurability[tid] < 500) {
           game.state.toolDurability[tid] = Math.max(0, game.state.toolDurability[tid] - 1);
@@ -389,7 +391,7 @@ ACM.Minigames = (function () {
         game.checkShopHazards();
 
         prog.completedTools.push(tid);
-        game.spendWork(25, 3);
+        game.spendWork(25, 3, toolObj.name.toLowerCase() + " step");
         ACM.Game.playTone(440, 0.12);
         game.updateHUD();
         if (ACM.ShopFX) ACM.ShopFX.use(tid, () => openLayoutBench(game)); else openLayoutBench(game);
@@ -551,16 +553,16 @@ ACM.Minigames = (function () {
         <span class="step-pill ${prog.fastened ? "done" : ""}">${prog.fastened ? "✓ " : ""}${nFasten}. Fasten & Finish</span>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-        <button class="btn-wood" id="btn-do-square" ${prog.squared ? "disabled" : ""}>1. Check Diagonals (Framing Square)</button>
-        ${job.requiresPilotHole ? `<button class="btn-wood" id="btn-do-pilot" ${prog.piloted ? "disabled" : ""}>${nPilot}. Drill Pilot Holes (Cordless Drill)</button>` : ""}
-        <button class="btn-wood" id="btn-do-fasten" ${prog.fastened ? "disabled" : ""}>${nFasten}. Fasten & Finish (minigame)</button>
+        <button class="btn-wood" id="btn-do-square" ${prog.squared ? "disabled" : ""}>1. Check Diagonals (Framing Square) · ${game.workEnergyCost(2)}⚡</button>
+        ${job.requiresPilotHole ? `<button class="btn-wood" id="btn-do-pilot" ${prog.piloted ? "disabled" : ""}>${nPilot}. Drill Pilot Holes (Cordless Drill) · ${game.workEnergyCost(2)}⚡</button>` : ""}
+        <button class="btn-wood" id="btn-do-fasten" ${prog.fastened ? "disabled" : ""}>${nFasten}. Fasten & Finish (minigame) · ${game.workEnergyCost(3)}⚡</button>
       </div>
     `;
 
     if (prog.fastened) {
       html += `
         <div style="margin-top:16px; text-align:center;">
-          <button class="btn-green btn-lg" id="btn-deliver-job">Finish & Wrap the Project (then take it to ${job.client})</button>
+          <button class="btn-green btn-lg" id="btn-deliver-job">Finish & Wrap the Project · ${game.fabricateEnergy(job)}⚡ (then take it to ${job.client})</button>
         </div>
       `;
     }
@@ -568,8 +570,9 @@ ACM.Minigames = (function () {
     game.openModal("Assembly & Finishing Table", sheetBtn(job) + html);
 
     document.getElementById("btn-do-square").onclick = () => {
+      if (!game.canWork(2, "check the diagonals")) return;
       prog.squared = true;
-      game.spendWork(10, 2);
+      game.spendWork(10, 2, "squaring");
       ACM.Game.playTone(520, 0.1);
       openAssemblyTable(game);
     };
@@ -582,14 +585,16 @@ ACM.Minigames = (function () {
           return;
         }
         if (ACM.Safety && !ACM.Safety.gate(game, "cordless_drill")) return;
+        if (!game.canWork(2, "drill pilot holes")) return;
         prog.piloted = true;
-        game.spendWork(10, 2);
+        game.spendWork(10, 2, "pilot holes");
         ACM.Game.playTone(540, 0.1);
         openAssemblyTable(game);
       };
     }
 
     document.getElementById("btn-do-fasten").onclick = () => {
+      if (!game.canWork(3, "fasten the parts")) return;
       if (!prog.squared) {
         prog.mistakes++;
         game.toast("Out-of-square assembly! Always check diagonals with your Framing Square first.", "bad");
@@ -610,7 +615,7 @@ ACM.Minigames = (function () {
         prog.mistakes += add;
         prog.fastened = true;
         game.logEvent("fasten", { kinds: kinds.join("+"), bent: f.bent, loose: f.loose, stripped: f.stripped });
-        game.spendWork(30, 3);
+        game.spendWork(30, 3, "fastening");
         game.toast(total === 0 ? "Every fastener went in clean. Beautiful work!" : `Fastening faults: ${f.bent} bent, ${f.loose} loose, ${f.stripped} stripped${add ? ". That will show in the finished quality." : "."}`, total === 0 ? "good" : add ? "bad" : "");
         openAssemblyTable(game);
       });
@@ -620,6 +625,14 @@ ACM.Minigames = (function () {
     if (deliverBtn) {
       deliverBtn.onclick = () => {
         const job = game.getActiveProject();
+        if (job) {
+          // the build itself takes energy too: 8 for a Tier 1 piece, up to 24 for Tier 5
+          const need = game.fabricateEnergy(job);
+          if (!game.canWork(need, "finish the build", true)) return;
+          game.spendTime(0, need);
+          game.updateHUD();
+          game.tiredSlip("finishing");
+        }
         if (ACM.ShopFX && job) ACM.ShopFX.fabricate(job, () => game.completeActiveProject());
         else game.completeActiveProject();
       };

@@ -545,9 +545,31 @@ ACM.Game = (function () {
     const want = 150 + perkFx().maxEnergy;
     if (state.maxEnergy !== want) { state.energy += Math.max(0, want - state.maxEnergy); state.maxEnergy = want; }
   }
-  function spendWork(min, energy) {
+  /* Workshop energy. Harder projects take more out of you (each step costs more at higher tiers), a step won't
+     start if you're too tired to do it safely, and below 20 energy tired hands sometimes slip (+1 mistake). */
+  function workEnergyCost(energy) {
+    const job = getActiveProject(), tier = job ? job.tier || 1 : 1;
+    return Math.max(1, Math.round(energy * (0.5 + 0.15 * tier) * perkFx().workEnergy));
+  }
+  function fabricateEnergy(job) { return Math.max(1, Math.round((4 + 4 * ((job && job.tier) || 1)) * perkFx().workEnergy)); }
+  function canWork(energy, what, exact) {
+    const need = exact ? energy : workEnergyCost(energy);
+    if ((state.energy == null ? 100 : state.energy) >= need) return true;
+    toast(`You're too tired to ${what || "keep working"} safely (needs ${need}⚡, you have ${Math.floor(state.energy || 0)}). Eat something or sleep first: tired hands make mistakes.`, "bad");
+    if (ACM.Audio) ACM.Audio.sfx("bad");
+    return false;
+  }
+  function tiredSlip(what) {
+    if ((state.energy == null ? 100 : state.energy) >= 20 || !state.jobProgress || Math.random() >= 0.25) return false;
+    state.jobProgress.mistakes++;
+    logEvent("hazard", { type: "tired_slip", step: what || "" });
+    setTimeout(() => toast(`Tired hands: ${what ? "the " + what : "that step"} wasn't quite right (+1 mistake). Rest or eat soon.`, "bad"), 500);
+    return true;
+  }
+  function spendWork(min, energy, what) {
     const fx = perkFx();
-    spendTime(Math.round(min * fx.workTime), Math.max(1, Math.round(energy * 0.6 * fx.workEnergy)));
+    spendTime(Math.round(min * fx.workTime), workEnergyCost(energy));
+    tiredSlip(what);
   }
   function money(n) { return Math.max(1, Math.round(n * perkFx().shopMult)); }
 
@@ -2613,6 +2635,10 @@ ACM.Game = (function () {
     deliveryTarget,
     spendTime,
     spendWork,
+    workEnergyCost,
+    fabricateEnergy,
+    canWork,
+    tiredSlip,
     logEvent,
     eatFood,
     harvestForage,
