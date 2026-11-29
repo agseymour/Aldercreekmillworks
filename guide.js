@@ -152,10 +152,21 @@ ACM.Guide = (function () {
     if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
     else (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
   }
+  /* In full screen the browser normally takes Esc for itself (it leaves full screen), so Esc couldn't close
+     windows. Chrome's Keyboard Lock lets the game keep Esc while in full screen: a tap closes windows as usual,
+     and holding Esc for a moment leaves full screen (Chrome shows a "press and hold Esc" notice). */
+  function lockEsc(on) {
+    const kb = navigator.keyboard;
+    if (!kb || !kb.lock) return;
+    try { if (on) kb.lock(["Escape"]).catch(() => {}); else kb.unlock(); } catch (e) {}
+  }
   function fsChanged() {
     const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
     document.body.classList.toggle("fs", on);
-    const b = document.getElementById("btn-fullscreen"); if (b) b.textContent = on ? "⤡" : "⛶";
+    lockEsc(on);
+    const b = document.getElementById("btn-fullscreen");
+    if (b) { b.textContent = on ? "⤡" : "⛶"; b.title = on ? "Leave full screen (or hold Esc)" : "Full screen"; }
+    if (on && navigator.keyboard && navigator.keyboard.lock) G().toast("Full screen: tap Esc to close windows, hold Esc to leave full screen.", "");
   }
 
   function init() {
