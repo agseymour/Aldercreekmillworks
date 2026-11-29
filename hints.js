@@ -33,14 +33,14 @@ ACM.Hints = (function () {
     { id: "bays", who: ["seymour", "mateo"], when: (s) => s.stars >= 1.2 && !((s.workshop || {}).east), text: "Big machines need room. The Blueprint Desk in your workshop lets you build the West and East Bays once your rating and savings are up." },
     { id: "tiers", who: ["seymour", "alverez"], text: "I only stock tools for the tier you're certified at. Pass the next tier exam at the Blueprint Desk in your workshop and a whole new shelf opens up." },
     { id: "gifts", who: ["clara", "mateo", "gable", "doucet"], when: (s) => ["clara", "mateo", "gable"].some((id) => hearts(s, id) < 3), text: "Folks around here love a small gift now and then. Everyone has favourites: listen when they talk and you'll find out what. Friends share secrets, and favours too." },
-    { id: "multi_jobs", who: ["mateo"], text: "You can take up to four commissions at once from the board. Pick which one you're building at the board or the Layout Bench." },
+    { id: "multi_jobs", who: ["mateo"], text: "Neighbours bring up the jobs they need when you chat. You can take on up to four at once, and switch which one you're building from Commissions at the top of the screen." },
     { id: "repeats", who: ["mateo", "seymour"], text: "Doing the same commission over and over pays less each time. Try something new and your reputation grows faster." },
     { id: "measure_walk", who: ["alverez"], when: (s) => owns(s, "tape_measure"), text: "Hold your tape measure or framing square and walk around town. Some things are just asking to be measured, and good measurements are good practice." },
     { id: "pause", who: ["alverez", "mateo"], text: "Lost track of what's next? Press Esc. The game pauses and shows your current mission." },
     { id: "backpack", who: ["mateo"], text: "Press I for your backpack. The top row is your hotbar. You only carry what you need outside: the axe, tape measure and framing square." },
     { id: "tool_wall", who: ["seymour", "alverez"], text: "Your workshop tools hang on the Tool Wall by the lumber rack. Stop by and look them over: each one has a story about what it does and how to use it safely." },
     { id: "rain", who: ["macleod", "gable", "routledge"], when: (s) => s.weather === "Rain", text: "Rain's good for young trees. If you've been meaning to plant, today's the day." },
-    { id: "boat", who: ["doucet"], when: (s) => s.stars >= 2.5 && !s.boat, text: "A woodworker with a good rating could build a row boat for the river. Keep an eye on the Town Board." },
+    { id: "boat", who: ["doucet"], when: (s) => s.stars >= 2.5 && !s.boat, text: "A woodworker with a good rating could build a row boat for the river. Talk to Captain Doucet." },
     { id: "phone", who: ["mateo", "clara"], text: "The neighbours text when there's something you should know. Check your phone at the top of the screen, or mute it if you'd rather explore." },
     { id: "dryness", who: ["routledge"], text: "Fresh-cut wood is full of water and moves as it dries. That's why we stack boards on stickers with the ends sealed." }
   ];

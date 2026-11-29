@@ -81,7 +81,7 @@ ACM.Guide = (function () {
       case "tut:plant": return { from: "routledge", text: "For every tree you fell, plant one! I have saplings at the nursery if you're short." };
       case "tut:forage": return { from: "clara", text: "Clara here. The berries are ripe in the woods this week. Free snack, if you're quick!" };
       case "tut:meet_clara": return { from: "clara", text: "Hi! Clara from the Harbor Café. Come by for a hot meal when you can. A woodworker needs to eat." };
-      case "tut:tier2": return { from: "mateo", text: "Keep up the good work. A few more happy customers and the Town Board will trust you with bigger jobs." };
+      case "tut:tier2": return { from: "mateo", text: "Keep up the good work. A few more happy customers and folks around here will trust you with bigger jobs." };
       case "hand": {
         const id = ms.npc || "mateo";
         return { from: id, text: `Hi, it's ${nm(id)}. Is my ${j ? j.title : "order"} ready? I'd love to see it when you have a minute.` };
@@ -94,8 +94,8 @@ ACM.Guide = (function () {
         const cn = (ACM.NPCS || []).find((n) => j.client && j.client.indexOf(n.clientKey) === 0);
         return { from: cn ? cn.id : "mateo", text: `No rush on the ${j.title.toLowerCase()}, but I'm looking forward to it!` };
       }
-      case "boat": return { from: "doucet", text: "Captain Doucet. They say you're good with cedar. I need a row boat and the Town Board has the commission. The river's calling." };
-      case "board": return { from: "mateo", text: "New postings went up at the Town Board this morning. Come take a look when you're free." };
+      case "boat": return { from: "doucet", text: "Captain Doucet. They say you're good with cedar. Come and see me sometime: I've a favour to ask about a boat. The river's calling." };
+      case "board": { const n = ms.npc && npc(ms.npc); return n ? { from: ms.npc, text: `Hi, it's ${nm(ms.npc)}. Got a minute to stop by? I could use your help with something.` } : null; }
     }
     return null;
   }

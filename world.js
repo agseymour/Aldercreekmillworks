@@ -626,13 +626,15 @@ ACM.World = (function () {
     }
     const day = (curState.dayCount || 1) * 7919;
     // nature: trees, stumps, rocks... (never while the axe or a sapling is in hand, so chopping and planting work as before)
+    // E inspects unless the tool in hand would actually do something here: only the axe acts on trees (felling,
+    // or digging up a young one); saplings plant on open grass, which is never something you can inspect
     const held = (curState.slots || [])[curState.sel];
-    const busy = held === "tool:felling_axe" || (typeof held === "string" && held.indexOf("sapling:") === 0);
+    const busy = held === "tool:felling_axe";
     const nat = (kind, obj, i) => (handlers.isSecret("nature", kind) ? { kind, obj, index: 300 + i, seed: day, building: "nature" } : null);
     const k = ty * W + tx;
-    if (!busy) {
-      const tr = treeInfoAt(tx, ty);
-      if (tr) return nat("tree_" + tr.type, tr.obj, k);
+    const tr = treeInfoAt(tx, ty);
+    if (tr && !busy) return nat("tree_" + tr.type, tr.obj, k);
+    if (!tr) {
       if (felled[k] != null && !treeAt.has(k)) return nat("stump", null, k);
       const sc = (M.scenery || []).find((s) => s.tx === tx && s.ty === ty && (s.kind === "stump" || s.kind === "rock"));
       if (sc) return nat(sc.kind, sc, k);
