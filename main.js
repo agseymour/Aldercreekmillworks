@@ -1719,8 +1719,9 @@ ACM.Game = (function () {
     if (tab) invTab = tab;
     const items = reconcileSlots();
     if (invTab === "stats") return openStatsTab();
+    if (invTab === "badges") return openBadgesTab();
     const rows = Math.ceil(state.slots.length / 12);
-    const tabs = `<div class="inv-tabs"><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>`;
+    const tabs = `<div class="inv-tabs"><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>`;
     openModal(`${state.shopName}: Backpack`, `${tabs}<div class="inv-grid" id="inv-grid"></div><div class="inv-info" id="inv-info"></div>
       <p class="item-meta" style="margin-top:6px;">Arrow keys move the cursor · Enter picks up / puts down an item to rearrange · E equips a tool or eats one food item · the top row is your hotbar · Esc closes.</p>`);
     drawInvGrid(items);
@@ -1773,10 +1774,17 @@ ACM.Game = (function () {
     drawInvGrid();
   }
 
+  function openBadgesTab() {
+    if (!ACM.Safety || !ACM.Safety.badgeCase) return openStatsTab();
+    openModal(`${state.shopName}: Safety badges`, `<div class="inv-tabs"><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>
+      ${ACM.Safety.badgeCase(ACM.Game)}`);
+    ACM.Safety.bindBadgeCase(ACM.Game, () => openInventoryModal("badges"));
+  }
+
   function openStatsTab() {
     const perks = Object.entries(ACM.PERKS).flatMap(([id, list]) => list.filter((p) => ACM.NPC_HELPERS.heartsFor((state.rel[id] || {}).pts) >= p.h).map((p) => `<li><strong>${p.name}</strong> (${npcById(id).name}): ${p.desc}</li>`)).join("");
     openModal(`${state.shopName}: Skills & stats`, `
-      <div class="inv-tabs"><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>
+      <div class="inv-tabs"><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>
       <p><strong>Title:</strong> ${escapeHtml(state.legacyTitle)} | <strong>Certified:</strong> Tier ${state.certifiedTier}★ | <strong>Homestead:</strong> Stage ${state.homeStage || 0}/5</p>
       <p><strong>Energy:</strong> ${Math.round(state.energy)}/${state.maxEnergy} | Rating ★ ${state.stars.toFixed(2)} | Cash $${Math.round(state.cash)}</p>
       <h3 style="margin-top:10px;">Friendship rewards earned</h3>
