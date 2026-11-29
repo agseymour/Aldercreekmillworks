@@ -195,8 +195,9 @@ ACM.ShopFX = (function () {
       R(c, STEEL, 20, 66, 100, 6); R(c, "#dfe6ec", 20, 66, 100, 1);
       const st = Math.sin(t * 36) * 3; R(c, "#e4eaf0", 52, 24 + st, 1, 46);
       R(c, YEL, 46, 40, 14, 6);                                                    // hold-down foot
-      const k = w ? (t % 4) / 4 : 0.3;
-      c.save(); c.translate(52, 62); c.rotate(k * Math.PI * 2 * 0.25); R(c, "#e6bf86", -26, -6, 52, 6); R(c, "#c8864e", -10, -6, 8, 3); c.restore();   // wooden starfish blank turning on the table
+      const k = w ? (t % 4) / 4 : 0.3, bx = Math.round(6 + k * 44);                // board fed left to right through the blade
+      R(c, "#e6bf86", bx, 56, 48, 6); R(c, "#f0d0a0", bx, 56, 48, 1); R(c, "#c8864e", bx + 18, 56, 8, 3);
+      R(c, "#7a5232", 53, 59, bx + 48 - 53, 1);                                    // the kerf left behind, out to the leading edge
       dust(c, t, 52, 66, 0, 0.5, 8);
     },
     belt_sander(c, t, w) {

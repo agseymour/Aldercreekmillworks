@@ -2,7 +2,7 @@ window.ACM = window.ACM || {};
 
 /**
  * ACM.Audio — every sound in the game is synthesized with the Web Audio API (no audio files).
- * Ambient layers: wind, river, rain, birdsong (day), crickets and an owl (night).
+ * Ambient layers: wind, river, rain, birdsong (day); at night crickets, owls, frogs, a whip-poor-will and a far-off wolf.
  * One-shot effects: footsteps by surface, axe chops, tree falls, planting, UI chimes.
  * Browsers only allow sound after a click, so init() is called from the Start button.
  */
@@ -11,6 +11,7 @@ ACM.Audio = (function () {
   let windG = null, windF = null, riverG = null, rainG = null;
   let whiteBuf = null;
   let nextBird = 0, nextCricket = 0, nextOwl = 0, lastStep = 0;
+  let nextWolf = 0, nextBarred = 0, nextFrog = 0, nextNightjar = 0;
   let outside = null, outLP = null;   // the bus outdoor sounds run through (muffled indoors)
   let env = { hour: 12, season: "Spring", weather: "Sunny", waterDist: 99, inside: false };
 
@@ -133,6 +134,74 @@ ACM.Audio = (function () {
     });
   }
 
+  // a lone wolf far off: a long rising-then-falling howl, a little vibrato, muffled by distance
+  function wolf() {
+    const t = ctx.currentTime, p = pan(), lp = ctx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.value = 1400;
+    if (p) { lp.connect(p); p.connect(outside); } else lp.connect(outside);
+    const dur = 3.2 + Math.random() * 1.2, base = 300 + Math.random() * 60;
+    [1, 2].forEach((h) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(base * h, t);
+      o.frequency.linearRampToValueAtTime(base * 1.7 * h, t + 0.6);
+      o.frequency.linearRampToValueAtTime(base * 1.6 * h, t + dur * 0.7);
+      o.frequency.linearRampToValueAtTime(base * 1.05 * h, t + dur);
+      const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5; vg.gain.value = 4 * h;
+      vib.connect(vg); vg.connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(h === 1 ? 0.03 : 0.008, t + 0.5);
+      g.gain.setValueAtTime(h === 1 ? 0.028 : 0.007, t + dur * 0.75);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(lp);
+      o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+    });
+  }
+
+  // a barred owl: "who cooks for you, who cooks for you-all", the last note sliding down
+  function barredOwl() {
+    const t = ctx.currentTime, p = pan(), out = ctx.createGain(); out.gain.value = 1;
+    if (p) { out.connect(p); p.connect(outside); } else out.connect(outside);
+    const notes = [[0, 360, 0.18], [0.28, 380, 0.18], [0.55, 400, 0.2], [0.95, 380, 0.16], [1.2, 360, 0.16], [1.45, 400, 0.22], [1.8, 390, 0.6]];
+    notes.forEach(([dt, f, d], i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine";
+      o.frequency.setValueAtTime(f, t + dt);
+      o.frequency.linearRampToValueAtTime(i === notes.length - 1 ? f * 0.72 : f * 0.94, t + dt + d);
+      g.gain.setValueAtTime(0.0001, t + dt); g.gain.linearRampToValueAtTime(0.026, t + dt + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + dt + d);
+      o.connect(g); g.connect(out); o.start(t + dt); o.stop(t + dt + d + 0.05);
+    });
+  }
+
+  // spring peepers and tree frogs: a few quick rising peeps or a rolling trill
+  function frog() {
+    const t = ctx.currentTime, p = pan(), out = ctx.createGain(); out.gain.value = 0.014;
+    if (p) { out.connect(p); p.connect(outside); } else out.connect(outside);
+    const trill = Math.random() < 0.4, n = trill ? 14 : 2 + Math.floor(Math.random() * 3), base = trill ? 1100 + Math.random() * 300 : 2600 + Math.random() * 400;
+    for (let i = 0; i < n; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = trill ? "triangle" : "sine";
+      const st = t + i * (trill ? 0.04 : 0.32), d = trill ? 0.03 : 0.12;
+      o.frequency.setValueAtTime(base, st); o.frequency.linearRampToValueAtTime(base * (trill ? 1 : 1.18), st + d);
+      g.gain.setValueAtTime(0.0001, st); g.gain.linearRampToValueAtTime(1, st + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, st + d);
+      o.connect(g); g.connect(out); o.start(st); o.stop(st + d + 0.02);
+    }
+  }
+
+  // a whip-poor-will calling its name a few times from the edge of the woods
+  function nightjar() {
+    const t = ctx.currentTime, p = pan(), out = ctx.createGain(); out.gain.value = 0.018;
+    if (p) { out.connect(p); p.connect(outside); } else out.connect(outside);
+    const reps = 3 + Math.floor(Math.random() * 4);
+    for (let r = 0; r < reps; r++) {
+      const s0 = t + r * 0.9;
+      [[0, 1400, 1300, 0.08], [0.12, 1250, 1100, 0.07], [0.24, 1500, 2000, 0.2]].forEach(([dt, f0, f1, d]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine";
+        o.frequency.setValueAtTime(f0, s0 + dt); o.frequency.exponentialRampToValueAtTime(f1, s0 + dt + d);
+        g.gain.setValueAtTime(0.0001, s0 + dt); g.gain.linearRampToValueAtTime(1, s0 + dt + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, s0 + dt + d);
+        o.connect(g); g.connect(out); o.start(s0 + dt); o.stop(s0 + dt + d + 0.02);
+      });
+    }
+  }
+
   function noiseBurst(dur, freq, type, vol, q) {
     const s = ctx.createBufferSource(); s.buffer = whiteBuf;
     const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q;
@@ -233,8 +302,26 @@ ACM.Audio = (function () {
     }
     if (night && t >= nextOwl) {
       owl();
-      nextOwl = t + 18 + Math.random() * 22;
+      nextOwl = t + 14 + Math.random() * 18;
     }
+    if (night && !rainy && t >= nextBarred) {
+      if (nextBarred) barredOwl();
+      nextBarred = t + 35 + Math.random() * 45;
+    }
+    if (night && t >= nextWolf) {
+      if (nextWolf) wolf();                            // never right at nightfall: the first howl comes a while in
+      nextWolf = t + 70 + Math.random() * 80;
+    }
+    const warm = env.season === "Spring" || env.season === "Summer";
+    if (night && warm && t >= nextFrog) {
+      frog();
+      nextFrog = t + (env.waterDist < 10 ? 1.2 : 3) + Math.random() * 3;
+    }
+    if (night && warm && !rainy && t >= nextNightjar) {
+      if (nextNightjar) nightjar();
+      nextNightjar = t + 40 + Math.random() * 50;
+    }
+    if (day) { nextWolf = t + 25 + Math.random() * 40; nextBarred = t + 10 + Math.random() * 20; nextNightjar = t + 15 + Math.random() * 30; }
   }
 
   /* the cutscene plays its own music on this context; the ambience ducks underneath it */
