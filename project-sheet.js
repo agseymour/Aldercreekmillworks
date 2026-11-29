@@ -42,15 +42,24 @@ ACM.Sheet = (function () {
       </div>`;
   }
 
-  let openId = null;
+  let openId = null, openAt = null;
+  const playerPos = () => { const p = ACM.World && ACM.World.debug && ACM.World.debug.player; return p ? { x: p.x, y: p.y, inside: (ACM.World.inBuilding && ACM.World.inBuilding()) || "" } : null; };
+  // the sheet belongs to the bench (or board) it was opened at: walking away closes it
+  setInterval(() => {
+    if (!openId || !openAt) return;
+    const ov = document.getElementById("modal-overlay");
+    if (ov && !ov.classList.contains("hidden")) return;                  // still in a bench window: keep it open
+    const p = playerPos(); if (!p) return;
+    if (Math.hypot(p.x - openAt.x, p.y - openAt.y) > 80 || p.inside !== openAt.inside) close();
+  }, 300);
   function open(id) {
     const job = proj(id); if (!job) return;
     let el = document.getElementById("sheet-panel");
     if (!el) { el = document.createElement("aside"); el.id = "sheet-panel"; document.body.appendChild(el); }
-    el.innerHTML = html(job); el.classList.add("open"); openId = id; document.body.classList.add("sheet-open");
+    el.innerHTML = html(job); el.classList.add("open"); openId = id; openAt = playerPos(); document.body.classList.add("sheet-open");
     if (ACM.Audio) ACM.Audio.sfx("click");
   }
-  function close() { const el = document.getElementById("sheet-panel"); if (el) el.classList.remove("open"); openId = null; document.body.classList.remove("sheet-open"); }
+  function close() { const el = document.getElementById("sheet-panel"); if (el) el.classList.remove("open"); openId = null; openAt = null; document.body.classList.remove("sheet-open"); }
   function toggle(id) { if (openId === id && document.getElementById("sheet-panel").classList.contains("open")) close(); else open(id); }
   /** refresh the open sheet (cut progress, the wood chosen) */
   function refresh() { if (openId) { const job = proj(openId), el = document.getElementById("sheet-panel"); if (job && el) el.innerHTML = html(job); } }

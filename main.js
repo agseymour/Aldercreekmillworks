@@ -1499,11 +1499,15 @@ ACM.Game = (function () {
   const SLOT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
   let hoverKey = null, invCur = 0, invHeld = null, invTab = "items";
 
+  /* Only tools you use out in the world travel in the backpack: the axe for felling, and the tape measure and
+     framing square for measuring things around town. Everything else (saws, hammer, drill, machines, safety gear)
+     stays in the workshop, on the Tool Wall or the shop floor, and is used from the benches. */
+  const CARRIED_TOOLS = ["felling_axe", "tape_measure", "framing_square"];
   function invItems() {
     const out = new Map();
     (state.ownedTools || []).forEach((id) => {
       const t = ACM.TOOLS.find((x) => x.id === id);
-      if (!t) return;
+      if (!t || !CARRIED_TOOLS.includes(id)) return;
       const dur = (state.toolDurability || {})[id];
       out.set("tool:" + id, { key: "tool:" + id, name: t.name, qty: 1, desc: t.desc, extra: t.maxDurability < 500 && dur != null ? `Blade condition ${dur}/${t.maxDurability}` : "" });
     });
@@ -1607,6 +1611,28 @@ ACM.Game = (function () {
     const key = state.slots[state.sel];
     if (key && key.indexOf("food:") === 0) { eatFood(key.slice(5)); return; }
     quickEat();
+  }
+
+  // ---- the Tool Wall: the workshop's tools live here, not in the backpack ----
+  function openToolWall() {
+    const owned = (state.ownedTools || []).map((id) => ACM.TOOLS.find((t) => t.id === id)).filter(Boolean);
+    const machineIds = (ACM.Map && ACM.Map.machines || []).map((m) => m.tool);
+    const groups = [
+      ["Hand & power tools", owned.filter((t) => t.category === "tool" && !CARRIED_TOOLS.includes(t.id) && !machineIds.includes(t.id))],
+      ["Machines on the shop floor", owned.filter((t) => machineIds.includes(t.id))],
+      ["Safety gear (worn automatically)", owned.filter((t) => t.category === "safety" && !machineIds.includes(t.id))],
+      ["In your backpack", owned.filter((t) => CARRIED_TOOLS.includes(t.id))]
+    ];
+    const card = (t) => {
+      const dur = (state.toolDurability || {})[t.id], worn = t.maxDurability < 500 && dur != null;
+      return `<div class="tw-card"><canvas width="32" height="32" data-icon="tool:${t.id}"></canvas><div><div class="item-title" style="font-size:0.9rem">${escapeHtml(t.name)}</div>
+        ${worn ? `<div class="item-meta">Blade ${dur}/${t.maxDurability}${dur <= t.maxDurability * 0.3 ? ' · <span style="color:#b91c1c">needs sharpening at Seymour\'s</span>' : ""}</div>` : ""}
+        ${ACM.ShopFX ? `<button class="btn-wood btn-sm" data-tw-learn="${t.id}">🔍 Learn about it</button>` : ""}</div></div>`;
+    };
+    const body = groups.filter(([, list]) => list.length).map(([title, list]) => `<h4 class="tw-head">${title}</h4><div class="tw-grid">${list.map(card).join("")}</div>`).join("");
+    openModal("Tool Wall", `<p class="item-meta">Workshop tools stay here in the shop, ready at the benches, so your backpack only carries what you need out in the world. Buy new tools at Seymour's Hardware.</p>${body}`);
+    document.querySelectorAll("#modal-body canvas[data-icon]").forEach((cv) => { const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.drawImage(ACM.Icons.get(cv.dataset.icon), 0, 0); });
+    document.querySelectorAll("#modal-body [data-tw-learn]").forEach((b) => (b.onclick = () => ACM.ShopFX.inspect(b.dataset.twLearn, ACM.Game, openToolWall)));
   }
 
   // ---- full backpack window ----
@@ -2101,6 +2127,7 @@ ACM.Game = (function () {
     else if (id === "ranger_map") openForestReport();
     else if (id === "bed") { sleepNow(false); }
     else if (id === "lumber_rack") openLumberRack();
+    else if (id === "tool_wall") openToolWall();
     else if (id === "blueprint_desk") ACM.Minigames.openBlueprintDesk(this);
     else if (id === "drafting_table") ACM.Drafting.open(ACM.Game);
     else if (id === "tool_shop") openToolShop();

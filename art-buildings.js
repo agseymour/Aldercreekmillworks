@@ -739,6 +739,17 @@ ACM.ArtBuildings = (function () {
       R(c, "#b42b2b", x + 14, y + 12, 22, 2); R(c, "#2f5d8a", x + 14, y + 12, 2, 10); R(c, "#2f5d8a", x + 14, y + 20, 22, 2);
       R(c, "#e8c547", x + w - 16, y + 14, 10, 2);
       R(c, "#c9a46a", x + 3, y + 8, 3, 18);
+    } else if (f.kind === "toolwall") {
+      // a pegboard on the wall with the workshop's hand tools hanging on it
+      const top = y - 30, ph = h + 22;
+      R(c, "#3a2414", x - 1, top - 1, w + 2, ph + 2);
+      R(c, "#b98a56", x, top, w, ph);
+      R(c, "#cfa06a", x, top, w, 2);
+      for (let yy = top + 4; yy < top + ph - 2; yy += 5) for (let xx = x + 3; xx < x + w - 2; xx += 5) R(c, "#7a5532", xx, yy, 1, 1);
+      const st = ACM.Game && ACM.Game.state, owned = (st && st.ownedTools) || [];
+      const hang = ["hammer", "crosscut_saw", "back_saw", "screwdriver", "cordless_drill", "japanese_back_saw", "jigsaw", "hand_router"].filter((t) => owned.includes(t)).slice(0, 6);
+      hang.forEach((t, i) => { const ic = ACM.Icons && ACM.Icons.get("tool:" + t); if (ic) c.drawImage(ic, x + (i % 2) * 15 + 1, top + 3 + Math.floor(i / 2) * 15, 14, 14); });
+      R(c, "#5d3b20", x - 2, y + h - 10, w + 4, 4);                                   // shelf
     } else if (f.kind === "sawhorses") {
       [x + 6, x + w - 18].forEach((px) => {
         R(c, "#7a5230", px, y + 8, 12, 4);

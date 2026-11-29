@@ -1008,3 +1008,8 @@ body.fs #game-canvas { max-height: none; width: 100%; }
 .wood-fit-best { color: #15803d; } .wood-fit-good { color: #2e6b3a; } .wood-fit-ok { color: #7a6a52; } .wood-fit-poor { color: #b91c1c; }
 .item-card.wood-best { border-color: #2e9b6a; } .item-card.wood-poor { border-color: #dc2626; }
 @media (min-width: 1100px) { body.sheet-open #modal-overlay { padding-left: 380px; } }
+/* Tool Wall window */
+.tw-head { margin: 10px 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: #8a5a2a; }
+.tw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+.tw-card { display: flex; gap: 8px; align-items: flex-start; background: #fff8e6; border: 2px solid #d9b98a; border-radius: 6px; padding: 6px 8px; }
+.tw-card canvas { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }

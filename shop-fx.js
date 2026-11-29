@@ -485,7 +485,7 @@ ACM.ShopFX = (function () {
         <h4>Safe use</h4><ul>${I.safe.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>
         <p class="insp-ppe"><strong>PPE:</strong> ${esc(I.ppe)}</p>${permitLine}
       </div></div>`}
-      <div class="dialog-actions">${back ? `<button class="btn-wood btn-sm insp-back" data-space>← Back to the shop</button>` : `<button class="btn-wood btn-sm" data-act="close" data-space>Done looking</button>`}</div>`);
+      <div class="dialog-actions">${back ? `<button class="btn-wood btn-sm insp-back" data-space>← Back</button>` : `<button class="btn-wood btn-sm" data-act="close" data-space>Done looking</button>`}</div>`);
     const bk = document.querySelector("#modal-body .insp-back"); if (bk) bk.onclick = back;
     const cv = document.querySelector("#modal-body .insp-cv");
     if (cv) animate(cv, scene, { working: !INFO[id] });
