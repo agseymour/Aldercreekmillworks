@@ -448,6 +448,57 @@ ACM.World = (function () {
     n.tx = p.tx; n.ty = p.ty; n.px = p.tx * T + 16; n.py = p.ty * T + 24; n.path = []; n.hidden = false;
   }
 
+  /* One walking step for a villager toward the next waypoint of its path. If the player is in the way, the
+     villager steps around them (to the side away from the player, whichever side is open) and then carries on.
+     Only if both sides are blocked (a doorway, a narrow path) does it pause; after a moment it finds a new
+     path that goes around the player's tile. */
+  const npcFree = (x, y) => !blockedTile(Math.floor(x / T), Math.floor((y - 8) / T));
+  function npcStep(n, sp) {
+    // the player is standing on the next stop: skip it and head for the one after (or call it arrived)
+    if (!scene) while (n.path.length && Math.hypot(player.x - (n.path[0].tx * T + 16), player.y + 6 - (n.path[0].ty * T + 24)) < 24 && Math.hypot(n.px - (n.path[0].tx * T + 16), n.py - (n.path[0].ty * T + 24)) < 56) {
+      const sk = n.path.shift(); if (!n.path.length) { n.tx = sk.tx; n.ty = sk.ty; return; }
+    }
+    if (!n.path.length) return;
+    const wp = n.path[0];
+    const gx = wp.tx * T + 16, gy = wp.ty * T + 24;
+    let dx = gx - n.px, dy = gy - n.py;
+    const d = Math.hypot(dx, dy);
+    if (d <= sp) { n.px = gx; n.py = gy; n.tx = wp.tx; n.ty = wp.ty; n.path.shift(); n.blockedFor = 0; return; }
+    const ux = dx / d, uy = dy / d;
+    let vx = ux, vy = uy;
+    if (!scene) {
+      const rx = player.x - n.px, ry = (player.y + 6) - n.py;          // the player's feet relative to the villager's
+      const ahead = rx * ux + ry * uy, side = ux * ry - uy * rx;        // distance along the path, and to one side of it
+      const near = Math.hypot(rx, ry);
+      if (ahead > -10 && ahead < 52 && Math.abs(side) < 26) {
+        // steer away from the side the player is on; push harder the closer they are
+        const away = side >= 0 ? -1 : 1, k = 1.6 * (1 - Math.max(0, ahead) / 60) + 0.4;
+        const tries = [[ux + -uy * away * k, uy + ux * away * k], [ux + uy * away * k, uy - ux * away * k], [-uy * away, ux * away], [uy * away, -ux * away]];
+        let picked = null;
+        for (const [ax, ay] of tries) {
+          const al = Math.hypot(ax, ay) || 1, nx = n.px + (ax / al) * sp, ny = n.py + (ay / al) * sp;
+          if (npcFree(nx, ny) && Math.hypot(player.x - nx, player.y + 6 - ny) >= Math.min(near, 20)) { picked = [ax / al, ay / al]; break; }
+        }
+        if (!picked) {
+          // boxed in (doorway, bridge, narrow path): wait a moment, then route around the player's tile
+          n.walking = false;
+          n.blockedFor = (n.blockedFor || 0) + 1;
+          if (n.blockedFor > 50) {
+            const goal = n.path[n.path.length - 1], pt = Math.floor(player.y / T) * W + Math.floor(player.x / T);
+            hypoBlock = pt; const alt = findPath(n.tx, n.ty, goal.tx, goal.ty); hypoBlock = -1;
+            if (alt && alt.length) n.path = alt;
+            n.blockedFor = 0;
+          }
+          return;
+        }
+        vx = picked[0]; vy = picked[1];
+      }
+    }
+    n.blockedFor = 0;
+    n.px += vx * sp; n.py += vy * sp; n.walking = true;
+    n.face = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? "right" : "left") : vy > 0 ? "down" : "up";
+  }
+
   function updateNpcs(state) {
     if (!npcsReady) setupNpcs();
     const phase = ACM.NPC_HELPERS.phaseAt(state.timeMin == null ? 480 : state.timeMin);
@@ -477,10 +528,7 @@ ACM.World = (function () {
         n.mode = "idle"; n.inside = false;
         if (n.goingHome) {
           if (!n.path.length) { n.goingHome = false; n.hidden = true; return; }
-          const wp = n.path[0], gx = wp.tx * T + 16, gy = wp.ty * T + 24;
-          const dx = gx - n.px, dy = gy - n.py, d = Math.hypot(dx, dy), sp = 1.3;
-          if (d <= sp) { n.px = gx; n.py = gy; n.tx = wp.tx; n.ty = wp.ty; n.path.shift(); }
-          else { n.px += (dx / d) * sp; n.py += (dy / d) * sp; n.walking = true; n.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up"; }
+          npcStep(n, 1.3);
         }
         return;
       }
@@ -520,18 +568,7 @@ ACM.World = (function () {
           return;
         } else { n.mode = "idle"; n.timer = 160 + Math.floor(Math.random() * 360); }
       }
-      if (n.path.length) {
-        // wait if the player is right next to this villager, so nobody gets shoved or blocked
-        if (Math.hypot(player.x - n.px, player.y - n.py) < 30 && n.mode !== "idle") return;
-        const wp = n.path[0];
-        const gx = wp.tx * T + 16, gy = wp.ty * T + 24;
-        const dx = gx - n.px, dy = gy - n.py, d = Math.hypot(dx, dy), sp = 1.1;
-        if (d <= sp) { n.px = gx; n.py = gy; n.tx = wp.tx; n.ty = wp.ty; n.path.shift(); }
-        else {
-          n.px += (dx / d) * sp; n.py += (dy / d) * sp; n.walking = true;
-          n.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
-        }
-      }
+      if (n.path.length) npcStep(n, 1.1);   // walks around the player instead of stopping in front of them
     });
   }
 
