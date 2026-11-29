@@ -1205,6 +1205,16 @@ ACM.Game = (function () {
       updateHUD(); }
   }
 
+  /* picture, kind and a short description for anything you can give */
+  function giftInfo(key) {
+    if (key.startsWith("log_")) { const t = key.slice(4), L = ACM.LOGS[t] || {}; return { icon: "log:" + t, kind: "Log", desc: `A fresh-cut ${String(L.name || t).toLowerCase()} log, ready to mill into boards.` }; }
+    if (ACM.FOODS[key]) { const f = ACM.FOODS[key]; return { icon: "food:" + key, kind: "Food", desc: `Restores ${f.energy} energy. ${f.shelf == null ? "Keeps forever." : "Best eaten fresh."}` }; }
+    const s = (ACM.SAPLINGS || []).find((x) => x.id === key);
+    if (s) return { icon: "sapling:" + key, kind: "Sapling", desc: String(s.desc || `A young ${s.species} tree.`).split(". ")[0] + "." };
+    const l = lumberDef(key);
+    if (l) return { icon: "board:" + key, kind: "Lumber", desc: String(l.desc || "").split(". ")[0].replace(/\.$/, "") + "." };
+    return { icon: "board:" + key, kind: "", desc: "" };
+  }
   function itemName(key) {
     if (key.startsWith("log_")) return logName(key.slice(4)) + " log";
     if (ACM.FOODS[key]) return ACM.FOODS[key].name;
@@ -1345,16 +1355,19 @@ ACM.Game = (function () {
       <div>${heartsHtml(h)}</div><div class="speech" style="margin-top:6px;">${speech}</div></div></div>`;
     if (view === "gift") {
       const items = giftables();
-      const giftBtn = ([k, n]) => {
-        const need = neededForJob(k);
-        return need
-          ? `<button class="btn-wood btn-sm" disabled title="You need these boards for the ${escapeHtml(need)}">${escapeHtml(itemName(k))} ×${n} (needed for your ${escapeHtml(need)})</button>`
-          : `<button class="btn-wood btn-sm" data-act="gift" data-npc="${id}" data-item="${k}">${escapeHtml(itemName(k))} ×${n}</button>`;
+      // each gift as a card with its picture, how many you have and what it is; click a card to give it
+      const giftCard = ([k, n]) => {
+        const need = neededForJob(k), info = giftInfo(k);
+        return `<button type="button" class="gift-card" ${need ? `disabled title="You need these boards for the ${escapeHtml(need)}"` : `data-act="gift" data-npc="${id}" data-item="${k}"`}>
+          <canvas width="32" height="32" data-icon="${info.icon}"></canvas>
+          <span class="gift-text"><span class="gift-name">${escapeHtml(itemName(k))} <span class="gift-qty">×${n}</span></span>
+            <span class="gift-kind">${info.kind}</span>
+            <span class="gift-desc">${need ? `Needed for your ${escapeHtml(need)}.` : escapeHtml(info.desc)}</span></span></button>`;
       };
-      body += `<h3 style="margin-top:10px;">Choose a gift for ${escapeHtml(npc.name)}</h3><div class="dialog-actions" style="flex-wrap:wrap;">` +
-        (r.giftDay === state.dayCount ? "<span class='item-meta'>You've already given a gift today. Come back tomorrow.</span>"
-          : items.length ? items.map(giftBtn).join("") : "<span class='item-meta'>You have nothing to give yet.</span>") +
-        `</div><div class="dialog-actions"><button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">Back</button></div>`;
+      body += `<h3 style="margin-top:10px;">Choose a gift for ${escapeHtml(npc.name)}</h3>` +
+        (r.giftDay === state.dayCount ? "<p class='item-meta'>You've already given a gift today. Come back tomorrow.</p>"
+          : items.length ? `<p class="item-meta">Pick something ${escapeHtml(npc.name.split(" ").pop())} would appreciate. A gift that suits them wins their friendship; anything else they'll politely hand back.</p><div class="gift-grid">${items.map(giftCard).join("")}</div>` : "<p class='item-meta'>You have nothing to give yet.</p>") +
+        `<div class="dialog-actions"><button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">Back</button></div>`;
     } else if (view && view.indexOf("offer:") === 0) {
       const p = projectById(view.slice(6));
       const best = p && p.lumberReq.preferredId ? (lumberDef(p.lumberReq.preferredId) || {}).name : null;
@@ -1392,6 +1405,7 @@ ACM.Game = (function () {
     const perks = (ACM.PERKS[id] || []).map((p) => `<div class="item-meta" style="margin-top:3px;${h >= p.h ? "" : "opacity:.6;"}">${h >= p.h ? "✅" : "🔒 " + p.h + "♥"} <strong>${p.name}</strong>: ${p.desc}</div>`).join("");
     if (!view) body += `<div class="tut-box" style="margin-top:10px;"><strong>Friendship rewards</strong>${perks}</div>`;
     openModal(npc.name, body);
+    document.querySelectorAll("#modal-body .gift-card canvas[data-icon]").forEach((cv) => { const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(ACM.Icons.get(cv.dataset.icon), 0, 0); });
     const pc = document.getElementById("npc-portrait");
     if (pc && ACM.ArtSprites) {
       const c = pc.getContext("2d");
