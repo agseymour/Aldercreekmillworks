@@ -1207,6 +1207,34 @@ ACM.World = (function () {
   // tool icons drawn with their working end on the left (handles on the right)
   const HELD_POINTS_LEFT = new Set(["crosscut_saw", "back_saw", "japanese_back_saw", "recip_saw", "brad_nailer", "circular_saw"]);
 
+  /* Repaired things sparkle: brightly for the first 3 days after the repair, then just an occasional twinkle.
+     Each sparkle is a little pixel star that grows and fades at its own spot around the object. */
+  function drawSparkles(ctx, x, y, w, h, seed, fresh) {
+    const n = fresh ? 5 : 1;
+    for (let i = 0; i < n; i++) {
+      const period = fresh ? 70 + (i * 17) % 40 : 260 + (seed % 7) * 40;
+      const t = (tick + seed * 31 + i * 53) % period, life = fresh ? 46 : 40;
+      if (t > life) continue;
+      const k = Math.sin((t / life) * Math.PI);                                    // 0 -> 1 -> 0
+      const cyc = Math.floor((tick + seed * 31 + i * 53) / period);
+      const hx = ((seed * 73 + i * 151 + cyc * 97) % 1000) / 1000, hy = ((seed * 37 + i * 211 + cyc * 61) % 1000) / 1000;
+      const sx = Math.round(x + hx * w), sy = Math.round(y + hy * h), arm = Math.round(k * 5);
+      ctx.fillStyle = "rgba(255,226,120," + (0.35 * k).toFixed(2) + ")"; ctx.fillRect(sx - 2, sy - 2, 5, 5);   // soft glow
+      ctx.fillStyle = "rgba(255,240,170," + (0.6 + 0.4 * k).toFixed(2) + ")";
+      ctx.fillRect(sx - arm, sy, arm * 2 + 1, 1); ctx.fillRect(sx, sy - arm, 1, arm * 2 + 1);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(sx, sy, 1, 1); if (k > 0.4) { ctx.fillRect(sx - 1, sy, 3, 1); ctx.fillRect(sx, sy - 1, 1, 3); }
+      if (k > 0.6) { ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fillRect(sx - 1, sy - 1, 1, 1); ctx.fillRect(sx + 1, sy + 1, 1, 1); ctx.fillRect(sx + 1, sy - 1, 1, 1); ctx.fillRect(sx - 1, sy + 1, 1, 1); }
+    }
+  }
+  function repairSparkles(ctx, things) {
+    if (!ACM.Repairs) return;
+    things.forEach((t, i) => {
+      if (!t.fix || !ACM.Repairs.fixed(t.fix)) return;
+      const age = ACM.Repairs.age(t.fix);
+      drawSparkles(ctx, t.x, t.y, t.w, t.h, i + 3, age != null && age <= 3);
+    });
+  }
+
   function renderScene(ctx, state) {
     const AI = ACM.ArtInteriors, def = scene.def;
     const hour = (state.timeMin / 60) % 24;
@@ -1227,6 +1255,7 @@ ACM.World = (function () {
       if (list[i].k === "iobj") AI.drawObject(ctx, list[i].o, tick);
       else drawEntity(ctx, list[i], state, state.season || "Spring");
     }
+    repairSparkles(ctx, def.objs.filter((o) => o.fix).map((o) => ({ fix: o.fix, x: o.x * T, y: o.y * T - (o.wall ? 0 : 14), w: o.w * T, h: o.h * T + (o.wall ? 0 : 14) })));
     // evening dimness with warm lamp pools
     const night = hour >= 20 || hour < 5.5, dusk = hour >= 17.5 && hour < 20;
     if (night || dusk) {
@@ -1335,6 +1364,8 @@ ACM.World = (function () {
       AT.reflections(ctx, items, camera, VW, VH, atm);
     }
     for (let i = 0; i < list.length; i++) drawEntity(ctx, list[i], state, season);
+    repairSparkles(ctx, M.props.filter((p) => p.fix && p.tx * T + 48 > vx0 && p.tx * T - 16 < vx1 && p.ty * T + 32 > vy0 && p.ty * T - 48 < vy1)
+      .map((p) => ({ fix: p.fix, x: p.tx * T - 6, y: p.ty * T - 30, w: 44, h: 50 })));
 
     // chimney smoke
     M.buildings.forEach((b, i) => {

@@ -111,7 +111,18 @@ ACM.SafetyArt = (function () {
 
   // ---------------------------------------------------------------- topic insets (drawn in an 80 x 84 panel)
   const head = (x, y, r, hair) => { O(x, y, r, col.skin); R(x - r, y - r - 2, r * 2, r - 1, hair || "#5a3a22"); R(x - 3, y + 2, 2, 2, col.dark); R(x + 2, y + 2, 2, 2, col.dark); };
-  const hand = (x, y, s) => { R(x, y, 14 * s, 12 * s, col.skin); for (let i = 0; i < 4; i++) R(x + i * 3.5 * s, y - 8 * s, 3 * s, 9 * s, col.skin); R(x - 4 * s, y + 2 * s, 5 * s, 3 * s, col.skin); };
+  const hand = (x, y, s) => {
+    const sd = "#c98f6a", lt = "#f6cfae", nail = "#fbe6d6";
+    R(x + s, y, 12 * s, 12 * s, col.skin); R(x, y + s, 14 * s, 10 * s, col.skin);                 // palm with rounded corners
+    [9, 11, 10, 8].forEach((len, i) => {                                                           // four fingers, middle longest
+      const fx = x + Math.round(i * 3.5 * s);
+      R(fx, y - len * s + 2 * s, 3 * s, len * s, col.skin); R(fx + 2 * s, y - len * s + 3 * s, s, len * s - 2 * s, sd);
+      R(fx, y - len * s + 2 * s, 3 * s, s, nail); R(fx, y - 2 * s, 3 * s, s, sd);                 // nail and knuckle crease
+    });
+    R(x - 4 * s, y + 3 * s, 6 * s, 4 * s, col.skin); R(x - 4 * s, y + 3 * s, 2 * s, s, nail); R(x - 2 * s, y + 6 * s, 4 * s, s, sd);   // thumb
+    R(x + s, y + s, 2 * s, 8 * s, lt); R(x + 12 * s, y + 2 * s, 2 * s, 8 * s, sd);                // light and shade on the palm
+    R(x - s, y + 11 * s, 16 * s, 3 * s, "#3d6f9e"); R(x - s, y + 11 * s, 16 * s, s, "#5a8ac0");  // sleeve cuff
+  };
   const I = {};
   I.glasses = () => { head(40, 40, 22); R(20, 36, 18, 10, col.clear); R(42, 36, 18, 10, col.clear); R(20, 36, 18, 2, col.blue); R(42, 36, 18, 2, col.blue); R(38, 39, 4, 2, col.blue); R(14, 38, 6, 3, col.blue); R(60, 38, 6, 3, col.blue); };
   I.hair = () => { O(34, 30, 18, col.skin); R(16, 12, 36, 12, "#5a3a22"); R(48, 16, 8, 8, "#5a3a22"); R(52, 22, 6, 22, "#5a3a22"); R(28, 30, 2, 2, col.dark); R(38, 30, 2, 2, col.dark);
@@ -151,10 +162,79 @@ ACM.SafetyArt = (function () {
   I.stuck = () => { R(6, 30, 68, 30, col.blue); R(6, 44, 40, 8, col.wood); R(46, 38, 4, 20, col.red); R(28, 8, 24, 20, col.yellow); R(38, 12, 4, 10, col.dark); R(38, 24, 4, 3, col.dark); };
   I.hose = () => { R(10, 42, 40, 16, col.blue); R(50, 38, 10, 24, col.steelDD); c.strokeStyle = col.yellow; c.lineWidth = 4; c.beginPath(); c.moveTo(10, 50); c.bezierCurveTo(0, 20, 40, 14, 66, 22); c.stroke(); R(60, 14, 14, 16, col.steelD); O(67, 22, 4, col.red); };
   I.point = () => { R(14, 40, 44, 14, col.blue); R(56, 44, 8, 26, col.steelDD); P([[18, 30], [8, 40], [20, 44]], col.red); head(14, 62, 8); L(60, 70, 66, 78, col.red, 2); };
+  I.brush = () => {   // a bench brush and a dustpan with the chips (cleaning up)
+    R(4, 60, 72, 8, col.steel); R(4, 60, 72, 2, "#dfe6ec");
+    for (let i = 0; i < 16; i++) R(8 + (i * 19) % 40, 52 + (i * 7) % 8, 3 + (i % 2), 2, i % 3 ? col.woodL : col.woodD);
+    R(40, 22, 30, 6, col.wood); R(40, 22, 30, 2, "#e0b47a"); R(66, 20, 6, 10, col.woodD);           // handle
+    R(26, 28, 24, 10, col.red); R(26, 28, 24, 2, "#e0695c");                                        // brush back
+    for (let i = 0; i < 8; i++) R(27 + i * 3, 38, 2, 12, i % 2 ? col.yellow : "#c8962a");         // bristles
+    P([[48, 70], [76, 70], [72, 80], [52, 80]], col.steelD); R(60, 64, 4, 8, col.steelDD);          // dustpan
+  };
+  I.spill = () => {   // a tipped cup and a flat puddle spreading across the shop floor, with a wet-floor sign
+    R(0, 56, 80, 28, col.woodD); for (let x = 0; x < 80; x += 16) R(x, 56, 1, 28, "#5a3a22"); R(0, 56, 80, 2, "#8a6040");
+    const E = (cx, cy, rx, ry, f) => { c.fillStyle = f; c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.fill(); };
+    E(44, 72, 28, 7, "#5f9ccc"); E(44, 71, 25, 5, "#7fb7e0"); E(24, 75, 9, 3, "#7fb7e0"); E(64, 74, 8, 3, "#7fb7e0"); R(36, 69, 10, 1, "#d6eefc"); R(52, 71, 6, 1, "#d6eefc");
+    P([[54, 56], [70, 52], [73, 62], [57, 66]], "#efe9da"); P([[54, 56], [57, 66], [55, 67], [52, 58]], col.steelD); O(62, 59, 3, "#7fb7e0");   // cup on its side
+    P([[8, 50], [17, 30], [26, 50]], col.yellow); P([[8, 50], [17, 30], [18, 32], [10, 50]], "#c89a20"); R(16, 36, 3, 7, col.dark); R(16, 45, 3, 2, col.dark);
+    R(10, 50, 3, 14, col.steelD); R(22, 50, 3, 14, col.steelD);
+  };
+  I.noise = () => {   // a drill bit with sound waves coming off it
+    R(30, 8, 20, 24, col.blue); R(30, 8, 20, 3, "#5a8ac0"); R(34, 32, 12, 8, col.steelD); R(38, 40, 4, 26, col.steel);
+    for (let y = 42; y < 66; y += 4) R(37, y, 6, 2, col.steelD);
+    wood(14, 66, 52, 10);
+    c.strokeStyle = col.red; c.lineWidth = 2;
+    [10, 16, 22].forEach((r) => { c.beginPath(); c.arc(40, 52, r, -0.6, 0.6); c.stroke(); c.beginPath(); c.arc(40, 52, r, Math.PI - 0.6, Math.PI + 0.6); c.stroke(); });
+  };
+  I.look = () => {   // looking into the planer's infeed: an eye and the dark opening
+    R(4, 40, 72, 30, col.blue); R(4, 40, 72, 4, "#5a8ac0"); R(14, 52, 52, 10, col.dark); O(30, 57, 3, col.steelD); O(50, 57, 3, col.steelD);
+    O(40, 20, 14, "#ffffff"); O(40, 20, 7, "#5a7fa8"); O(40, 20, 3, col.dark); R(36, 16, 2, 2, "#ffffff");
+    P([[26, 20], [40, 10], [54, 20], [40, 30]], "rgba(0,0,0,0)"); R(26, 10, 28, 2, col.dark); R(26, 29, 28, 2, col.dark);
+    L(40, 34, 40, 50, col.dark, 1); c.setLineDash([2, 2]); L(32, 32, 26, 50, col.dark, 1); L(48, 32, 54, 50, col.dark, 1); c.setLineDash([]);
+  };
+  I.freehand = () => {   // a board pushed past a blade with nothing guiding it
+    R(4, 56, 72, 8, col.steel); R(4, 56, 72, 2, "#dfe6ec");
+    O(40, 58, 14, col.steelD); O(40, 58, 11, col.steel); R(26, 58, 30, 14, col.steel);
+    for (let a = 0; a < 10; a++) { const t = Math.PI + a / 9 * Math.PI; R(40 + Math.cos(t) * 13, 58 + Math.sin(t) * 13, 2, 2, col.steelDD); }
+    c.save(); c.translate(40, 44); c.rotate(-0.35); wood(-30, -6, 50, 10); c.restore();
+    hand(54, 20, 1);
+  };
+  I.fall = () => {   // the end of a cut: the offcut dropping away from the board
+    R(8, 70, 6, 12, col.woodD); R(62, 70, 6, 12, col.woodD); R(6, 66, 66, 4, col.woodD);
+    wood(6, 54, 38, 10);
+    c.save(); c.translate(50, 56); c.rotate(0.45); wood(0, -4, 26, 10); c.restore();
+    R(44, 40, 2, 24, col.red); P([[38, 60], [45, 70], [52, 60]], col.red);
+    R(30, 22, 16, 10, col.orange); R(36, 32, 6, 10, col.steelD);                                      // the saw lifting away
+  };
+  I.righttool = () => {   // a screw, a screwdriver and a hammer: which tool for which job?
+    wood(4, 60, 72, 12);
+    R(18, 46, 4, 14, col.steel); R(14, 44, 12, 3, col.steelD); R(19, 45, 2, 2, col.dark);           // screw
+    R(30, 10, 8, 22, col.red); R(30, 10, 8, 3, "#e0695c"); R(32, 32, 4, 20, col.steel);              // screwdriver
+    R(56, 20, 6, 36, col.wood); R(56, 20, 6, 2, "#e0b47a"); R(48, 12, 22, 9, col.steelD); R(48, 12, 22, 2, col.steel);   // hammer
+  };
+  I.bladeheight = () => {   // the blade showing above the board, with a little dimension mark
+    R(4, 60, 72, 8, col.steel); R(4, 60, 72, 2, "#dfe6ec");
+    wood(4, 48, 72, 12);
+    c.save(); c.beginPath(); c.rect(0, 0, 80, 48); c.clip();
+    O(40, 58, 16, col.steelD); O(40, 58, 13, col.steel); for (let a = 0; a < 12; a++) { const t = Math.PI + a / 11 * Math.PI; R(40 + Math.cos(t) * 15, 58 + Math.sin(t) * 15, 2, 2, col.steelDD); }
+    c.restore();
+    R(62, 40, 1, 8, col.red); R(58, 40, 8, 1, col.red); R(58, 47, 8, 1, col.red); R(66, 38, 10, 12, "#fff"); R(68, 42, 6, 1, col.dark); R(68, 45, 4, 1, col.dark);
+  };
   I.sign = () => { P([[40, 8], [74, 68], [6, 68]], col.yellow); P([[40, 16], [66, 62], [14, 62]], col.dark); P([[40, 22], [60, 58], [20, 58]], col.yellow); R(38, 32, 4, 14, col.dark); R(38, 50, 4, 4, col.dark); };
 
   // ---------------------------------------------------------------- which topic does a question talk about?
   const TOPICS = [
+    [/hands? to (?:clean|remove)|use your hand to remove/i, "brush", "Cleaning up chips and scraps"],
+    [/spill/i, "spill", "Spills"],
+    [/loud sound|making a .*sound/i, "noise", "Strange noises"],
+    [/material spins|turn off/i, "buttons", "Stopping the machine"],
+    [/look into/i, "look", "Looking into the machine"],
+    [/free-?hand cutting/i, "freehand", "Free-hand cutting"],
+    [/fall away/i, "fall", "The end of the cut"],
+    [/any hand tool/i, "righttool", "The right tool for the job"],
+    [/expose more than|above the wood/i, "bladeheight", "Blade height"],
+    [/end stock/i, "stock", "End grain"],
+    [/rollers|each pass|as much material/i, "feed", "Feed and depth of cut"],
+    [/cross(?:ing)? one hand|cross your arms/i, "cross", "Crossing your arms or hands"],
     [/chuck key/i, "key", "Chuck key"],
     [/air hose|pressure|pneumatic nailer from/i, "hose", "Air hose and pressure"],
     [/point the/i, "point", "Where the nailer points"],
