@@ -3,6 +3,13 @@ window.ACM = window.ACM || {};
 ACM.Minigames = (function () {
   // layout and fastening tools are used at the layout and assembly steps; everything else in a workflow is a shop operation
   const BENCH_ONLY = ["tape_measure", "framing_square", "hammer", "screwdriver", "cordless_drill"];
+  /* Are the parts ready for the Assembly Table? Lumber chosen, every layout cut marked, and every machine step
+     run at the Milling Bench. The guide arrow and the objective bar use this same test. */
+  const millingToolsFor = (job) => (job.workflow || []).filter((tid) => !BENCH_ONLY.includes(tid));
+  function partsReady(job, prog) {
+    prog = prog || {};
+    return !!prog.lumberAssigned && (prog.cutIndex || 0) >= (job.cuts || []).length && millingToolsFor(job).every((tid) => (prog.completedTools || []).includes(tid));
+  }
   // the project sheet button that sits at the top of the bench and assembly windows
   const sheetBtn = (job) => (ACM.Sheet && job ? `<div class="ps-btn-row">${ACM.Sheet.button(job.id)}</div>` : "");
   // Unbiased Fisher-Yates shuffle (returns a new array).
@@ -532,9 +539,7 @@ ACM.Minigames = (function () {
     }
 
     const prog = game.state.jobProgress;
-    const millingTools = job.workflow.filter((tid) => !BENCH_ONLY.includes(tid));
-
-    if (!prog.lumberAssigned || prog.cutIndex < job.cuts.length || !millingTools.every((tid) => prog.completedTools.includes(tid))) {
+    if (!partsReady(job, prog)) {
       game.openModal("Assembly & Finishing Table", `<p>Your parts aren't ready for assembly yet! Complete all layout measurements and sawing steps at the <strong>Layout & Milling Bench</strong> first.</p>`);
       return;
     }
@@ -639,6 +644,7 @@ ACM.Minigames = (function () {
   return {
     openBlueprintDesk,
     openLayoutBench,
-    openAssemblyTable
+    openAssemblyTable,
+    partsReady
   };
 })();
