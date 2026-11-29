@@ -688,6 +688,19 @@ ACM.Game = (function () {
   // =====================================================================
   //  FOOD: foraging, pantry, café provisions, eating
   // =====================================================================
+  /* how long until this food spoils, counted from each picking (batches eaten oldest first):
+     "Spoils in 2 days." or "3 spoil tomorrow: eat them today! 2 more spoil in 4 days." */
+  function spoilNote(id) {
+    const f = ACM.FOODS[id];
+    if (!f || f.shelf == null) return "Keeps forever.";
+    const groups = new Map();
+    ((state.pantry || {})[id] || []).forEach((b) => { const left = f.shelf - (state.dayCount - b.d); if (b.n > 0) groups.set(left, (groups.get(left) || 0) + b.n); });
+    const list = [...groups.entries()].sort((a, b) => a[0] - b[0]);
+    if (!list.length) return `Spoils ${f.shelf} days after picking.`;
+    const when = (left) => (left <= 1 ? "tomorrow" : `in ${left} days`);
+    if (list.length === 1) return list[0][0] <= 1 ? "Spoils tomorrow: eat it today!" : `Spoils ${when(list[0][0])}.`;
+    return list.map(([left, n], i) => `${i ? n + " more" : n} spoil${n === 1 ? "s" : ""} ${when(left)}${left <= 1 ? ": eat " + (n === 1 ? "it" : "them") + " today!" : "."}`).join(" ");
+  }
   function foodCount(id) { return ((state.pantry || {})[id] || []).reduce((s, b) => s + b.n, 0); }
   function addFood(id, n) {
     const l = state.pantry[id] || (state.pantry[id] = []);
@@ -747,7 +760,7 @@ ACM.Game = (function () {
     spendTime(5, 1);
     if (ACM.World.spawnBurst) ACM.World.spawnBurst(f.tx, f.ty, "leaves");
     if (ACM.Audio) ACM.Audio.sfx("plant");
-    toast(`Picked ${n} ${ACM.FOODS[item].name}. This spot regrows in ${ACM.Forage.respawn[f.kind]} days. They keep ${ACM.FOODS[item].shelf} days. Press F to eat, or open your Inventory.`, "good");
+    toast(`Picked ${n} ${ACM.FOODS[item].name}. This spot regrows in ${ACM.Forage.respawn[f.kind]} days. They'll spoil in ${ACM.FOODS[item].shelf} days. Press F to eat, or open your Inventory.`, "good");
     logEvent("forage", { item, n });
     tutDone("forage");
     updateHUD();
@@ -1667,7 +1680,7 @@ ACM.Game = (function () {
     });
     Object.keys(state.pantry || {}).forEach((id) => {
       const f = ACM.FOODS[id], n = foodCount(id);
-      if (f && n > 0) out.set("food:" + id, { key: "food:" + id, name: f.name, qty: n, desc: `Restores ${f.energy} energy. ` + (f.shelf == null ? "Keeps forever." : `Spoils ${f.shelf} days after picking.`), food: id });
+      if (f && n > 0) out.set("food:" + id, { key: "food:" + id, name: f.name, qty: n, desc: `Restores ${f.energy} energy. ` + spoilNote(id), food: id });
     });
     Object.entries(state.logs || {}).forEach(([t, n]) => {
       const L = ACM.LOGS[t];
