@@ -1301,7 +1301,11 @@ ACM.Game = (function () {
     const def = ACM.INTERIORS && Object.values(ACM.INTERIORS).find((d) => d.owner === id);
     return def && def.open ? t >= def.open[0] && t < def.open[1] : t >= 450 && t < 1020;
   }
-  function heartsHtml(h) { let s = ""; for (let i = 0; i < 10; i++) s += i < h ? "♥" : `<span class="empty">♥</span>`; return `<span class="hearts">${s}</span>`; }
+  /* Hearts are drawn as tiny pixel images, not the ♥ character: iPhones show ♥ as a red emoji and ignore the pale
+     colour used for empty hearts, which made every heart look full there. */
+  const HEART_PATH = "M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z";
+  const heartSvg = (full) => `<svg class="hrt ${full ? "full" : "empty"}" viewBox="0 0 7 6" width="11" height="10" aria-hidden="true" shape-rendering="crispEdges"><path d="${HEART_PATH}"/></svg>`;
+  function heartsHtml(h) { let s = ""; for (let i = 0; i < 10; i++) s += heartSvg(i < h); return `<span class="hearts" role="img" aria-label="${h} of 10 hearts">${s}</span>`; }
 
   /* Friendship grows a little each day: at most 100 points (one heart) per neighbour per game day,
      however many chats and gifts. Lost points (a disliked gift) always count. */
@@ -1974,7 +1978,7 @@ ACM.Game = (function () {
       const h = heartsOf(n.id), perks = (ACM.PERKS || {})[n.id] || [];
       const next = perks.find((pk) => h < pk.h);
       return `<div class="item-card pm-friend"><canvas class="pm-face" data-npc="${n.id}" width="32" height="40"></canvas><div style="flex:1;min-width:0">
-        <div class="item-title">${escapeHtml(n.name)} <span class="pm-hearts" title="${h}/10 hearts">${"♥".repeat(h)}<span>${"♥".repeat(10 - h)}</span></span></div>
+        <div class="item-title">${escapeHtml(n.name)} <span class="pm-hearts" title="${h}/10 hearts">${heartsHtml(h)}</span></div>
         <p class="item-meta">${escapeHtml(n.role || n.title || "")}</p>
         ${perks.map((pk) => `<div class="pm-perk ${h >= pk.h ? "on" : ""}">${h >= pk.h ? "✓" : "🔒"} <strong>${escapeHtml(pk.name)}</strong> <span class="item-meta">(${pk.h}♥)</span><br><span class="item-meta">${escapeHtml(pk.desc)}</span></div>`).join("")}
         ${next ? `<p class="item-meta" style="margin-top:4px">${next.h - h} more ♥ for <strong>${escapeHtml(next.name)}</strong>. Chat each day and bring gifts they like.</p>` : perks.length ? `<p class="item-meta" style="margin-top:4px;color:#15803d">Every reward earned. Best friends!</p>` : ""}
@@ -2979,6 +2983,8 @@ ACM.Game = (function () {
 
   let frameN = 0, lastT = 0, acc = 16;
   const STEP = 1000 / 60;
+  let lastDraw = 0;
+  const modalOverlay = document.getElementById("modal-overlay");
   function loop(now) {
       try {
         if ((frameN = (frameN || 0) + 1) % 30 === 0) updateObjective();
@@ -2989,7 +2995,10 @@ ACM.Game = (function () {
         let steps = 0;
         while (acc >= STEP - 0.5 && steps < 4) { ACM.World.update(state); acc -= STEP; steps++; }
         if (acc > STEP * 4) acc = 0;
-        ACM.World.render(ctx, state);
+        // draw only when the game moved on (so a 120 Hz screen draws 60 times a second, not 120), and only about
+        // 10 times a second while a window covers the game (the world is paused under it anyway)
+        const covered = modalOverlay && !modalOverlay.classList.contains("hidden");
+        if ((steps > 0 || now - lastDraw > 20) && (!covered || now - lastDraw > 100)) { ACM.World.render(ctx, state); lastDraw = now; }
 
         const st = ACM.World.getActiveStation();
         if (st) {

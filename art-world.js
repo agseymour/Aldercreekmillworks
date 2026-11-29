@@ -418,7 +418,13 @@ ACM.ArtWorld = (function () {
   const CH = 8, CW = Math.ceil(W / CH), CHH = Math.ceil(H / CH);
   function getGround(season) {
     let g = groundCache[season];
-    if (!g) g = groundCache[season] = { cv: mk(W * T, H * T), done: new Uint8Array(CW * CHH), left: CW * CHH };
+    if (!g) {
+      // a new season: let go of the old seasons' ground (about 25 MB each). iPhones and iPads cap canvas memory,
+      // and a year of play used to keep all four. Going back to a season just repaints it, a few chunks a frame.
+      Object.keys(groundCache).forEach((k) => { if (k !== season) { groundCache[k].cv.width = 0; delete groundCache[k]; } });
+      Object.keys(wsCache).forEach((k) => { if (k.split("|")[0] !== season) delete wsCache[k]; });
+      g = groundCache[season] = { cv: mk(W * T, H * T), done: new Uint8Array(CW * CHH), left: CW * CHH };
+    }
     return g.cv;
   }
   function paintChunk(season, cx, cy) {
