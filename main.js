@@ -1090,7 +1090,8 @@ ACM.Game = (function () {
       const l = lumberDef(id);
       if (!l) return "";
       const p = Math.max(1, Math.round(l.pricePerUnit * ACM.LUMBER_SELL_RATIO));
-      return `<tr><td><strong>${l.name}</strong> × ${n} ${l.unitLabel}</td><td><button class="btn-brass btn-sm" data-act="board-sell" data-id="${id}">Sell 1 ($${p})</button></td></tr>`;
+      const g = ACM.Daily ? ACM.Daily.greenOf(id) : 0;
+      return `<tr><td><strong>${l.name}</strong> × ${n} ${l.unitLabel}${g ? `<br><span class="item-meta" style="color:#9a3412">${g} green (fresh-milled)</span>` : ""}</td><td><button class="btn-brass btn-sm" data-act="board-sell" data-id="${id}">Sell 1 ($${p})</button>${g >= 2 ? ` <button class="btn-green btn-sm" data-act="rack-dry" data-id="${id}" data-n="${g}">Stack the ${g} green to dry</button>` : ""}</td></tr>`;
     }).join("");
     openModal("Lumber Rack & Log Pile", walletBar() + `
       ${note ? `<p class="tag" style="background:#bbf7d0;margin-bottom:8px;">${escapeHtml(note)}</p>` : ""}
@@ -1136,11 +1137,15 @@ ACM.Game = (function () {
       }
       state.logs[type] -= count;
       state.lumberStock[L.lumberId] = (state.lumberStock[L.lumberId] || 0) + ACM.LOG_BOARDS * count;
+      // your own milling makes green boards (Routledge's come out of his kiln dry)
+      const firstGreen = !paid && ACM.Daily && !state.toldGreen;
+      if (!paid && ACM.Daily) ACM.Daily.addGreen(L.lumberId, ACM.LOG_BOARDS * count);
+      if (firstGreen) { state.toldGreen = true; setTimeout(() => toast("Routledge: 'Fresh off the saw, those boards are green: full of water. Build with them now and they'll shrink and open up in the client's house. Stack them to dry outside your workshop's east wall first.'", ""), 1600); }
       if (ACM.Audio) ACM.Audio.sfx("good");
       logEvent("mill", { type, paid, n: count });
       tutDone("rack");
       updateHUD();
-      const milledMsg = `Milled ${count} ${L.name} log${count > 1 ? "s" : ""} into ${ACM.LOG_BOARDS * count} ${lumberDef(L.lumberId).unitLabel} of ${lumberDef(L.lumberId).name}.`;
+      const milledMsg = `Milled ${count} ${L.name} log${count > 1 ? "s" : ""} into ${ACM.LOG_BOARDS * count} ${lumberDef(L.lumberId).unitLabel} of ${paid ? "kiln-dried " : "green "}${lumberDef(L.lumberId).name}.${paid ? "" : " Dry it at the drying stack before you build with it."}`;
       if (!paid && ACM.ShopFX) ACM.ShopFX.mill(() => back(milledMsg)); else back(milledMsg);
     } else if (act === "board-sell") {
       const l = lumberDef(el.dataset.id);
@@ -2029,6 +2034,7 @@ ACM.Game = (function () {
       <div class="pm-parts">${c.parts.map(([l, w, f, txt]) => `<div class="pm-part"><span>${l} <span class="item-meta">(${w}%)</span></span>${bar(f)}<span class="item-meta">${txt}</span></div>`).join("")}</div>
       <h3 style="margin-top:12px">Stats</h3>
       <p class="item-meta">Trees felled ${st.felled || 0} · planted ${st.planted || 0} · deliveries ${(state.completedProjectIds || []).length} · sent back to remake ${st.refused || 0} · safety incidents ${state.safetyIncidents || 0} · energy ${Math.round(state.energy)}/${state.maxEnergy}</p>
+      ${state.daily ? `<p class="item-meta">🪵 Drying stack (outside the workshop's east wall): ${state.daily.stack ? `${state.daily.stack.n} bd ft drying, ${state.daily.stack.mc}% moisture, ${state.daily.stack.checks}/3 checks` : "empty"} · kiln-dry on the rack: ${Object.values(state.daily.kiln || {}).reduce((a, v) => a + v, 0)} bd ft · green on the rack: ${Object.values(state.daily.green || {}).reduce((a, v) => a + v, 0)} bd ft</p>` : ""}
       <h3 style="margin-top:10px">Friendship rewards in effect</h3>
       <ul style="margin-left:18px;margin-top:4px;">${perks || "<li>None yet. Chat and give gifts to earn hearts.</li>"}</ul>
       <div class="dialog-actions"><button class="btn-brass btn-sm" data-act="report">My progress report</button><button class="btn-wood btn-sm" data-act="howto">How it works</button></div>`);
@@ -2252,7 +2258,7 @@ ACM.Game = (function () {
     }
     // the build is finished: wrap it up. It sits in the backpack until it is handed to the client.
     if (!Array.isArray(state.products)) state.products = [];
-    const prod = { id: "pr" + Date.now().toString(36) + state.products.length, pid: job.id, quality: Q, mistakes: prog.mistakes, lumber: prog.lumberAssigned, built: state.dayCount, bonus: { kiln: prog.kiln ? 0.1 : 0 } };
+    const prod = { id: "pr" + Date.now().toString(36) + state.products.length, pid: job.id, quality: Q, mistakes: prog.mistakes, lumber: prog.lumberAssigned, built: state.dayCount, bonus: { kiln: prog.kiln ? 0.1 : 0, green: prog.green ? 0.1 : 0 } };
     const clamped = !!(opts.clamp && ACM.Daily && ACM.Daily.canClamp(job));
     if (clamped) ACM.Daily.clamp(prod); else state.products.push(prod);
     state.accepted = state.accepted.filter((x) => x !== job.id);
@@ -2802,6 +2808,7 @@ ACM.Game = (function () {
       else if (act === "provisions") openProvisions();
       else if (act === "provisions-sell") { openProvisions(); const h = document.getElementById("cafe-sell"); if (h) h.scrollIntoView({ block: "start" }); }
       else if (act === "sell-food") sellFood(el.dataset.id, Number(el.dataset.n) || 1);
+      else if (act === "rack-dry" && ACM.Daily) ACM.Daily.stackFromRack(el.dataset.id, Number(el.dataset.n) || 0);
       else if (act === "odd-do" && ACM.OddJobs) ACM.OddJobs.doJob(el.dataset.id);
       else if (act === "buy-food") { const f = ACM.FOODS[el.dataset.id]; if (state.cash < f.price) toast("Not enough cash.", "bad"); else { state.cash -= f.price; addFood(el.dataset.id, 1); if (ACM.Audio) ACM.Audio.sfx("coin"); updateHUD(); openProvisions(`Bought ${f.name}.`); } }
       else if (act === "csv") downloadCsv();
