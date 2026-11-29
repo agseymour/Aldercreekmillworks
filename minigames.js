@@ -12,6 +12,31 @@ ACM.Minigames = (function () {
   }
   // the project sheet button that sits at the top of the bench and assembly windows
   const sheetBtn = (job) => (ACM.Sheet && job ? `<div class="ps-btn-row">${ACM.Sheet.button(job.id)}</div>` : "");
+  /* The job bar at the top of the bench screens: what's on the bench, and a button for each other commission you've
+     accepted (with how far along it is), so you can switch without going back to the Commissions window. */
+  function jobBar(game, where) {
+    const S = game.state, acc = (S.accepted || []).filter((pid) => game.projectById(pid));
+    if (acc.length < 2) return "";
+    const progOf = (pid) => (pid === S.activeProjectId ? S.jobProgress : (S.jobStash || {})[pid]) || {};
+    const status = (pid) => {
+      const j = game.projectById(pid), p = progOf(pid);
+      if (!p.lumberAssigned) return "not started";
+      if ((p.cutIndex || 0) < (j.cuts || []).length) return `cuts ${p.cutIndex || 0}/${j.cuts.length}`;
+      if (!partsReady(j, p)) { const m = (j.workflow || []).filter((t) => !BENCH_ONLY.includes(t)); return `machines ${(p.completedTools || []).filter((t) => m.includes(t)).length}/${m.length}`; }
+      return p.fastened ? "ready to finish" : "ready to assemble";
+    };
+    const cur = game.projectById(S.activeProjectId);
+    return `<div class="job-bar"><span class="job-bar-cur">🔨 On the bench: <strong>${cur ? cur.title : "nothing"}</strong>${cur ? ` <span class="item-meta">(${status(S.activeProjectId)})</span>` : ""}</span>
+      <span class="job-bar-sw"><span class="item-meta">Switch to:</span> ${acc.filter((pid) => pid !== S.activeProjectId).map((pid) => `<button class="btn-wood btn-sm" data-switch-job="${pid}" data-where="${where}">${game.projectById(pid).title} <span class="job-bar-st">${status(pid)}</span></button>`).join(" ")}</span></div>`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-switch-job]");
+    if (!b || !ACM.Game || !ACM.Game.switchJob) return;
+    if (!ACM.Game.switchJob(b.dataset.switchJob)) return;
+    const j = ACM.Game.getActiveProject();
+    if (j) ACM.Game.toast(`Now working on: ${j.title}.`, "good");
+    if (b.dataset.where === "assembly") openAssemblyTable(ACM.Game); else openLayoutBench(ACM.Game);
+  });
   // Unbiased Fisher-Yates shuffle (returns a new array).
   function shuffled(arr) {
     const a = arr.slice();
@@ -193,7 +218,7 @@ ACM.Minigames = (function () {
         });
         html += `</div>`;
       }
-      game.openModal("Layout & Milling Bench", html);
+      game.openModal("Layout & Milling Bench", jobBar(game, "layout") + html);
       const assign = (lid, fit) => {
         game.state.lumberStock[lid] -= job.lumberReq.units;
         prog.lumberAssigned = lid;
@@ -247,7 +272,7 @@ ACM.Minigames = (function () {
         </div>
       `;
 
-      game.openModal("Fractional Tape Measure Layout", sheetBtn(job) + html);
+      game.openModal("Fractional Tape Measure Layout", jobBar(game, "layout") + sheetBtn(job) + html);
       const canvas = document.getElementById("tape-canvas");
       // no number readout: students read the marker against the tape's own ticks, like on a real tape
       const redraw = () => {
@@ -344,7 +369,7 @@ ACM.Minigames = (function () {
       html += `<div style="margin-top:14px; text-align:center;"><p style="color:#15803d; font-weight:bold;">All parts milled and cut to spec! Walk to the <strong>Assembly & Finishing Table</strong> to fasten and deliver.</p><button class="btn-brass" data-act="close" data-space>OK</button></div>`;
     }
 
-    game.openModal("Milling & Sawing Floor", sheetBtn(job) + html);
+    game.openModal("Milling & Sawing Floor", jobBar(game, "layout") + sheetBtn(job) + html);
 
     const scanBtn = document.getElementById("btn-scan-nails");
     if (scanBtn) {
@@ -544,7 +569,7 @@ ACM.Minigames = (function () {
 
     const prog = game.state.jobProgress;
     if (!partsReady(job, prog)) {
-      game.openModal("Assembly & Finishing Table", (ACM.Daily ? ACM.Daily.clampPanel() : "") + `<p>Your parts aren't ready for assembly yet! Complete all layout measurements and sawing steps at the <strong>Layout & Milling Bench</strong> first.</p>`);
+      game.openModal("Assembly & Finishing Table", jobBar(game, "assembly") + (ACM.Daily ? ACM.Daily.clampPanel() : "") + `<p>Your parts aren't ready for assembly yet! Complete all layout measurements and sawing steps at the <strong>Layout & Milling Bench</strong> first.</p>`);
       if (ACM.Daily) ACM.Daily.bindClampPanel(() => openAssemblyTable(game));
       return;
     }
@@ -578,7 +603,7 @@ ACM.Minigames = (function () {
       `;
     }
 
-    game.openModal("Assembly & Finishing Table", (ACM.Daily ? ACM.Daily.clampPanel() : "") + sheetBtn(job) + html);
+    game.openModal("Assembly & Finishing Table", jobBar(game, "assembly") + (ACM.Daily ? ACM.Daily.clampPanel() : "") + sheetBtn(job) + html);
     if (ACM.Daily) ACM.Daily.bindClampPanel(() => openAssemblyTable(game));
 
     document.getElementById("btn-do-square").onclick = () => {

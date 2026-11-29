@@ -3022,6 +3022,15 @@ ACM.Game = (function () {
     mission,
     projectById,
     updateObjectiveNow: () => updateObjective(),
+    /** switch which accepted commission is on the bench (progress on the others is kept) */
+    switchJob(pid) {
+      if (!state.accepted.includes(pid) || state.activeProjectId === pid) return false;
+      switchActive(pid);
+      logEvent("job_switch", { pid, from: "bench" });
+      updateHUD(); updateObjective();
+      if (ACM.Sheet) ACM.Sheet.refresh();
+      return true;
+    },
     stripTags,
     testAuto() {                       // used by the hidden teacher panel: finish whatever the next task is
       const out = [];
