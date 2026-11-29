@@ -10,9 +10,20 @@ ACM.World = (function () {
   const AB = ACM.ArtBuildings;
   const T = M.T, W = M.W, H = M.H;
   const WORLD_W = W * T, WORLD_H = H * T;
-  const VIEW_W = 840, VIEW_H = 500;
+  /* The view is always 500 px tall; its width follows the screen (840 px at the classic 1.68:1, wider on wide
+     screens, see layout-fit.js), so a wide monitor shows more of the world left and right at the same zoom. */
+  let VIEW_W = 840;
+  const VIEW_H = 500;
   const WZ = 1.5;                         // outdoor zoom: tighter on the player
-  const VW = VIEW_W / WZ, VH = VIEW_H / WZ;
+  let VW = VIEW_W / WZ;
+  const VH = VIEW_H / WZ;
+  let gameCanvas = null;
+  function setViewWidth(w) {
+    w = Math.max(840, Math.min(1400, Math.round(w / 2) * 2));
+    if (w === VIEW_W && (!gameCanvas || gameCanvas.width === w)) return;
+    VIEW_W = w; VW = VIEW_W / WZ;
+    if (gameCanvas) gameCanvas.width = w;
+  }
   const HALF_W = 8, BOX_UP = 4, BOX_DOWN = 3;
   const REACH = 76;       // how far (px) the player can plant / chop
   const STATION_RANGE = 58;
@@ -117,6 +128,25 @@ ACM.World = (function () {
     player.facing = "up";
     fade = 1;
     if (ACM.Audio) ACM.Audio.sfx("door");
+    return true;
+  }
+
+  /* where the player stands, for the save file. Inside a building this is the spot just outside its door,
+     since a reload always starts outdoors. */
+  function getSavePos() {
+    const p = scene && scene.ret ? scene.ret : player;
+    return { x: Math.round(p.x), y: Math.round(p.y), facing: scene ? "down" : player.facing };
+  }
+  /* put the player back where they were saved; falls back to the usual start spot if that place is no longer
+     standable (a tree grew there, a machine was moved, the map changed) */
+  function restorePos(state, pos) {
+    if (!pos || typeof pos.x !== "number" || typeof pos.y !== "number") return false;
+    if (scene) { scene = null; fade = 0; }
+    if (state) refreshDynamic(state);
+    if (pos.x < 0 || pos.y < 0 || pos.x >= WORLD_W || pos.y >= WORLD_H || !canStand(pos.x, pos.y)) return false;
+    player.x = pos.x; player.y = pos.y;
+    if (pos.facing) player.facing = pos.facing;
+    cancelWalk();
     return true;
   }
 
@@ -709,6 +739,8 @@ ACM.World = (function () {
 
   function init(canvas, onInteract, h) {
     handlers = Object.assign({ onInteract }, h || {});
+    gameCanvas = canvas;
+    if (canvas.width !== VIEW_W) canvas.width = VIEW_W;
 
     window.addEventListener("blur", clearKeys);
     document.addEventListener("visibilitychange", () => { if (document.hidden) clearKeys(); });
@@ -1454,6 +1486,10 @@ ACM.World = (function () {
     shopOpen: (id, min) => shopOpen(ACM.INTERIORS[id], min),
     getFrontTile: frontTile,
     isBlockedTile: blockedTile,
+    setViewWidth,
+    getSavePos,
+    restorePos,
+    viewSize: () => ({ w: VIEW_W, h: VIEW_H }),
     // helpers used by main.js + the automated tests
     debug: {
       player,

@@ -178,6 +178,7 @@ ACM.Game = (function () {
     });
 
     growForest();
+    if (ACM.Workshop) ACM.Workshop.newDay(ACM.Game);
     updateHUD();
     renderPlantBar();
     if (reasonText) {
@@ -299,7 +300,9 @@ ACM.Game = (function () {
                 ? `<button class="btn-brass btn-sm sharpen-btn" data-tid="${tool.id}">Sharpen Blade ($${tool.sharpenCost}) [${dur}/${tool.maxDurability}]</button>`
                 : `<span class="tag" style="background:#bbf7d0;">Owned & Ready</span>`
               : !fit.ok
-              ? `<span class="tag" style="background:#fde68a;">No room: build the ${fit.add.name} ($${fit.add.cost}) at the Blueprint Desk first</span>`
+              ? (ACM.Workshop.building(state, fit.add.id)
+                ? `<span class="tag" style="background:#fde68a;">🚧 The ${fit.add.name} is under construction: ready on Day ${ACM.Workshop.readyDay(state, fit.add.id)}</span>`
+                : `<span class="tag" style="background:#fde68a;">No room: build the ${fit.add.name} ($${fit.add.cost}) at the Blueprint Desk first</span>`)
               : `<button class="btn-brass btn-sm buy-tool-btn" data-tid="${tool.id}">Buy ($${tool.price})</button>`}
           </div>
         </div>`;
@@ -327,7 +330,7 @@ ACM.Game = (function () {
     document.querySelectorAll(".buy-tool-btn").forEach((btn) => {
       btn.onclick = () => {
         const tool = ACM.TOOLS.find((t) => t.id === btn.dataset.tid);
-        if (ACM.Workshop && !ACM.Workshop.fits(state, tool.id).ok) { toast("Seymour: 'Where would you put it? Your workshop needs the " + ACM.Workshop.fits(state, tool.id).add.name + " first.'", "bad"); return; }
+        if (ACM.Workshop && !ACM.Workshop.fits(state, tool.id).ok) { toast("Seymour: 'Where would you put it? Your workshop needs the " + ACM.Workshop.fits(state, tool.id).add.name + (ACM.Workshop.building(state, ACM.Workshop.fits(state, tool.id).add.id) ? " finished first. Give the crew till Day " + ACM.Workshop.readyDay(state, ACM.Workshop.fits(state, tool.id).add.id) + ".'" : " first.'"), "bad"); return; }
         if (state.cash < tool.price) {
           toast("Seymour: 'Looks like you're a few dollars short—finish a commission or check the Blueprint Desk!'", "bad");
           return;
@@ -1515,7 +1518,7 @@ ACM.Game = (function () {
     if (j) {
       const p = state.jobProgress || {};
       const missingTool = (j.workflow || []).find((t) => !state.ownedTools.includes(t));
-      let next = !p.lumberAssigned ? "choose your lumber at the <strong>Layout Bench</strong>" : (j.cuts && p.cutIndex < j.cuts.length) ? "measure and cut at the <strong>Layout Bench</strong>" : "finish it at the <strong>Assembly Table</strong>";
+      let next = !p.lumberAssigned ? "choose your lumber at the <strong>Layout Bench</strong>" : (j.cuts && p.cutIndex < j.cuts.length) ? "measure and cut at the <strong>Layout Bench</strong>" : !partsReady(j, p) ? "run the shop operations at the <strong>Layout Bench</strong>" : "finish it at the <strong>Assembly Table</strong>";
       if (missingTool) { const tn = (ACM.TOOLS.find((x) => x.id === missingTool) || {}).name || missingTool; next = `you will need a <strong>${escapeHtml(tn)}</strong> (Seymour's Hardware)`; }
       return { key: "job", html: `<strong>Working on:</strong> ${escapeHtml(j.title)} (${escapeHtml(j.client)}). Next: ${next}.`, npc: null, job: j, missingTool };
     }
@@ -1525,6 +1528,8 @@ ACM.Game = (function () {
     if (w.length) return { key: "board", html: `Find new work: talk to <strong>${escapeHtml(w[0].name)}</strong>${w.length > 1 ? ` (or ${w.slice(1, 3).map((n) => escapeHtml(n.name)).join(", ")})` : ""}. Neighbours mention what they need when you chat.`, npc: w[0].id };
     return { key: "board", html: "Talk with your neighbours and build friendships. A higher rating will bring bigger requests.", npc: null };
   }
+  // same readiness test the Assembly Table uses, so the arrow never sends you there before the parts are milled
+  const partsReady = (j, p) => (ACM.Minigames && ACM.Minigames.partsReady ? ACM.Minigames.partsReady(j, p) : !!(p && p.lumberAssigned) && (p.cutIndex || 0) >= (j.cuts || []).length);
   const stripTags = (h) => String(h || "").replace(/<[^>]+>/g, "");
   /* Write text into the page only when it actually changes. Rewriting the same words every frame makes Chrome's
      page translation redo them each time, so the text flickers between languages and the bars jump in height. */
@@ -1562,7 +1567,7 @@ ACM.Game = (function () {
     };
     const jobStation = () => {
       const p = state.jobProgress || {};
-      return { station: (!p.lumberAssigned || (j.cuts && p.cutIndex < j.cuts.length)) ? "layout_bench" : "assembly_table" };
+      return { station: partsReady(j, p) ? "assembly_table" : "layout_bench" };
     };
     if (step) {
       if (step.id === "meet_seymour") return { npc: "seymour" };
@@ -2430,6 +2435,7 @@ ACM.Game = (function () {
           }
           if (result && result.state) {
             migrateLoadedState(result.state);
+            if (ACM.World && ACM.World.restorePos) ACM.World.restorePos(state, state.pos);
             toast(`Welcome back to ${state.shopName}!`, "good");
             if (result.newerLocal) ACM.CloudSync.saveToCloud(state);   // this device had progress the cloud never got: send it up
           } else {

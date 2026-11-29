@@ -94,6 +94,8 @@ function headers(extra = {}) {
   // every save is stamped, so at sign-in the newer of the cloud and on-device copies wins
   function saveLocal(state, stamp) {
     state.savedAt = stamp || Date.now();
+    // remember where the player is standing, so signing in again puts them back there
+    if (state.shopName && ACM.World && ACM.World.getSavePos) { try { state.pos = ACM.World.getSavePos(); } catch (e) {} }
     try {
       const key = `${LOCAL_PREFIX}${state.classCode}_${state.shopName}`.toLowerCase();
       localStorage.setItem(key, JSON.stringify(sanitized(state)));
