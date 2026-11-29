@@ -70,6 +70,12 @@
   <section id="dash" class="hidden">
     <div class="tiles" id="tiles"></div>
     <div class="card" id="attention" style="margin-bottom:14px"></div>
+    <div class="card" id="offdays" style="margin-bottom:14px">
+      <strong>Class days off</strong>
+      <p class="note" style="margin:4px 0 8px">The game's daily chores (drying stack, glue-ups, sawdust, watering) only count <em>class days</em>. Weekends are always off. Add holidays, storm days and PD days here so nothing in a student's workshop goes wrong on those days.</p>
+      <div id="off-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input type="date" id="off-date" style="max-width:180px"><button class="ghost" id="off-add">Add day off</button><button id="off-save">Save days off</button><span class="note" id="off-msg"></span></div>
+    </div>
     <div class="card">
       <div class="toolbar"><strong>Students</strong><span class="note" id="src"></span><span class="sp"></span><input id="filter" placeholder="Filter by name" style="max-width:220px"></div>
       <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
@@ -79,11 +85,11 @@
   </section>
 </main>
 
-<script src="data-safety.js?v=89"></script>
-<script src="art-icons.js?v=89"></script>
-<script src="data-questions.js?v=89"></script>
-<script src="data-repairs.js?v=89"></script>
-<script src="cloud-sync.js?v=89"></script>
+<script src="data-safety.js?v=94"></script>
+<script src="art-icons.js?v=94"></script>
+<script src="data-questions.js?v=94"></script>
+<script src="data-repairs.js?v=94"></script>
+<script src="cloud-sync.js?v=94"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -97,6 +103,27 @@
   let CLASS = "", students = [], sortKey = "name", sortAsc = true, selected = null, mode = "";
 
   // ---------- turn one saved game into the numbers a teacher cares about ----------
+  // ---- class days (weekends and the teacher's days off don't count), shared with the game's daily chores ----
+  let OFF = new Set();
+  const dkey = (ms) => { const d = new Date(ms); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const classDay = (k) => { const [y, m, d] = k.split("-").map(Number); const wd = new Date(y, m - 1, d).getDay(); return wd !== 0 && wd !== 6 && !OFF.has(k); };
+  /** the last n class days up to today, newest first */
+  function lastClassDays(n) { const out = [], d = new Date(); d.setHours(12, 0, 0, 0); for (let i = 0; i < 120 && out.length < n; i++) { const k = dkey(d.getTime()); if (classDay(k)) out.push(k); d.setDate(d.getDate() - 1); } return out; }
+  function dailyCare(s) {
+    const d = s.daily && typeof s.daily === "object" ? s.daily : null;
+    if (!d) return { on: false, visits10: 0, missedRun: 0, last: "", stack: "", clamp: "", kiln: 0 };
+    const visits = new Set(Array.isArray(d.visits) ? d.visits : []), recent = lastClassDays(10);
+    let missedRun = 0; for (const k of recent) { if (visits.has(k)) break; missedRun++; }
+    const st = d.stack, cl = Array.isArray(d.clamps) && d.clamps[0];
+    return {
+      on: true, visits10: recent.filter((k) => visits.has(k)).length, missedRun,
+      last: d.lastVisit ? dkey(d.lastVisit) : "",
+      stack: st ? `${num(st.n)} bd ft drying · ${num(st.mc)}% · ${num(st.checks)}/3 checks${num(st.culled) ? " · " + num(st.culled) + " lost" : ""}` : "none",
+      clamp: cl ? "glue-up in the clamps" : "",
+      kiln: Object.values(d.kiln || {}).reduce((x, v) => x + num(v), 0)
+    };
+  }
+
   function analyse(s) {
     const ev = (Array.isArray(s.events) ? s.events : []).filter((e) => e && typeof e === "object");
     const dels = ev.filter((e) => e.t === "deliver");
@@ -146,7 +173,9 @@
       measureOk: meas.filter((m) => m.ok).length, measureTries: meas.length, measureFound,
       story: num(s.story && s.story.stage), noPermit: noPermit.length, hazards: hazards.length,
       felled: num(s.stats && s.stats.felled), planted: num(s.stats && s.stats.planted), refused: num(s.stats && s.stats.refused), dropped: drops.length, droppedMistakes: drops.reduce((x, e) => x + num(e.mistakes), 0),
-      raw: ev, updated: s._updated || null, eventCount: ev.length
+      raw: ev, updated: s._updated || null, eventCount: ev.length,
+      care: dailyCare(s), dust: num(s.sawdustHazard), sweeps: ev.filter((e) => e.t === "sweep").length, waterings: ev.filter((e) => e.t === "water").length,
+      checks: ev.filter((e) => e.t === "stack_check").length, glueUps: ev.filter((e) => e.t === "unclamp" && e.state === "ready").length, dents: ev.filter((e) => e.t === "unclamp" && e.state === "dented").length
     };
     a.flags = flagsFor(a);
     return a;
@@ -164,6 +193,7 @@
     if (a.testMode) f.push("Used the teacher test panel (test account)");
     if (a.examsTaken >= 3 && a.examsPassed === 0) f.push("Failing certification exams");
     if (a.dropped >= 3) f.push("Often abandons builds part-way");
+    if (a.care && a.care.on && a.care.missedRun >= 5) f.push(`Away ${a.care.missedRun} class days in a row`);
     return f;
   }
 
@@ -201,6 +231,7 @@
     ["bays", "Workshop bays", (a) => `${a.bays}/2`, (a) => a.bays],
     ["draft", "Drafting", (a) => `${a.lessonsDone}/4 lessons${a.designs ? ` · ${a.designs} design${a.designs === 1 ? "" : "s"} (${pct(a.planAcc)} accurate)` : ""}`, (a) => a.lessonsDone * 100 + a.designs],
     ["story", "Story", (a) => `${a.story}/${STORY_TOTAL}`, (a) => a.story],
+    ["care", "Daily care (last 10 class days)", (a) => (a.care.on ? `<span class="barbg"><span class="bar" style="width:${a.care.visits10 * 7}px"></span></span>${a.care.visits10}/10${a.dust >= 75 ? ' <span class="pill warn">dusty</span>' : ""}` : '<span class="note">not yet</span>'), (a) => a.care.visits10],
     ["flags", "Attention", (a) => (a.flags.length ? `<span class="pill flag">${a.flags.length}</span>` : '<span class="good">✓</span>'), (a) => a.flags.length]
   ];
 
@@ -301,6 +332,11 @@
         <div class="row"><span>Village repairs</span><span>${s.repairs.length}/${s.repairTotal}</span></div>
         <div class="row"><span>Workshop bays added</span><span>${s.bays}/2</span></div>
         <div class="row"><span>Game days played</span><span>${s.days}</span></div>
+        <div class="row"><span>Daily care: class days visited (last 10)</span><span>${s.care.on ? s.care.visits10 + "/10 · last visit " + (s.care.last || "—") : "not started"}</span></div>
+        <div class="row"><span>Drying stack</span><span>${s.care.on ? esc(s.care.stack) + " · " + s.checks + " checks done · " + s.care.kiln + " bd ft kiln-dry on hand" : "—"}</span></div>
+        <div class="row"><span>Overnight glue-ups (clean / dented)</span><span>${s.glueUps} / ${s.dents}${s.care.clamp ? " · one in the clamps now" : ""}</span></div>
+        <div class="row"><span>Sweeps · sawdust now</span><span class="${s.dust >= 75 ? "bad" : s.dust >= 45 ? "warn" : ""}">${s.sweeps} · ${s.dust}%</span></div>
+        <div class="row"><span>Saplings watered</span><span>${s.waterings}</span></div>
         <div class="row"><span>Logged events (learning: latest 3000 kept · routine: latest 600)</span><span>${s.eventCount}</span></div>
         <div style="margin-top:8px">${s.flags.map((f) => `<span class="pill flag">${esc(f)}</span>`).join("") || '<span class="good">No flags</span>'}</div></div>`;
   }
@@ -315,8 +351,8 @@
   }
 
   function csv() {
-    const head = ["student", "last_saved", "days", "stars", "tier", "delivered", "excellent", "good", "fair", "rough", "mistakes_early", "mistakes_recent", "quiz_answered", "quiz_correct", "permits_passed", "permit_attempts", "measure_ok", "measure_tries", "story_stage", "no_permit_events", "dropped_mid_build", "built", "pending_handover", "repairs", "bays", "draft_lessons", "designs", "plan_accuracy", "flags"];
-    const rows = students.map((s) => [s.name, s.updated || "", s.days, s.stars.toFixed(2), s.tier, s.delivered, s.q.Excellent, s.q.Good, s.q.Fair, s.q.Rough, s.early == null ? "" : s.early.toFixed(2), s.late == null ? "" : s.late.toFixed(2), s.quizN, s.quizOk, s.permitsPassed, s.permitAttempts, s.measureOk, s.measureTries, s.story, s.noPermit, s.dropped, s.builds, s.pending, s.repairs.length, s.bays, s.lessonsDone, s.designs, s.planAcc == null ? "" : s.planAcc.toFixed(2), s.flags.join("; ")]);
+    const head = ["student", "last_saved", "days", "stars", "tier", "delivered", "excellent", "good", "fair", "rough", "mistakes_early", "mistakes_recent", "quiz_answered", "quiz_correct", "permits_passed", "permit_attempts", "measure_ok", "measure_tries", "story_stage", "no_permit_events", "dropped_mid_build", "built", "pending_handover", "repairs", "bays", "draft_lessons", "designs", "plan_accuracy", "care_visits_last10", "care_last_visit", "sweeps", "stack_checks", "glueups_clean", "glueups_dented", "waterings", "flags"];
+    const rows = students.map((s) => [s.name, s.updated || "", s.days, s.stars.toFixed(2), s.tier, s.delivered, s.q.Excellent, s.q.Good, s.q.Fair, s.q.Rough, s.early == null ? "" : s.early.toFixed(2), s.late == null ? "" : s.late.toFixed(2), s.quizN, s.quizOk, s.permitsPassed, s.permitAttempts, s.measureOk, s.measureTries, s.story, s.noPermit, s.dropped, s.builds, s.pending, s.repairs.length, s.bays, s.lessonsDone, s.designs, s.planAcc == null ? "" : s.planAcc.toFixed(2), s.care.visits10, s.care.last, s.sweeps, s.checks, s.glueUps, s.dents, s.waterings, s.flags.join("; ")]);
     const text = [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = `${CLASS}_class_report.csv`; a.click();
   }
@@ -341,8 +377,23 @@
     $("login").classList.add("hidden"); $("dash").classList.remove("hidden");
     ["btn-refresh", "btn-csv", "btn-ev", "btn-out"].forEach((i) => $(i).classList.remove("hidden"));
     $("who").textContent = "Class " + CLASS + (r.created ? " (teacher PIN set)" : "");
+    try { const info = await ACM.CloudSync.classInfo(CLASS); OFF = new Set(info.off || []); } catch (e) {}
+    renderOff();
     await load();
   }
+
+  function renderOff() {
+    const list = [...OFF].sort();
+    $("off-list").innerHTML = list.length ? list.map((k) => `<span class="pill">${new Date(k + "T12:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })} <button class="ghost" data-off="${k}" title="Remove" style="padding:0 6px;margin-left:4px">×</button></span>`).join("") : '<span class="note">No days off added. Weekends are always off.</span>';
+  }
+  $("off-add").onclick = () => { const v = $("off-date").value; if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { OFF.add(v); renderOff(); $("off-msg").textContent = "Not saved yet."; } };
+  $("off-list").addEventListener("click", (e) => { const b = e.target.closest("[data-off]"); if (b) { OFF.delete(b.dataset.off); renderOff(); $("off-msg").textContent = "Not saved yet."; } });
+  $("off-save").onclick = async () => {
+    $("off-msg").textContent = "Saving…";
+    const r = await ACM.CloudSync.setClassOff(CLASS, [...OFF]);
+    $("off-msg").textContent = r.ok ? (r.mode === "cloud" ? "Saved. Students get the new days off next time they sign in." : "Saved on this device.") : r.error;
+    if (r.ok) { OFF = new Set(r.off); renderOff(); render(); }
+  };
 
   $("go").onclick = login;
   $("pin").onkeydown = $("setup").onkeydown = (e) => { if (e.key === "Enter") login(); };

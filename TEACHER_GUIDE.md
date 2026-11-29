@@ -14,6 +14,23 @@ Students don't need accounts: each uses a workshop name plus a 4-digit PIN to pr
 - **Drafting**: lessons completed, designs made, and how accurately students labelled their own plans.
 - **Exports**: class summary CSV and a raw events CSV (every logged action, by game day).
 
+## Daily chores (real-calendar engagement)
+Four small chores follow the **real** calendar, so coming back each class day pays off:
+- **Drying stack** (outside the workshop's east wall): students sticker boards and check them once a class day with a moisture-meter mini-game. Three checks bring the boards to kiln-dry grade (+10% pay on a commission built from them). If nobody checks for more than 2 class days in a row, a board cups and is lost (never more than a quarter of the stack).
+- **Overnight glue-up** (Assembly Table): a finished piece can be glued and clamped overnight. Unclamped on the next class day or the one after, it earns +10%. Left 3+ class days, the clamps dent it and it must be sanded (time and energy, no bonus).
+- **Sawdust** settles every class day (+12%). The broom is on the workshop's north wall. The floor shows visible dust from 20%; at 75% Dr. Alverez tags out the machines until it's swept. Being away never starts a fire.
+- **Watering**: every student has a watering can. Watering a young sapling once a day makes it grow a day faster. Thirsty saplings show a water-drop bubble; there's no penalty.
+
+How it stays fair:
+- Only **class days** count. Weekends are always off; add holidays, storm days and PD days in **Class days off** on the dashboard.
+- The worst outcome is lost quality or a little time, never lost cash, rating or progress.
+- The game uses the save server's clock, so changing a computer's date doesn't skip ahead.
+- On return, a "While you were away" window explains what happened, with pictures. Neighbours text gentle reminders (at most one per chore per day), and the morning bulletin lists the day's chores.
+
+The dashboard's **Daily care** column shows how many of the last 10 class days each student visited, and a student away 5+ class days in a row is flagged. Student detail shows their drying stack, glue-ups, sweeps and watering.
+
+**Setup:** run `supabase-daily.sql` once in Supabase (after `supabase-secure.sql`). Until then, the game uses each computer's own clock and treats only weekends as days off, and saved days off stay on the teacher's device. To try the chores without waiting, use **Daily chores: next class day** in the hidden test panel.
+
 ## Things to know
 - Run `supabase-secure.sql` once (see `SUPABASE_SETUP.md`) to lock down saves. Until the cloud is set up, the dashboard only sees saves made on the same device.
 - Safety questions marked unconfirmed in `SAFETY_ANSWER_KEY.md` are not graded until you confirm them.

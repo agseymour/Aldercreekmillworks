@@ -1053,3 +1053,54 @@ body.fs #game-canvas { max-width: none; }
 .gift-qty { font-weight: normal; color: #7a6a52; }
 .gift-kind { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: #8a5a2a; }
 .gift-desc { font-size: 0.78rem; color: #5a4a36; line-height: 1.25; }
+
+/* ---- money bar pinned to the top of shop windows ---- */
+.wallet-bar { position: sticky; top: -12px; z-index: 3; margin: -12px -16px 10px; padding: 8px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: linear-gradient(180deg, #2f4f3d, #243d2f); border-bottom: 3px solid #d49b35; color: #f6e7bf; box-shadow: 0 3px 8px rgba(0,0,0,0.25); }
+.wallet-cash { font-size: 1.35rem; line-height: 1.1; }
+.wallet-cash strong { color: #9be29b; font-size: 1.5rem; letter-spacing: 0.5px; }
+.wallet-lbl { font-size: 0.85rem; opacity: 0.8; }
+.wallet-note { font-size: 0.85rem; opacity: 0.9; }
+/* ---- page buttons (Routledge's Buy / Milling / Sell pages) ---- */
+.page-nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; border-bottom: 2px solid #d49b35; }
+.page-btn { font: inherit; font-weight: bold; padding: 8px 14px; border: 2px solid #d49b35; border-bottom: none; border-radius: 8px 8px 0 0; background: #ead9b4; color: #5a3d24; cursor: pointer; margin-bottom: -2px; }
+.page-btn.on { background: #fff7e6; color: #2a1a0e; border-bottom: 2px solid #fff7e6; }
+.page-btn:hover:not(.on) { background: #f3e5c6; }
+
+/* ---- daily chores (daily.js): pictures beside short news items, the moisture bar, the clamp panel ---- */
+.dl-news { display: flex; gap: 12px; align-items: center; margin: 8px 0; }
+.dl-news p { margin: 0; }
+.dl-pic { width: 144px; height: 108px; flex: none; image-rendering: pixelated; border: 2px solid #d49b35; border-radius: 6px; background: #efe4cc; }
+.dl-pic.dl-big { width: 192px; height: 144px; }
+.dl-mc { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.dl-mc span { font-size: 0.85rem; width: 64px; }
+.dl-mc b { display: block; height: 12px; border-radius: 6px; min-width: 6px; flex: none; max-width: 160px; }
+.dl-mc em { font-style: normal; font-weight: bold; }
+.dl-clamp { display: flex; flex-direction: row; gap: 12px; align-items: center; margin-bottom: 12px; border-color: #d49b35; background: #fff7e6; }
+.dl-clamp .dl-pic { width: 112px; height: 84px; }
+.dl-meter-wrap { text-align: center; }
+.dl-meter-wrap canvas { width: 100%; max-width: 480px; image-rendering: pixelated; cursor: crosshair; border: 2px solid #d49b35; border-radius: 6px; }
+@media (max-width: 600px) { .dl-news, .dl-clamp { flex-direction: column; align-items: flex-start; } }
+
+/* ---- the tabbed menu (Esc / I) ---- */
+.menu-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.pm-bar { display: inline-block; vertical-align: middle; width: 120px; height: 10px; border-radius: 5px; background: #e6d7b6; overflow: hidden; margin: 0 6px; }
+.pm-bar b { display: block; height: 100%; background: #d49b35; }
+.pm-friends { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.pm-friend { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; }
+.pm-face { width: 48px; height: 60px; image-rendering: pixelated; flex: none; }
+.pm-hearts { color: #d9443a; letter-spacing: -1px; font-size: 0.9rem; white-space: nowrap; }
+.pm-hearts span { color: #e3cfae; }
+.pm-perk { margin-top: 4px; opacity: 0.6; font-size: 0.9rem; }
+.pm-perk.on { opacity: 1; }
+.pm-projs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; }
+.pm-proj { display: flex; gap: 8px; align-items: flex-start; padding: 4px 6px; border-radius: 6px; opacity: 0.7; }
+.pm-proj.on { opacity: 1; background: #eef7e6; }
+.pm-tick { width: 18px; flex: none; text-align: center; font-weight: bold; color: #15803d; }
+.pm-big { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.pm-ring { --p: 0; width: 96px; height: 96px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(closest-side, #fff7e6 74%, transparent 76% 100%), conic-gradient(#d49b35 calc(var(--p) * 1%), #e6d7b6 0); }
+.pm-ring span { font-size: 1.5rem; font-weight: bold; color: #3a2616; }
+.pm-parts { display: grid; gap: 4px; }
+.pm-part { display: grid; grid-template-columns: minmax(180px, 1.4fr) auto minmax(80px, 0.8fr); align-items: center; gap: 4px; }
+@media (max-width: 600px) { .pm-part { grid-template-columns: 1fr; } .pm-bar { width: 100%; margin: 2px 0; } }

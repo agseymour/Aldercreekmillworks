@@ -43,7 +43,15 @@ ACM.Hints = (function () {
     { id: "rain", who: ["macleod", "gable", "routledge"], when: (s) => s.weather === "Rain", text: "Rain's good for young trees. If you've been meaning to plant, today's the day." },
     { id: "boat", who: ["doucet"], when: (s) => s.stars >= 2.5 && !s.boat, text: "A woodworker with a good rating could build a row boat for the river. Talk to Captain Doucet." },
     { id: "phone", who: ["mateo", "clara"], text: "The neighbours text when there's something you should know. Check your phone at the top of the screen, or mute it if you'd rather explore." },
-    { id: "dryness", who: ["routledge"], text: "Fresh-cut wood is full of water and moves as it dries. That's why we stack boards on stickers with the ends sealed." }
+    { id: "dryness", who: ["routledge"], text: "Fresh-cut wood is full of water and moves as it dries. That's why we stack boards on stickers with the ends sealed." },
+    { id: "dry_stack", who: ["routledge", "seymour"], when: (s) => !(s.daily && s.daily.stack), text: "There's a drying stack outside the east wall of your workshop. Sticker some boards there and check them with the moisture meter each class day. Three checks and they're kiln-dry: clients pay 10% more for furniture built from dry wood." },
+    { id: "dry_check", who: ["routledge"], when: (s) => !!(s.daily && s.daily.stack), text: "Check your drying stack every class day. Boards that sit too long without air moving around them cup and split. Weekends don't count, so don't worry about those." },
+    { id: "moisture", who: ["routledge", "alverez"], text: "Wood for furniture should be about 12% moisture or less. Wetter than that and your joints loosen as it dries out in someone's warm living room." },
+    { id: "glue_up", who: ["seymour", "mateo"], when: (s) => (s.events || []).some((e) => e.t === "fasten"), text: "When you finish a piece at the assembly table, try gluing and clamping it overnight. Glue reaches full strength in about a day. Come back the next class day to unclamp it: clients pay 10% more for tight, clean joints." },
+    { id: "clamp_dents", who: ["seymour"], when: (s) => !!(s.daily && s.daily.clamps && s.daily.clamps.length), text: "Don't leave a glue-up in the clamps for days. The steel jaws press dents into the wood, and then you're sanding for half an hour. The next class day or the one after is perfect." },
+    { id: "sweep_daily", who: ["alverez", "seymour"], when: (s) => (s.sawdustHazard || 0) >= 20, text: "Sweep your shop floor every day or two. The broom and dustpan lean on the north wall. Fine dust settles out of the air overnight, and at 75% I have to tag out your machines." },
+    { id: "no_air", who: ["alverez"], text: "Never clean sawdust with compressed air. It just throws the finest, most harmful dust back into the air you breathe. Brush and dustpan, or a shop vacuum." },
+    { id: "watering", who: ["gable", "macleod", "routledge"], when: (s) => (s.trees || []).some((t) => (t.stage || 0) < 2), text: "Your watering can's in your backpack. Hold it, face a young sapling you planted and press E. Once a day, and it grows a day faster. If one looks thirsty, it's been a couple of class days." }
   ];
 
   /* one-time clues by text: things worth a closer look. Each needs from (who sends it). */

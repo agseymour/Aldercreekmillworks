@@ -22,6 +22,7 @@ ACM.TestPanel = (function () {
     ["Stock lumber, logs, saplings", "+10 of each", () => { ACM.LUMBER.forEach((l) => { if (/^sapling_/.test(l.id)) S().saplingBag[l.id] = (S().saplingBag[l.id] || 0) + 5; else S().lumberStock[l.id] = (S().lumberStock[l.id] || 0) + 10; }); Object.keys(ACM.LOGS).forEach((k) => { S().logs[k] = (S().logs[k] || 0) + 10; }); return "stocked"; }],
     ["Full energy", "", () => { S().energy = S().maxEnergy || 150; return "energy full"; }],
     ["Skip to morning", "Sleep and start the next day", () => { G()._t.sleepNow(false); return "next morning"; }],
+    ["Daily chores: next class day", "Pretends the next REAL class day has arrived (for trying the drying stack, glue-ups, sawdust and watering). Only affects this session.", () => { if (!ACM.Daily) return "daily.js missing"; G().closeModal(); return ACM.Daily._skipClassDay(); }],
     ["Homestead +1 stage", "", () => { S().homeStage = Math.min(5, (S().homeStage || 0) + 1); if (G().refreshWorld) G().refreshWorld(); return "homestead stage " + S().homeStage; }],
     ["Story +1 piece", "Restore the next piece of the family kitchen", () => { const s = S().story || (S().story = { stage: 0, met: true, seen: {}, tea: -1 }); s.met = true; s.stage = Math.min(5, s.stage + 1); return "story piece " + s.stage; }],
     ["Max all friendships", "", () => { ACM.NPCS.forEach((n) => G().addFriend(n.id, 200)); return "friendships up"; }],

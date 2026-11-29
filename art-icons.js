@@ -113,6 +113,12 @@ ACM.Icons = (function () {
       case "safety_glasses":
         B(2, 10, 13, 10, CLEAR); B(17, 10, 13, 10, CLEAR); P("#fff", 4, 11, 4, 1); P("#fff", 19, 11, 4, 1); P("#fff", 4, 13, 1, 2); P("#fff", 19, 13, 1, 2);
         B(15, 12, 2, 3, YEL); B(0, 11, 3, 4, YEL); B(29, 11, 3, 4, YEL); P(shade(YEL, 0.6), 2, 19, 13, 1); P(shade(YEL, 0.6), 17, 19, 13, 1); break;
+      case "watering_can": {   // green can with a handle over the top and a long spout with a rose
+        const G2 = "#3f8a5a";
+        B(5, 12, 16, 14, G2); P(shade(G2, 1.35), 6, 13, 14, 2); P(shade(G2, 0.65), 5, 24, 16, 2); for (let i = 0; i < 3; i++) P(shade(G2, 0.8), 8 + i * 4, 16, 1, 7);
+        B(7, 5, 3, 8, shade(G2, 0.7)); B(7, 5, 12, 3, shade(G2, 0.7)); B(16, 5, 3, 8, shade(G2, 0.7));
+        B(21, 15, 4, 3, G2); B(24, 12, 3, 4, G2); B(26, 8, 4, 6, STEEL); P(STEELL, 26, 8, 1, 6); for (let y = 9; y < 13; y += 2) P(DARK, 29, y, 1, 1);
+        P("#7cc4e8", 30, 15, 1, 2); P("#7cc4e8", 29, 18, 1, 2); break; }
       case "felling_axe": {   // long diagonal-free shaft with a big flared crescent bit and a short poll
         B(13, 3, 5, 27, "#a8743f"); P("#6b4a2a", 17, 3, 1, 27); for (let y = 8; y < 28; y += 4) P("#7a5232", 13, y, 4, 1); B(12, 28, 7, 3, "#5a3a1c");
         const w = [8, 11, 13, 14, 15, 15, 15, 15, 14, 13, 11, 8];

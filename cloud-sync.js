@@ -419,7 +419,54 @@ function headers(extra = {}) {
     }
   }
 
+  /* ---- daily care: the server clock and the class's days off (supabase-daily.sql) ----
+     classInfo -> { now: ms on the server's clock or null, off: ["YYYY-MM-DD", ...] }. Never throws. */
+  const offKey = (code) => "acm_offdays_" + String(code || "").toUpperCase().trim();
+  const splitOff = (txt) => String(txt || "").split(",").map((x) => x.trim()).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
+  // optional add-on functions: a missing one must NOT switch the saves over to the old table access (as rpc() does)
+  async function rpcOptional(name, args, timeoutMs) {
+    const res = await fetchWithTimeout(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: "POST", headers: headers(), body: JSON.stringify(args) }, timeoutMs);
+    if (res.status === 404) return { missing: true };
+    if (!res.ok) return { httpError: res.status };
+    return { data: await res.json() };
+  }
+  async function classInfo(classCode) {
+    const code = String(classCode || "").toUpperCase().trim();
+    let local = []; try { local = splitOff(localStorage.getItem(offKey(code))); } catch (e) {}
+    if (!isConfigured() || !useRpc) return { now: null, off: local };
+    try {
+      const sent = Date.now();
+      const r = await rpcOptional("acm_class_info", { p_class: code }, 5000);
+      if (r.missing || r.httpError || !r.data) return { now: null, off: local };
+      // allow for the time the request took: the server's "now" was about halfway through it
+      const now = Number(r.data.now) ? Number(r.data.now) + (Date.now() - sent) / 2 : null;
+      const off = splitOff(r.data.off);
+      try { localStorage.setItem(offKey(code), off.join(",")); } catch (e) {}
+      return { now, off };
+    } catch (e) {
+      return { now: null, off: local };
+    }
+  }
+  /* the teacher saves the class's days off (needs teacherLogin first when the cloud is set up) */
+  async function setClassOff(classCode, days) {
+    const code = String(classCode || "").toUpperCase().trim(), list = splitOff((days || []).join(","));
+    try { localStorage.setItem(offKey(code), list.join(",")); } catch (e) {}
+    if (!isConfigured()) return { ok: true, mode: "local", off: list };
+    if (!useRpc || !teacherSession || teacherSession.code !== code) return { ok: false, error: "Sign in again to save days off." };
+    try {
+      const r = await rpcOptional("acm_class_set_off", { p_class: code, p_teacher_hash: teacherSession.hash, p_off: list.join(",") });
+      if (r.missing) return { ok: false, error: "Run supabase-daily.sql in Supabase first (it adds class days off)." };
+      if (r.httpError) return { ok: false, error: `Couldn't save (HTTP ${r.httpError}).` };
+      if (!r.data || r.data.status !== "ok") return { ok: false, error: r.data && r.data.status === "locked" ? lockedMsg(r.data) : "Teacher sign-in no longer valid." };
+      return { ok: true, mode: "cloud", off: splitOff(r.data.off) };
+    } catch (e) {
+      return { ok: false, error: "Network problem: " + e.message };
+    }
+  }
+
   return {
+    classInfo,
+    setClassOff,
     saveLocal,
     hashPin,
     pinHashOf,
