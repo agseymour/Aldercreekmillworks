@@ -20,6 +20,52 @@ ACM.DailyArt = (function () {
   }
   const sticker = (x, y, h) => { R(x, y, 3, h, "#d8c49a"); R(x, y, 1, h, "#f0e2bc"); };
 
+  /* A sawdust pile: a little cone at the angle of repose, built pixel by pixel. Lit from the upper left, with a
+     jagged outline, darker chips and pale shavings as single pixels, and loose bits scattered round the base.
+     Each size/variant is drawn once and cached; drawPile(ctx, x, baseY, r, seed) puts it down with its base at baseY. */
+  const DUST = [[104, 74, 38], [150, 112, 62], [198, 160, 98], [230, 200, 140], [252, 238, 196]];
+  const pileCache = {};
+  function pileSprite(r, v) {
+    const k = r + "_" + v;
+    if (pileCache[k]) return pileCache[k];
+    const h = Math.max(3, Math.round(r * 0.95)), pad = 4, W2 = r * 2 + pad * 2 + 4, H2 = h + pad * 2 + 3;
+    const cv = document.createElement("canvas"); cv.width = W2; cv.height = H2;
+    const g = cv.getContext("2d"), img = g.createImageData(W2, H2), d = img.data;
+    const put = (x, y, col, a) => { if (x < 0 || y < 0 || x >= W2 || y >= H2) return; const i = (y * W2 + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = a == null ? 255 : a; };
+    const cx = pad + r + 2, top = pad, base = pad + h;
+    // soft contact shadow under the base, leaning right (away from the light)
+    for (let x = -r - 1; x <= r + 3; x++) for (let y = 0; y < 3; y++) { const f = 1 - Math.abs(x - 1) / (r + 3); if (f > 0 && hash(x, y, v + 70) < f * 0.95) put(cx + x, base + y - 1 + (y === 0 ? 1 : 0), [40, 26, 12], Math.round(110 * f)); }
+    for (let y = 0; y <= h; y++) {
+      const t = y / h;
+      // concave-ish flanks like a real heap, with a ragged edge row by row; the bottom rows spill a little wider
+      let half = r * Math.pow(t, 0.8) + (y > 1 ? (hash(y, v, 71) - 0.5) * 1.6 : 0) + (y >= h - 1 ? 1 : 0);
+      half = Math.max(y === 0 ? 0.5 : 1, half);
+      for (let x = Math.round(-half); x <= Math.round(half); x++) {
+        const side = x / Math.max(1, half), n = hash(x + 50, y + 50, v + 72);
+        let l = 0.6 - side * 0.42 + (1 - t) * 0.16 + (n - 0.5) * 0.45;
+        if (Math.abs(x) >= Math.round(half)) l -= 0.25;              // outline pixels darker, so the cone reads on a light floor
+        if (y === h) l -= 0.2;                                        // and a darker foot where it meets the floor
+        let col = DUST[Math.max(0, Math.min(4, Math.floor(l * 5)))];
+        if (n > 0.94) col = [110, 74, 38];                            // a dark wood chip
+        else if (n < 0.05) col = [255, 246, 220];                     // a pale curl of shaving
+        put(cx + x, top + y, col);
+      }
+    }
+    // loose sawdust scattered round the foot of the pile
+    const loose = 4 + r;
+    for (let i = 0; i < loose; i++) {
+      const a = hash(i, v, 73) * Math.PI * 2, dist = r + 1 + hash(i, v, 74) * 4;
+      const x = Math.round(Math.cos(a) * dist), y = Math.round(Math.sin(a) * dist * 0.35);
+      put(cx + x, base + y, hash(i, v, 75) > 0.6 ? DUST[3] : hash(i, v, 75) > 0.25 ? DUST[2] : [110, 74, 38]);
+    }
+    g.putImageData(img, 0, 0);
+    return (pileCache[k] = { cv, ox: cx, oy: base });
+  }
+  function drawPile(ctx, x, baseY, r, seed) {
+    const sp = pileSprite(Math.max(2, Math.min(18, Math.round(r))), (seed | 0) % 6);
+    ctx.drawImage(sp.cv, Math.round(x - sp.ox), Math.round(baseY - sp.oy));
+  }
+
   // ------------------------------------------------------------------ window pictures (drawn at 1x into a 96x72 canvas)
   function picture(cv, kind, o) {
     o = o || {};
@@ -35,11 +81,9 @@ ACM.DailyArt = (function () {
     // a film of dust, then heaps that grow with the level
     if (lvl > 10) { c.fillStyle = `rgba(232,214,170,${Math.min(0.55, lvl / 160)})`; c.fillRect(0, 0, 96, 72); }
     const n = Math.round(lvl / 9);
-    for (let i = 0; i < n; i++) {
-      const x = 8 + hash(i, 1, 7) * 80, y = 10 + hash(i, 2, 7) * 54, r = 3 + hash(i, 3, 7) * (2 + lvl / 18);
-      E(x, y + 1, r + 1, r * 0.55 + 1, "rgba(60,40,20,0.25)"); E(x, y, r, r * 0.55, "#d9c08e"); E(x - r * 0.3, y - r * 0.2, r * 0.5, r * 0.25, "#f0dcae");
-      for (let k = 0; k < 4; k++) R(x - r + hash(i, k, 9) * r * 2, y - 1 + hash(k, i, 9) * 3, 1, 1, "#a8874f");
-    }
+    const heaps = [];
+    for (let i = 0; i < n; i++) heaps.push({ x: 8 + hash(i, 1, 7) * 80, y: 12 + hash(i, 2, 7) * 54, r: 3 + hash(i, 3, 7) * (2 + lvl / 16), i });
+    heaps.sort((a, b) => a.y - b.y).forEach((hp) => drawPile(c, hp.x, hp.y, hp.r, hp.i));
     // the broom, resting on the floor
     c.save(); c.translate(70, 6); c.rotate(0.5);
     R(0, 0, 3, 46, "#c9955a"); R(0, 0, 1, 46, "#e2b77c"); R(-6, 44, 15, 5, "#b83a2e"); R(-8, 49, 19, 10, "#d9b45a");
@@ -206,7 +250,7 @@ ACM.DailyArt = (function () {
     (M.furniture || []).forEach((f) => { for (let yy = f.y; yy < f.y + f.h; yy++) for (let xx = f.x; xx < f.x + f.w; xx++) solid.add(xx + "," + yy); });
     (M.machines || []).forEach((m) => { if ((state.ownedTools || []).includes(m.tool)) for (let yy = m.y; yy < m.y + m.h; yy++) for (let xx = m.x; xx < m.x + m.w; xx++) solid.add(xx + "," + yy); });
     // a fine film across the floor, speckled so it reads as dust rather than a tint
-    const a = Math.min(0.42, (lvl - 15) / 150), fx = x0 * T, fy = 6 * T, fw = (x1 - x0 + 1) * T, fh = 11 * T;
+    const a = Math.min(0.3, (lvl - 15) / 180), fx = x0 * T, fy = 6 * T, fw = (x1 - x0 + 1) * T, fh = 11 * T;
     if (a > 0) {
       ctx.fillStyle = `rgba(230,212,168,${a})`; ctx.fillRect(fx, fy, fw, fh);
       ctx.fillStyle = `rgba(250,238,206,${Math.min(0.8, a * 2)})`;
@@ -214,20 +258,19 @@ ACM.DailyArt = (function () {
       for (let i = 0; i < specks; i++) ctx.fillRect(fx + Math.floor(hash(i, 41, 5) * fw), fy + Math.floor(hash(i, 42, 5) * fh), 2, 1);
     }
     // drifts piled against the walls and under the benches, where a broom never quite reaches
-    const drift = (x, y, w) => { for (let k = 0; k < w; k += 6) { const r = 3 + hash(k, y, 44) * (2 + lvl / 14); E(x + k, y, r + 2, r * 0.45, "#d6bc86"); E(x + k - 1, y - 1, r, r * 0.3, "#efdcae"); } };
+    const drift = (x, y, w) => { for (let k = 0; k < w; k += 5) drawPile(ctx, x + k + hash(k, y, 45) * 3, y + 2 + hash(k, y, 46) * 2, 2 + hash(k, y, 44) * (1.5 + lvl / 22), k + y); };
     if (lvl >= 30) {
       drift(fx + 4, fy + 6, fw - 8);                                                   // along the north wall
       drift(fx + 4, fy + fh - 6, fw - 8);                                              // along the south wall
       (M.furniture || []).forEach((f) => { if (f.y >= 6 && f.x >= x0 - 1 && f.x <= x1) drift(f.x * T + 4, (f.y + f.h) * T + 3, f.w * T - 8); });
     }
-    const n = Math.round(6 + (lvl - 20) * 0.75);
+    const n = Math.round(6 + (lvl - 20) * 0.75), heaps = [];
     for (let i = 0; i < n; i++) {
       const tx = x0 + Math.floor(hash(i, 11, 5) * (x1 - x0 + 1)), ty = 6 + Math.floor(hash(i, 12, 5) * 11);
       if (solid.has(tx + "," + ty)) continue;
-      const px = tx * T + 6 + hash(i, 13, 5) * 20, py = ty * T + 8 + hash(i, 14, 5) * 18, r = 4 + hash(i, 15, 5) * (3 + lvl / 9);
-      E(px, py + 1, r + 1, r * 0.5 + 1, "rgba(50,30,14,0.22)"); E(px, py, r, r * 0.5, "#dcc48f"); E(px - r * 0.3, py - r * 0.18, r * 0.5, r * 0.22, "#f2e0b4");
-      for (let k = 0; k < 3; k++) R(px - r + hash(i, k, 21) * r * 2, py - 1 + hash(k, i, 21) * 2, 1, 1, "#a88a52");
+      heaps.push({ x: tx * T + 6 + hash(i, 13, 5) * 20, y: ty * T + 12 + hash(i, 14, 5) * 16, r: 4 + hash(i, 15, 5) * (3 + lvl / 9), i });
     }
+    heaps.sort((a, b) => a.y - b.y).forEach((hp) => drawPile(ctx, hp.x, hp.y, hp.r, hp.i));    // back to front, so nearer piles overlap
   }
   /* dust hanging in the air: a light haze and drifting motes over the workshop */
   function drawHaze(ctx, state, lvl, tick) {
