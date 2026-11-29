@@ -1118,3 +1118,9 @@ body.fs #game-canvas { max-width: none; }
 .glue-list li { margin: 2px 0; }
 .glue-list .good { color: #166534; }
 .glue-list .bad { color: #9a3412; }
+
+/* friendship hearts: pixel images, identical on every device */
+.hearts { display: inline-flex; gap: 1px; vertical-align: middle; }
+.hrt { width: 11px; height: 10px; image-rendering: pixelated; }
+.hrt.full path { fill: #d9443a; }
+.hrt.empty path { fill: #e8d6b4; stroke: none; }

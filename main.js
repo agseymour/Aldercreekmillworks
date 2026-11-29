@@ -1301,7 +1301,11 @@ ACM.Game = (function () {
     const def = ACM.INTERIORS && Object.values(ACM.INTERIORS).find((d) => d.owner === id);
     return def && def.open ? t >= def.open[0] && t < def.open[1] : t >= 450 && t < 1020;
   }
-  function heartsHtml(h) { let s = ""; for (let i = 0; i < 10; i++) s += i < h ? "♥" : `<span class="empty">♥</span>`; return `<span class="hearts">${s}</span>`; }
+  /* Hearts are drawn as tiny pixel images, not the ♥ character: iPhones show ♥ as a red emoji and ignore the pale
+     colour used for empty hearts, which made every heart look full there. */
+  const HEART_PATH = "M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z";
+  const heartSvg = (full) => `<svg class="hrt ${full ? "full" : "empty"}" viewBox="0 0 7 6" width="11" height="10" aria-hidden="true" shape-rendering="crispEdges"><path d="${HEART_PATH}"/></svg>`;
+  function heartsHtml(h) { let s = ""; for (let i = 0; i < 10; i++) s += heartSvg(i < h); return `<span class="hearts" role="img" aria-label="${h} of 10 hearts">${s}</span>`; }
 
   /* Friendship grows a little each day: at most 100 points (one heart) per neighbour per game day,
      however many chats and gifts. Lost points (a disliked gift) always count. */
@@ -1974,7 +1978,7 @@ ACM.Game = (function () {
       const h = heartsOf(n.id), perks = (ACM.PERKS || {})[n.id] || [];
       const next = perks.find((pk) => h < pk.h);
       return `<div class="item-card pm-friend"><canvas class="pm-face" data-npc="${n.id}" width="32" height="40"></canvas><div style="flex:1;min-width:0">
-        <div class="item-title">${escapeHtml(n.name)} <span class="pm-hearts" title="${h}/10 hearts">${"♥".repeat(h)}<span>${"♥".repeat(10 - h)}</span></span></div>
+        <div class="item-title">${escapeHtml(n.name)} <span class="pm-hearts" title="${h}/10 hearts">${heartsHtml(h)}</span></div>
         <p class="item-meta">${escapeHtml(n.role || n.title || "")}</p>
         ${perks.map((pk) => `<div class="pm-perk ${h >= pk.h ? "on" : ""}">${h >= pk.h ? "✓" : "🔒"} <strong>${escapeHtml(pk.name)}</strong> <span class="item-meta">(${pk.h}♥)</span><br><span class="item-meta">${escapeHtml(pk.desc)}</span></div>`).join("")}
         ${next ? `<p class="item-meta" style="margin-top:4px">${next.h - h} more ♥ for <strong>${escapeHtml(next.name)}</strong>. Chat each day and bring gifts they like.</p>` : perks.length ? `<p class="item-meta" style="margin-top:4px;color:#15803d">Every reward earned. Best friends!</p>` : ""}
