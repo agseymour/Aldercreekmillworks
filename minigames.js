@@ -12,6 +12,31 @@ ACM.Minigames = (function () {
   }
   // the project sheet button that sits at the top of the bench and assembly windows
   const sheetBtn = (job) => (ACM.Sheet && job ? `<div class="ps-btn-row">${ACM.Sheet.button(job.id)}</div>` : "");
+  /* The job bar at the top of the bench screens: what's on the bench, and a button for each other commission you've
+     accepted (with how far along it is), so you can switch without going back to the Commissions window. */
+  function jobBar(game, where) {
+    const S = game.state, acc = (S.accepted || []).filter((pid) => game.projectById(pid));
+    if (acc.length < 2) return "";
+    const progOf = (pid) => (pid === S.activeProjectId ? S.jobProgress : (S.jobStash || {})[pid]) || {};
+    const status = (pid) => {
+      const j = game.projectById(pid), p = progOf(pid);
+      if (!p.lumberAssigned) return "not started";
+      if ((p.cutIndex || 0) < (j.cuts || []).length) return `cuts ${p.cutIndex || 0}/${j.cuts.length}`;
+      if (!partsReady(j, p)) { const m = (j.workflow || []).filter((t) => !BENCH_ONLY.includes(t)); return `machines ${(p.completedTools || []).filter((t) => m.includes(t)).length}/${m.length}`; }
+      return p.fastened ? "ready to finish" : "ready to assemble";
+    };
+    const cur = game.projectById(S.activeProjectId);
+    return `<div class="job-bar"><span class="job-bar-cur">🔨 On the bench: <strong>${cur ? cur.title : "nothing"}</strong>${cur ? ` <span class="item-meta">(${status(S.activeProjectId)})</span>` : ""}</span>
+      <span class="job-bar-sw"><span class="item-meta">Switch to:</span> ${acc.filter((pid) => pid !== S.activeProjectId).map((pid) => `<button class="btn-wood btn-sm" data-switch-job="${pid}" data-where="${where}">${game.projectById(pid).title} <span class="job-bar-st">${status(pid)}</span></button>`).join(" ")}</span></div>`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-switch-job]");
+    if (!b || !ACM.Game || !ACM.Game.switchJob) return;
+    if (!ACM.Game.switchJob(b.dataset.switchJob)) return;
+    const j = ACM.Game.getActiveProject();
+    if (j) ACM.Game.toast(`Now working on: ${j.title}.`, "good");
+    if (b.dataset.where === "assembly") openAssemblyTable(ACM.Game); else openLayoutBench(ACM.Game);
+  });
   // Unbiased Fisher-Yates shuffle (returns a new array).
   function shuffled(arr) {
     const a = arr.slice();
@@ -193,7 +218,7 @@ ACM.Minigames = (function () {
         });
         html += `</div>`;
       }
-      game.openModal("Layout & Milling Bench", html);
+      game.openModal("Layout & Milling Bench", jobBar(game, "layout") + html);
       const assign = (lid, fit) => {
         game.state.lumberStock[lid] -= job.lumberReq.units;
         prog.lumberAssigned = lid;
@@ -247,7 +272,7 @@ ACM.Minigames = (function () {
         </div>
       `;
 
-      game.openModal("Fractional Tape Measure Layout", sheetBtn(job) + html);
+      game.openModal("Fractional Tape Measure Layout", jobBar(game, "layout") + sheetBtn(job) + html);
       const canvas = document.getElementById("tape-canvas");
       // no number readout: students read the marker against the tape's own ticks, like on a real tape
       const redraw = () => {
@@ -344,7 +369,7 @@ ACM.Minigames = (function () {
       html += `<div style="margin-top:14px; text-align:center;"><p style="color:#15803d; font-weight:bold;">All parts milled and cut to spec! Walk to the <strong>Assembly & Finishing Table</strong> to fasten and deliver.</p><button class="btn-brass" data-act="close" data-space>OK</button></div>`;
     }
 
-    game.openModal("Milling & Sawing Floor", sheetBtn(job) + html);
+    game.openModal("Milling & Sawing Floor", jobBar(game, "layout") + sheetBtn(job) + html);
 
     const scanBtn = document.getElementById("btn-scan-nails");
     if (scanBtn) {
@@ -544,7 +569,7 @@ ACM.Minigames = (function () {
 
     const prog = game.state.jobProgress;
     if (!partsReady(job, prog)) {
-      game.openModal("Assembly & Finishing Table", (ACM.Daily ? ACM.Daily.clampPanel() : "") + `<p>Your parts aren't ready for assembly yet! Complete all layout measurements and sawing steps at the <strong>Layout & Milling Bench</strong> first.</p>`);
+      game.openModal("Assembly & Finishing Table", jobBar(game, "assembly") + (ACM.Daily ? ACM.Daily.clampPanel() : "") + `<p>Your parts aren't ready for assembly yet! Complete all layout measurements and sawing steps at the <strong>Layout & Milling Bench</strong> first.</p>`);
       if (ACM.Daily) ACM.Daily.bindClampPanel(() => openAssemblyTable(game));
       return;
     }
@@ -566,19 +591,41 @@ ACM.Minigames = (function () {
       </div>
     `;
 
+    const canClamp = !!(prog.fastened && ACM.Daily && ACM.Daily.canClamp(job));
+    const glueGain = Math.max(1, Math.round((job.basePay || 0) * 0.1));
     if (prog.fastened) {
-      const canClamp = ACM.Daily && ACM.Daily.canClamp(job), busy = ACM.Daily && !job.heritage && !job.boat && !canClamp;
-      html += `
+      const busy = ACM.Daily && !job.heritage && !job.boat && !canClamp, when = ACM.Daily ? ACM.Daily.nextClassDayName() : "tomorrow";
+      html += canClamp ? `
+        <h3 style="margin-top:14px;">How will you finish it?</h3>
+        <div class="glue-choice">
+          <div class="item-card glue-opt">
+            <div class="item-title">🧴 Glue &amp; clamp overnight <span class="tag" style="background:#bbf7d0;">recommended</span></div>
+            <ul class="glue-list">
+              <li class="good">✔ Glue reaches full strength: tight, clean joints</li>
+              <li class="good">✔ <strong>+10% pay</strong> (about <strong>+$${glueGain}</strong> on this job)</li>
+              <li>⏳ Ready ${when}: unclamp it at this table, then deliver</li>
+              <li class="bad">⚠ Leave it 3+ class days and the clamps dent the wood (sanding, no bonus)</li>
+            </ul>
+            <button class="btn-brass" id="btn-clamp-job">Glue &amp; clamp it · ${game.fabricateEnergy(job)}⚡</button>
+          </div>
+          <div class="item-card glue-opt">
+            <div class="item-title">📦 Wrap it now, no glue-up</div>
+            <ul class="glue-list">
+              <li class="good">✔ Deliver it today</li>
+              <li class="bad">✘ Fasteners only: the joints are weaker without cured glue</li>
+              <li class="bad">✘ <strong>No +10% bonus</strong> (you miss about $${glueGain})</li>
+            </ul>
+            <button class="btn-wood" id="btn-deliver-job">Finish &amp; wrap now · ${game.fabricateEnergy(job)}⚡</button>
+          </div>
+        </div>` : `
         <div style="margin-top:16px; text-align:center;">
           <button class="btn-green btn-lg" id="btn-deliver-job">Finish & Wrap the Project · ${game.fabricateEnergy(job)}⚡ (then take it to ${job.client})</button>
-          ${canClamp ? `<div style="margin-top:8px;"><button class="btn-brass" id="btn-clamp-job">Glue & clamp it overnight · ${game.fabricateEnergy(job)}⚡</button>
-            <p class="item-meta">Glue cures best overnight. Take it out of the clamps ${ACM.Daily.nextClassDayName()} (or the class day after) for <strong>+10% pay</strong>. Leave it longer and the clamps dent the wood.</p></div>`
-            : busy ? `<p class="item-meta" style="margin-top:6px;">Your clamps are holding another glue-up. Free them up to glue this one overnight.</p>` : ""}
+          ${busy ? `<p class="item-meta" style="margin-top:6px;">Your clamps are holding another glue-up, so this one can't be glued overnight (no +10% bonus). Unclamp the other piece first if you'd like the bonus on this one too.</p>` : ""}
         </div>
       `;
     }
 
-    game.openModal("Assembly & Finishing Table", (ACM.Daily ? ACM.Daily.clampPanel() : "") + sheetBtn(job) + html);
+    game.openModal("Assembly & Finishing Table", jobBar(game, "assembly") + (ACM.Daily ? ACM.Daily.clampPanel() : "") + sheetBtn(job) + html);
     if (ACM.Daily) ACM.Daily.bindClampPanel(() => openAssemblyTable(game));
 
     document.getElementById("btn-do-square").onclick = () => {
@@ -649,7 +696,18 @@ ACM.Minigames = (function () {
         if (ACM.ShopFX && job) ACM.ShopFX.fabricate(job, () => game.completeActiveProject({ clamp }));
         else game.completeActiveProject({ clamp });
     };
-    if (deliverBtn) deliverBtn.onclick = () => finish(false);
+    // skipping an available glue-up asks first, so the missed bonus is a choice, not an accident
+    if (deliverBtn) deliverBtn.onclick = () => {
+      if (!canClamp) return finish(false);
+      game.openModal("Skip the glue-up?", `<p>Wrapping the <strong>${job.title}</strong> now means the joints are held by fasteners alone.</p>
+        <div class="item-card" style="margin:8px 0;"><ul class="glue-list">
+          <li class="bad">✘ You give up the <strong>+10% pay</strong> (about <strong>$${glueGain}</strong>) for a properly cured glue-up</li>
+          <li class="good">✔ You can deliver it today instead of waiting for the glue to set</li></ul></div>
+        <p class="item-meta">Glue reaches full strength in about a day. Real furniture makers clamp a glue-up overnight before it leaves the shop.</p>
+        <div class="dialog-actions"><button class="btn-brass" id="glue-instead" data-space>Glue &amp; clamp it instead (+$${glueGain})</button><button class="btn-wood btn-sm" id="glue-skip">Wrap it now, no bonus</button></div>`);
+      document.getElementById("glue-instead").onclick = () => finish(true);
+      document.getElementById("glue-skip").onclick = () => { game.logEvent("glue_skipped", { pid: job.id }); finish(false); };
+    };
   }
 
   return {

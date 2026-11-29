@@ -1219,6 +1219,21 @@ ACM.Game = (function () {
       <div class="dialog-actions"><button class="btn-wood" data-act="job-drop-yes" data-pid="${escapeHtml(pid)}">Drop it, lose the wood</button><button class="btn-brass" data-act="job-drop-no">Keep working on it</button></div>`);
   }
 
+  /* Repeat orders. Each delivery of the same commission in the last REPEAT_DAYS game days takes 25% off the
+     next one (fading out as the days pass), never below 40%, so an old favourite always pays something and
+     demand comes back. Saves from before this (no delivery days) count as fully recovered. */
+  const REPEAT_DAYS = 6, REPEAT_STEP = 0.25, REPEAT_FLOOR = 0.4;
+  function repeatInfo(p) {
+    if (!p || p.design || p.heritage) return { factor: 1, eff: 0, recover: 0, built: 0 };
+    const days = (state.events || []).filter((e) => e && e.t === "deliver" && e.pid === p.id).map((e) => e.d || 0);
+    const eff = days.reduce((a, d) => a + Math.max(0, 1 - (state.dayCount - d) / REPEAT_DAYS), 0);
+    const factor = Math.max(REPEAT_FLOOR, 1 - REPEAT_STEP * eff);
+    const recover = days.length ? Math.max(0, Math.ceil(REPEAT_DAYS - (state.dayCount - Math.max(...days)))) : 0;
+    return { factor, eff, recover, built: state.completedProjectIds.filter((id) => id === p.id).length };
+  }
+  const payFor = (p) => Math.max(1, Math.round(p.basePay * repeatInfo(p).factor));
+  const payNote = (p) => { const r = repeatInfo(p); return r.factor < 1 ? `$${payFor(p)} <span class="item-meta">(repeat order, ${Math.round(r.factor * 100)}% · full pay again in ${r.recover} day${r.recover === 1 ? "" : "s"})</span>` : `$${p.basePay}`; };
+
   function openTownBoard() {
     const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
     const mine = state.accepted.map(projectById).filter(Boolean);
@@ -1229,7 +1244,7 @@ ACM.Game = (function () {
       return `<div class="item-card ${isActive ? "owned job-slot" : ""}">
         <div>
           <div class="item-title">${p.title}</div>
-          <div class="item-meta">Client: ${p.client} | Pays: <strong>$${doneCount && !p.design ? Math.max(1, Math.round(p.basePay * Math.max(0.1, Math.pow(0.5, doneCount)))) + " (repeat order)" : p.basePay}</strong> | +${p.starGain}★ | Tier ${p.tier}</div>
+          <div class="item-meta">Client: ${p.client} | Pays: <strong>${payNote(p)}</strong> | +${p.starGain}★ | Tier ${p.tier}</div>
           <p class="item-meta" style="margin-top:4px;">${p.desc}</p>
           <p class="item-meta" style="margin-top:4px;"><strong>Stock:</strong> ${p.lumberReq.units} units${p.lumberReq.preferredId ? ` · <strong>Best wood:</strong> ${(lumberDef(p.lumberReq.preferredId) || {}).name || ""}` : ` (${p.lumberReq.allowedIds.map((id) => (lumberDef(id) || {}).name || id).join(" / ")})`}</p>
           ${ACM.Sheet ? `<div style="margin-top:4px;">${ACM.Sheet.button(p.id)}</div>` : ""}
@@ -1255,6 +1270,7 @@ ACM.Game = (function () {
       <div class="card-grid">${mine.map((p) => card(p, true)).join("") || "<p class='item-meta'>None right now.</p>"}</div>
       <div class="tut-box" style="margin-top:12px;"><strong>Looking for work?</strong> New commissions come from your neighbours: chat with them and they'll tell you what they need.
         ${(() => { const w = whoHasWork(); return w.length ? ` Right now, <strong>${w.map((n) => escapeHtml(n.name)).join(", ")}</strong> could use your help.` : " Nobody needs anything at your level right now. A higher rating unlocks bigger jobs."; })()}</div>
+      ${ACM.OddJobs ? ACM.OddJobs.boardHtml() : ""}
     `);
   }
 
@@ -1285,10 +1301,10 @@ ACM.Game = (function () {
   /* Friendship grows a little each day: at most 100 points (one heart) per neighbour per game day,
      however many chats and gifts. Lost points (a disliked gift) always count. */
   const DAILY_FRIEND_CAP = 100;
-  function addFriend(id, pts) {
+  function addFriend(id, pts, opts) {
     const r = relOf(id);
     const before = ACM.NPC_HELPERS.heartsFor(r.pts);
-    if (pts > 0) {
+    if (pts > 0 && !(opts && opts.bonus)) {             // a one-off bonus skips the daily friendship cap
       if (!r.today || r.today.d !== state.dayCount) r.today = { d: state.dayCount, n: 0, told: false };
       const room = Math.max(0, DAILY_FRIEND_CAP - r.today.n);
       if (pts > room) {
@@ -1483,14 +1499,15 @@ ACM.Game = (function () {
     } else if (view === "jobs") {
       const jobs = npcJobs(npc);
       body += `<h3 style="margin-top:10px;">${escapeHtml(npc.name)} could use some help</h3><div class="dialog-actions" style="flex-direction:column;align-items:stretch;">` +
-        (jobs.length ? jobs.map((p) => `<div class="item-card"><div class="item-title">${p.title}</div><div class="item-meta">Pays $${p.basePay} · +${p.starGain}★</div><p class="item-meta">${p.desc}</p><button class="btn-brass btn-sm" data-act="job-accept-npc" data-pid="${p.id}" data-npc="${id}">Accept commission</button></div>`).join("") : "<span class='item-meta'>Nothing right now. Check back as your rating grows.</span>") +
+        (jobs.length ? jobs.map((p) => `<div class="item-card"><div class="item-title">${p.title}</div><div class="item-meta">Pays ${payNote(p)} · +${p.starGain}★</div><p class="item-meta">${p.desc}</p><button class="btn-brass btn-sm" data-act="job-accept-npc" data-pid="${p.id}" data-npc="${id}">Accept commission</button></div>`).join("") : "<span class='item-meta'>Nothing right now. Check back as your rating grows.</span>") +
         `</div><div class="dialog-actions"><button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">Back</button></div>`;
     } else {
       const open = businessOpen(id);
       const meal = open ? MEALS[id] : null;
       const jobs = npcJobs(npc);
-      const ho = handOverButtons(id);
+      const ho = handOverButtons(id), odd = ACM.OddJobs ? ACM.OddJobs.npcButtons(id) : "";
       if (ho) body += `<div class="dialog-actions" style="flex-wrap:wrap;">${ho}</div>`;
+      if (odd) body += `<div class="dialog-actions" style="flex-wrap:wrap;">${odd}</div>`;
       body += `<div class="dialog-actions">
         <button class="btn-green btn-sm" data-act="chat" data-npc="${id}"${ho ? "" : " data-space"}>${r.talkDay === state.dayCount ? "Chat again" : "Chat (+friendship)"}</button>
         <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="gift">Give a gift</button>
@@ -2195,6 +2212,15 @@ ACM.Game = (function () {
         playTone(680, 0.25);
         updateHUD();
         toast(`Built Stage ${nextSpec.stage}: ${nextSpec.name}! (+0.15★)`, "good");
+        // walls and a roof: no more nights on Dr. Alverez's couch, and she couldn't be happier about it
+        if (houseBuilt() && !state.couchFreed) {
+          state.couchFreed = true;
+          logEvent("couch_freed", {});
+          setTimeout(() => {
+            toast(`Dr. Alverez: "My couch is mine again! Congratulations on the house. Come by the schoolhouse any time." (+2♥)`, "good");
+            addFriend("alverez", 200, { bonus: true });
+          }, 1400);
+        }
         ACM.CloudSync.saveToCloud(state);
         openHomesteadModal();
       };
@@ -2272,8 +2298,7 @@ ACM.Game = (function () {
     const prog = { lumberAssigned: prod.lumber, mistakes: prod.mistakes };
     const homeMultiplier = (state.homeStage || 0) >= 5 ? 1.15 : 1.0;
     // repeat orders of the same commission pay less (so the board can't be farmed); designs and heritage pieces have their own rules
-    const repeats = state.completedProjectIds.filter((id) => id === job.id).length;
-    const repeatF = job.design || job.heritage ? 1 : Math.max(0.1, Math.pow(0.5, repeats));
+    const repeatF = repeatInfo(job).factor;
     // the wood chosen: the client's favourite earns a bonus, a poor choice costs pay and reputation (and they say why)
     const fit = ACM.woodFit && prog.lumberAssigned ? ACM.woodFit(job, prog.lumberAssigned) : { level: "ok" };
     const woodPay = fit.level === "poor" ? 0.6 : 1, woodStar = fit.level === "poor" ? 0.4 : 1;
@@ -2281,7 +2306,7 @@ ACM.Game = (function () {
     const netPay = Math.max(1, Math.round(job.basePay * Q.pay * (1 + fx.payBonus) * homeMultiplier * repeatF * woodPay * bonus.mult));
     const preferredBonus = fit.level === "best" ? 0.15 : 0;
     // reputation from easy or repeated work shrinks, so stars can't be farmed on one small job
-    const prevBuilds = state.completedProjectIds.filter((id) => id === job.id).length;
+    const prevBuilds = repeatInfo(job).eff >= 0.5 ? 1 : 0;              // reputation from a recent repeat is smaller
     const outgrown = state.stars - job.tier >= 1 ? 0.3 : state.stars - job.tier >= 0.5 ? 0.65 : 1;
     const freshness = job.heritage ? 1 : outgrown * (prevBuilds ? 0.5 : 1);
     const starDelta = Math.max(0.02, (job.starGain + preferredBonus) * Q.star * fx.starMult * homeMultiplier * freshness * woodStar);
@@ -2777,6 +2802,7 @@ ACM.Game = (function () {
       else if (act === "provisions") openProvisions();
       else if (act === "provisions-sell") { openProvisions(); const h = document.getElementById("cafe-sell"); if (h) h.scrollIntoView({ block: "start" }); }
       else if (act === "sell-food") sellFood(el.dataset.id, Number(el.dataset.n) || 1);
+      else if (act === "odd-do" && ACM.OddJobs) ACM.OddJobs.doJob(el.dataset.id);
       else if (act === "buy-food") { const f = ACM.FOODS[el.dataset.id]; if (state.cash < f.price) toast("Not enough cash.", "bad"); else { state.cash -= f.price; addFood(el.dataset.id, 1); if (ACM.Audio) ACM.Audio.sfx("coin"); updateHUD(); openProvisions(`Bought ${f.name}.`); } }
       else if (act === "csv") downloadCsv();
       else if (act === "handover") { closeModal(); handOver(el.dataset.prod); }
@@ -3022,6 +3048,15 @@ ACM.Game = (function () {
     mission,
     projectById,
     updateObjectiveNow: () => updateObjective(),
+    /** switch which accepted commission is on the bench (progress on the others is kept) */
+    switchJob(pid) {
+      if (!state.accepted.includes(pid) || state.activeProjectId === pid) return false;
+      switchActive(pid);
+      logEvent("job_switch", { pid, from: "bench" });
+      updateHUD(); updateObjective();
+      if (ACM.Sheet) ACM.Sheet.refresh();
+      return true;
+    },
     stripTags,
     testAuto() {                       // used by the hidden teacher panel: finish whatever the next task is
       const out = [];
