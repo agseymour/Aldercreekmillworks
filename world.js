@@ -131,6 +131,25 @@ ACM.World = (function () {
     return true;
   }
 
+  /* where the player stands, for the save file. Inside a building this is the spot just outside its door,
+     since a reload always starts outdoors. */
+  function getSavePos() {
+    const p = scene && scene.ret ? scene.ret : player;
+    return { x: Math.round(p.x), y: Math.round(p.y), facing: scene ? "down" : player.facing };
+  }
+  /* put the player back where they were saved; falls back to the usual start spot if that place is no longer
+     standable (a tree grew there, a machine was moved, the map changed) */
+  function restorePos(state, pos) {
+    if (!pos || typeof pos.x !== "number" || typeof pos.y !== "number") return false;
+    if (scene) { scene = null; fade = 0; }
+    if (state) refreshDynamic(state);
+    if (pos.x < 0 || pos.y < 0 || pos.x >= WORLD_W || pos.y >= WORLD_H || !canStand(pos.x, pos.y)) return false;
+    player.x = pos.x; player.y = pos.y;
+    if (pos.facing) player.facing = pos.facing;
+    cancelWalk();
+    return true;
+  }
+
   function exitBuilding() {
     if (!scene) return;
     player.x = scene.ret.x; player.y = scene.ret.y; player.facing = "down";
@@ -1468,6 +1487,8 @@ ACM.World = (function () {
     getFrontTile: frontTile,
     isBlockedTile: blockedTile,
     setViewWidth,
+    getSavePos,
+    restorePos,
     viewSize: () => ({ w: VIEW_W, h: VIEW_H }),
     // helpers used by main.js + the automated tests
     debug: {

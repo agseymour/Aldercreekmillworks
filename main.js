@@ -2435,6 +2435,7 @@ ACM.Game = (function () {
           }
           if (result && result.state) {
             migrateLoadedState(result.state);
+            if (ACM.World && ACM.World.restorePos) ACM.World.restorePos(state, state.pos);
             toast(`Welcome back to ${state.shopName}!`, "good");
             if (result.newerLocal) ACM.CloudSync.saveToCloud(state);   // this device had progress the cloud never got: send it up
           } else {
