@@ -2,13 +2,15 @@ window.ACM = window.ACM || {};
 
 /**
  * Food. Foraged food is perishable (shelf = days it keeps). Provisions bought from Clara keep forever.
+ * sell: what Clara pays at the cafe for a fresh foraged item (half on its last day before spoiling).
  */
+ACM.CAFE_BUYS_PER_DAY = 12;     // how many foraged items Clara buys each day
 ACM.FOODS = {
-  blueberry:  { name: "Wild Blueberries",   energy: 12, shelf: 2, icon: "🫐" },
-  raspberry:  { name: "Wild Raspberries",   energy: 10, shelf: 2, icon: "🍓" },
-  cranberry:  { name: "Bog Cranberries",    energy: 14, shelf: 3, icon: "🍒" },
-  morel:      { name: "Morel Mushrooms",    energy: 20, shelf: 3, icon: "🍄" },
-  chanterelle:{ name: "Chanterelles",       energy: 22, shelf: 3, icon: "🍄" },
+  blueberry:  { name: "Wild Blueberries",   energy: 12, shelf: 2, icon: "🫐", sell: 3 },
+  raspberry:  { name: "Wild Raspberries",   energy: 10, shelf: 2, icon: "🍓", sell: 3 },
+  cranberry:  { name: "Bog Cranberries",    energy: 14, shelf: 3, icon: "🍒", sell: 4 },
+  morel:      { name: "Morel Mushrooms",    energy: 20, shelf: 3, icon: "🍄", sell: 7 },
+  chanterelle:{ name: "Chanterelles",       energy: 22, shelf: 3, icon: "🍄", sell: 8 },
   hardtack:   { name: "Hardtack Biscuits",  energy: 15, shelf: null, price: 4,  icon: "🍪" },
   oatcakes:   { name: "Oatcakes",           energy: 20, shelf: null, price: 5,  icon: "🥠" },
   maple_fudge:{ name: "Maple Fudge",        energy: 18, shelf: null, price: 6,  icon: "🍫" },
