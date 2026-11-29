@@ -290,17 +290,16 @@ ACM.ArtBuildings = (function () {
     R(c, "rgba(0,0,0,0.22)", x, y + 15, width, 3);
   }
 
+  // lettering is the pixel font (ACM.PixelFont): whole pixels, so it stays crisp when the art is scaled up
   function drawSign(c, text, cx, y) {
-    c.font = 'bold 8px "Trebuchet MS", Verdana, sans-serif';
-    const tw = Math.ceil(c.measureText(text).width);
-    const bw = tw + 10;
+    cx = Math.round(cx);
+    const tw = ACM.PixelFont.width(text);
+    const bw = tw + 10 + ((tw + 10) % 2);
     R(c, "#2a1a0e", cx - bw / 2 - 1, y - 1, bw + 2, 13);
     R(c, "#6b4a2c", cx - bw / 2, y, bw, 11);
     R(c, "#7e5a37", cx - bw / 2, y, bw, 1);
-    c.fillStyle = "#f6e7bf";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(text, cx, y + 6);
+    R(c, "#4e3420", cx - bw / 2, y + 10, bw, 1);
+    ACM.PixelFont.draw(c, text, cx, y + 2, { align: "center", color: "#f6e7bf", shadow: "#2a1a0e" });
     R(c, "#2a1a0e", cx - bw / 2 + 5, y - 4, 1, 4);
     R(c, "#2a1a0e", cx + bw / 2 - 6, y - 4, 1, 4);
   }
@@ -346,11 +345,7 @@ ACM.ArtBuildings = (function () {
         R(c, shade(trim, 0.1), doorCx + dx - 7, roofH + 15, 14, 3);
         R(c, shade(trim, 0.1), doorCx + dx - 7, h - 11, 14, 3);
       });
-      c.font = 'bold 9px "Trebuchet MS", Verdana, sans-serif';
-      c.fillStyle = "#4a4030";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText("TOWN HALL", doorCx, roofH + 9);
+      ACM.PixelFont.draw(c, "TOWN HALL", doorCx, roofH + 6, { align: "center", color: "#4a4030", shadow: "rgba(255,255,255,0.35)" });
     } else if (b.sign && !opts.noSign) {
       drawSign(c, b.sign, doorCx, roofH + 4);
     }
