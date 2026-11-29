@@ -430,8 +430,12 @@ ACM.World = (function () {
       if (phase !== n.phase) {
         n.phase = phase;
         n.mode = "idle"; n.legs = []; n.inside = false; n.timer = 120 + Math.floor(Math.random() * 200);
-        if (phase === "night") { n.hidden = true; n.path = []; }
-        else if (n.hidden) placeNpc(n, n.posts[phase]);
+        if (phase === "night") {
+          // head home to the shop (or house) and go inside for the night; nobody can stop them for a chat on the way
+          const home = n.posts.day, path = !n.hidden && home ? findPath(n.tx, n.ty, home.tx, home.ty) : null;
+          if (path && path.length) { n.path = path; n.goingHome = true; } else { n.hidden = true; n.path = []; n.goingHome = false; }
+        }
+        else if (n.hidden) { n.goingHome = false; placeNpc(n, n.posts[phase]); }
         else {
           const p = n.posts[phase];
           const path = findPath(n.tx, n.ty, p.tx, p.ty);
@@ -439,7 +443,17 @@ ACM.World = (function () {
         }
       }
       n.walking = false;
-      if (phase === "night") { n.mode = "idle"; n.inside = false; return; }
+      if (phase === "night") {
+        n.mode = "idle"; n.inside = false;
+        if (n.goingHome) {
+          if (!n.path.length) { n.goingHome = false; n.hidden = true; return; }
+          const wp = n.path[0], gx = wp.tx * T + 16, gy = wp.ty * T + 24;
+          const dx = gx - n.px, dy = gy - n.py, d = Math.hypot(dx, dy), sp = 1.3;
+          if (d <= sp) { n.px = gx; n.py = gy; n.tx = wp.tx; n.ty = wp.ty; n.path.shift(); }
+          else { n.px += (dx / d) * sp; n.py += (dy / d) * sp; n.walking = true; n.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up"; }
+        }
+        return;
+      }
       const wi = ACM.INTERIORS ? Object.values(ACM.INTERIORS).find((d) => d.owner === n.id) : null;
       const open = !!(wi && shopOpen(wi, state.timeMin));
       const base = n.posts[phase] || n.posts.day;
@@ -778,7 +792,7 @@ ACM.World = (function () {
       hover.tx = tx; hover.ty = ty; hover.active = true;
 
       const npcList = scene ? (scene.npc ? [scene.npc] : []) : npcs;
-      const nc = npcList.find((n) => !n.hidden && Math.abs(p.x - n.px) < 17 && p.y > n.py - 46 && p.y < n.py + 8);
+      const nc = npcList.find((n) => !n.hidden && !n.goingHome && Math.abs(p.x - n.px) < 17 && p.y > n.py - 46 && p.y < n.py + 8);
       if (nc) {
         const id = "npc:" + nc.id;
         const rng = scene ? 90 : NPC_RANGE + 12;
@@ -1000,7 +1014,7 @@ ACM.World = (function () {
       if (d < STATION_RANGE && score < minScore) { minScore = score; nearest = s; }
     });
     (scene ? (scene.npc ? [scene.npc] : []) : npcs).forEach((n) => {
-      if (n.hidden) return;
+      if (n.hidden || n.goingHome) return;
       const d = Math.hypot(player.x - n.px, player.y - n.py);
       if (d < (scene ? 84 : NPC_RANGE) && d - 14 < minScore) {
         minScore = d - 14;
@@ -1143,7 +1157,7 @@ ACM.World = (function () {
         const n = e.n;
         const fr = n.walking ? Math.floor(tick / 8) % 4 : 0;
         ACM.ArtSprites.drawCharacter(ctx, n.px, n.py - 18, n.def.appearance, 1.3, fr, n.face, n.def.gear || {});
-        const b = handlers.npcBubble && handlers.npcBubble(n.id);
+        const b = !n.goingHome && handlers.npcBubble && handlers.npcBubble(n.id);
         if (b) AW.drawNpcBubble(ctx, n.px, n.py - 52, tick, b);
         // evening chatter in the square: neighbours take turns talking (little puffs beside their heads)
         if (n.phase === "evening" && !n.walking && AW.drawChatPuff) {

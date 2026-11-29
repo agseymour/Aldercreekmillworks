@@ -171,9 +171,9 @@ ACM.NPCS = [
 ACM.NPC_HELPERS = {
   // 'day' 7:30-18:00, 'evening' 18:00-21:30, otherwise at home (hidden, windows lit)
   phaseAt(minutes) {
-    // businesses close at 5 PM; from then until 9:30 PM the neighbours gather in the town square
+    // businesses close at 5 PM; the neighbours gather in the town square until 8 PM, then go home for the night
     if (minutes >= 450 && minutes < 1020) return "day";
-    if (minutes >= 1020 && minutes < 1290) return "evening";
+    if (minutes >= 1020 && minutes < 1200) return "evening";
     return "night";
   },
   heartsFor(points) {
