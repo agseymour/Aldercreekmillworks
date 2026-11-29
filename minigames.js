@@ -230,7 +230,6 @@ ACM.Minigames = (function () {
         <div class="tape-controls">
           <button class="btn-wood btn-sm" id="tape-minus-big">- 1/4"</button>
           <button class="btn-wood btn-sm" id="tape-minus">- 1/${job.precisionDenom}"</button>
-          <span class="badge badge-wood" id="tape-readout" style="font-size:1rem;">${ACM.ArtDiagrams.formatFraction(currentVal, job.precisionDenom)}</span>
           <button class="btn-wood btn-sm" id="tape-plus">+ 1/${job.precisionDenom}"</button>
           <button class="btn-wood btn-sm" id="tape-plus-big">+ 1/4"</button>
         </div>
@@ -241,11 +240,9 @@ ACM.Minigames = (function () {
 
       game.openModal("Fractional Tape Measure Layout", sheetBtn(job) + html);
       const canvas = document.getElementById("tape-canvas");
-      const readout = document.getElementById("tape-readout");
-
+      // no number readout: students read the marker against the tape's own ticks, like on a real tape
       const redraw = () => {
         ACM.ArtDiagrams.drawTapeMeasure(canvas, currentVal, job.precisionDenom);
-        readout.textContent = ACM.ArtDiagrams.formatFraction(currentVal, job.precisionDenom);
       };
       redraw();
 
