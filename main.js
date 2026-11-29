@@ -1285,10 +1285,10 @@ ACM.Game = (function () {
   /* Friendship grows a little each day: at most 100 points (one heart) per neighbour per game day,
      however many chats and gifts. Lost points (a disliked gift) always count. */
   const DAILY_FRIEND_CAP = 100;
-  function addFriend(id, pts) {
+  function addFriend(id, pts, opts) {
     const r = relOf(id);
     const before = ACM.NPC_HELPERS.heartsFor(r.pts);
-    if (pts > 0) {
+    if (pts > 0 && !(opts && opts.bonus)) {             // a one-off bonus skips the daily friendship cap
       if (!r.today || r.today.d !== state.dayCount) r.today = { d: state.dayCount, n: 0, told: false };
       const room = Math.max(0, DAILY_FRIEND_CAP - r.today.n);
       if (pts > room) {
@@ -2195,6 +2195,15 @@ ACM.Game = (function () {
         playTone(680, 0.25);
         updateHUD();
         toast(`Built Stage ${nextSpec.stage}: ${nextSpec.name}! (+0.15★)`, "good");
+        // walls and a roof: no more nights on Dr. Alverez's couch, and she couldn't be happier about it
+        if (houseBuilt() && !state.couchFreed) {
+          state.couchFreed = true;
+          logEvent("couch_freed", {});
+          setTimeout(() => {
+            toast(`Dr. Alverez: "My couch is mine again! Congratulations on the house. Come by the schoolhouse any time." (+2♥)`, "good");
+            addFriend("alverez", 200, { bonus: true });
+          }, 1400);
+        }
         ACM.CloudSync.saveToCloud(state);
         openHomesteadModal();
       };

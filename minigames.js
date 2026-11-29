@@ -591,14 +591,36 @@ ACM.Minigames = (function () {
       </div>
     `;
 
+    const canClamp = !!(prog.fastened && ACM.Daily && ACM.Daily.canClamp(job));
+    const glueGain = Math.max(1, Math.round((job.basePay || 0) * 0.1));
     if (prog.fastened) {
-      const canClamp = ACM.Daily && ACM.Daily.canClamp(job), busy = ACM.Daily && !job.heritage && !job.boat && !canClamp;
-      html += `
+      const busy = ACM.Daily && !job.heritage && !job.boat && !canClamp, when = ACM.Daily ? ACM.Daily.nextClassDayName() : "tomorrow";
+      html += canClamp ? `
+        <h3 style="margin-top:14px;">How will you finish it?</h3>
+        <div class="glue-choice">
+          <div class="item-card glue-opt">
+            <div class="item-title">🧴 Glue &amp; clamp overnight <span class="tag" style="background:#bbf7d0;">recommended</span></div>
+            <ul class="glue-list">
+              <li class="good">✔ Glue reaches full strength: tight, clean joints</li>
+              <li class="good">✔ <strong>+10% pay</strong> (about <strong>+$${glueGain}</strong> on this job)</li>
+              <li>⏳ Ready ${when}: unclamp it at this table, then deliver</li>
+              <li class="bad">⚠ Leave it 3+ class days and the clamps dent the wood (sanding, no bonus)</li>
+            </ul>
+            <button class="btn-brass" id="btn-clamp-job">Glue &amp; clamp it · ${game.fabricateEnergy(job)}⚡</button>
+          </div>
+          <div class="item-card glue-opt">
+            <div class="item-title">📦 Wrap it now, no glue-up</div>
+            <ul class="glue-list">
+              <li class="good">✔ Deliver it today</li>
+              <li class="bad">✘ Fasteners only: the joints are weaker without cured glue</li>
+              <li class="bad">✘ <strong>No +10% bonus</strong> (you miss about $${glueGain})</li>
+            </ul>
+            <button class="btn-wood" id="btn-deliver-job">Finish &amp; wrap now · ${game.fabricateEnergy(job)}⚡</button>
+          </div>
+        </div>` : `
         <div style="margin-top:16px; text-align:center;">
           <button class="btn-green btn-lg" id="btn-deliver-job">Finish & Wrap the Project · ${game.fabricateEnergy(job)}⚡ (then take it to ${job.client})</button>
-          ${canClamp ? `<div style="margin-top:8px;"><button class="btn-brass" id="btn-clamp-job">Glue & clamp it overnight · ${game.fabricateEnergy(job)}⚡</button>
-            <p class="item-meta">Glue cures best overnight. Take it out of the clamps ${ACM.Daily.nextClassDayName()} (or the class day after) for <strong>+10% pay</strong>. Leave it longer and the clamps dent the wood.</p></div>`
-            : busy ? `<p class="item-meta" style="margin-top:6px;">Your clamps are holding another glue-up. Free them up to glue this one overnight.</p>` : ""}
+          ${busy ? `<p class="item-meta" style="margin-top:6px;">Your clamps are holding another glue-up, so this one can't be glued overnight (no +10% bonus). Unclamp the other piece first if you'd like the bonus on this one too.</p>` : ""}
         </div>
       `;
     }
@@ -674,7 +696,18 @@ ACM.Minigames = (function () {
         if (ACM.ShopFX && job) ACM.ShopFX.fabricate(job, () => game.completeActiveProject({ clamp }));
         else game.completeActiveProject({ clamp });
     };
-    if (deliverBtn) deliverBtn.onclick = () => finish(false);
+    // skipping an available glue-up asks first, so the missed bonus is a choice, not an accident
+    if (deliverBtn) deliverBtn.onclick = () => {
+      if (!canClamp) return finish(false);
+      game.openModal("Skip the glue-up?", `<p>Wrapping the <strong>${job.title}</strong> now means the joints are held by fasteners alone.</p>
+        <div class="item-card" style="margin:8px 0;"><ul class="glue-list">
+          <li class="bad">✘ You give up the <strong>+10% pay</strong> (about <strong>$${glueGain}</strong>) for a properly cured glue-up</li>
+          <li class="good">✔ You can deliver it today instead of waiting for the glue to set</li></ul></div>
+        <p class="item-meta">Glue reaches full strength in about a day. Real furniture makers clamp a glue-up overnight before it leaves the shop.</p>
+        <div class="dialog-actions"><button class="btn-brass" id="glue-instead" data-space>Glue &amp; clamp it instead (+$${glueGain})</button><button class="btn-wood btn-sm" id="glue-skip">Wrap it now, no bonus</button></div>`);
+      document.getElementById("glue-instead").onclick = () => finish(true);
+      document.getElementById("glue-skip").onclick = () => { game.logEvent("glue_skipped", { pid: job.id }); finish(false); };
+    };
   }
 
   return {

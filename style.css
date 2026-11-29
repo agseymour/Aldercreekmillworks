@@ -1109,3 +1109,12 @@ body.fs #game-canvas { max-width: none; }
 .job-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 10px; padding: 8px 10px; background: #fff7e6; border: 2px solid #d49b35; border-radius: 8px; }
 .job-bar-sw { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .job-bar-st { display: block; font-size: 0.72rem; font-weight: normal; opacity: 0.85; }
+
+/* ---- finishing choice at the Assembly Table: glue & clamp vs wrap now ---- */
+.glue-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; text-align: left; }
+.glue-opt { display: flex; flex-direction: column; gap: 6px; }
+.glue-opt button { margin-top: auto; align-self: flex-start; }
+.glue-list { margin: 2px 0 4px 18px; padding: 0; font-size: 0.92rem; }
+.glue-list li { margin: 2px 0; }
+.glue-list .good { color: #166534; }
+.glue-list .bad { color: #9a3412; }
