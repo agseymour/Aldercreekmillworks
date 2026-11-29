@@ -39,6 +39,9 @@ ACM.Story = (function () {
     return null;
   }
 
+  // Nell's little portrait beside the chapter heading
+  const ghostImg = (size) => { const src = ACM.ArtWorld && ACM.ArtWorld.ghostThumbnail ? ACM.ArtWorld.ghostThumbnail() : ""; return src ? `<img src="${src}" alt="Nell, a friendly ghost" width="${size}" height="${Math.round(size * 7 / 6)}" style="image-rendering:pixelated;border-radius:6px;border:2px solid #6b4a2c;flex:none;margin-right:10px;">` : ""; };
+
   function dialogue(lines) { return lines.map((l) => `<p style="margin-top:8px;${/^\(/.test(l) ? "font-style:italic;color:#6b5a45;" : ""}">${esc(l)}</p>`).join(""); }
 
   function openHouse(game) {
@@ -53,7 +56,7 @@ ACM.Story = (function () {
     const intro = (ready(game, ch) || accepted) ? dialogue(ch.intro) : `<p style="margin-top:8px;">The iron gate creaks open an inch. Behind it, the burned house stands in the light. ${s.stage === 0 ? "A hum drifts from the kitchen and fades." : "You feel Nell listening."}</p><p class="item-meta" style="margin-top:8px;">${esc(ch.hint)}</p>`;
     const done = s.stage > 0 ? `<p class="item-meta">Pieces restored: <strong>${s.stage}/5</strong></p>` : "";
     game.openModal(`The Old Family House: ${ch.title}`, `
-      <div class="npc-banner" style="background:#fff2e0;"><div><strong>Chapter ${ch.k} of 5: ${esc(ch.piece)}</strong>${done}</div></div>
+      <div class="npc-banner" style="background:#fff2e0;display:flex;align-items:center;justify-content:flex-start;">${ghostImg(64)}<div style="text-align:left;"><strong>Chapter ${ch.k} of 5: ${esc(ch.piece)}</strong>${done}</div></div>
       ${intro}
       <div class="item-card" style="margin-top:10px;"><div class="item-title">Before Nell can ask this of you</div><ul style="margin-left:6px;">${list}</ul></div>
       <div class="dialog-actions">${pend ? game.handOverButtons("gate") : accepted ? `<span class="tag" style="background:#bbf7d0;">Accepted: find it in your commissions</span>` : ready(game, ch) ? `<button class="btn-brass" id="st-accept">Take on "${esc(ch.piece)}"</button>` : ""}<button class="btn-wood btn-sm" data-act="close">Leave</button></div>`);
@@ -71,11 +74,11 @@ ACM.Story = (function () {
     game.state.stars = Math.min(5, game.state.stars + 0.05);
     game.updateHUD();
     if (ch.k < 5) {
-      game.openModal(`${ch.title} restored`, `${dialogue(ch.done)}<p class="item-meta" style="margin-top:10px;">Pieces restored: <strong>${s.stage}/5</strong>. Visit the gate again when you are ready for the next.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Continue</button></div>`);
+      game.openModal(`${ch.title} restored`, `<div style="display:flex;align-items:center;">${ghostImg(64)}<strong>Chapter ${ch.k} of 5 complete</strong></div>${dialogue(ch.done)}<p class="item-meta" style="margin-top:10px;">Pieces restored: <strong>${s.stage}/5</strong>. Visit the gate again when you are ready for the next.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Continue</button></div>`);
     } else {
       game.state.legacyTitle = "Keeper of the Family Kitchen";
       game.state.stars = Math.min(5, game.state.stars + 0.1);
-      game.openModal("The Kitchen Is Home Again", `${dialogue(ACM.STORY_ENDING)}<p class="item-meta" style="margin-top:10px;">The old house is now open to you. Nell's kettle gives you a cup of tea once a day, enough for a fresh start.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Thank you, Nell</button></div>`);
+      game.openModal("The Kitchen Is Home Again", `<div style="display:flex;align-items:center;">${ghostImg(64)}<strong>Chapter 5 of 5 complete</strong></div>${dialogue(ACM.STORY_ENDING)}<p class="item-meta" style="margin-top:10px;">The old house is now open to you. Nell's kettle gives you a cup of tea once a day, enough for a fresh start.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Thank you, Nell</button></div>`);
     }
     if (ACM.Audio) ACM.Audio.sfx("heart");
   }

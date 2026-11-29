@@ -2,7 +2,7 @@ window.ACM = window.ACM || {};
 
 /**
  * ACM.Measure: tape-reading and squaring easter eggs scattered through Blomidon.
- * tape  -> read a drawn tape measure at the end of the object (fractions get finer as your rating grows)
+ * tape  -> read a drawn tape measure at the end of the object and pick the right reading of four (always a fraction)
  * square-> judge a corner: gap against a framing square, or equal / unequal diagonals
  * First success on a spot: +reputation and hearts with the villager nearby. After that a spot only pays a small tip once per day.
  */
@@ -40,26 +40,27 @@ ACM.Measure = (function () {
       c.fillStyle = "#1c1c1c"; c.fillRect(Math.round(x), 64, 1.5, len);
       if (s % 16 === 0) c.fillText(String(s / 16), x, 112);
     }
-    // the sliding marker: grab it (or click the tape) and line it up with the end of the board
+    if (M == null) return;
     const mx = X(M);
     c.strokeStyle = "#c0392b"; c.lineWidth = 3; c.beginPath(); c.moveTo(mx, 6); c.lineTo(mx, 126); c.stroke();
     c.fillStyle = "#c0392b"; c.beginPath(); c.moveTo(mx - 8, 4); c.lineTo(mx + 8, 4); c.lineTo(mx, 18); c.closePath(); c.fill();
     c.fillRect(mx - 9, 120, 18, 8);
   }
-  /** pointer x (in canvas pixels) -> sixteenths, snapped to 1/8" */
-  function tapeFromX(cv, L, px) {
-    const ppi = (cv.width - 40) / TAPE.span, w0 = tapeW0(L);
-    const s16 = ((px - TAPE.x0) / ppi + w0) * 16;
-    return Math.max(w0 * 16 + 2, Math.min((w0 + TAPE.span) * 16 - 2, Math.round(s16 / 2) * 2));
-  }
-
+  /* The board ends at a fraction of an inch (never a whole inch). Four readings to choose from, all fractions:
+     the right one plus the usual mistakes (a tick off either way, or the right fraction on the wrong inch). */
   function tapeChallenge(part) {
-    const L = Math.round(part.v * 8) * 2;                        // sixteenths, always a multiple of 1/8"
-    let M = L + (Math.random() < 0.5 ? -1 : 1) * (3 + rnd(5)) * 2;
-    const w0 = tapeW0(L);
-    M = Math.max(w0 * 16 + 2, Math.min((w0 + TAPE.span) * 16 - 2, M));
-    if (M === L) M += 6;
-    return { L, M, answer: L, part };
+    let L = Math.round(part.v * 8) * 2;                          // sixteenths, a multiple of 1/8"
+    if (L % 16 === 0) L += Math.random() < 0.5 ? 6 : 10;         // 3/8" or 5/8" past the inch
+    const w0 = tapeW0(L), lo = w0 * 16 + 1, hi = (w0 + TAPE.span) * 16 - 1;
+    const ok = (v) => v >= lo && v <= hi && v % 16 !== 0;
+    const pool = [2, -2, 4, -4, 16, -16, 6, -6, 8, -8, 12, -12].map((d) => L + d).filter(ok);
+    const opts = [L];
+    while (opts.length < 4 && pool.length) {
+      const v = pool.splice(rnd(Math.min(pool.length, 6)), 1)[0];
+      if (!opts.includes(v)) opts.push(v);
+    }
+    for (let i = opts.length - 1; i > 0; i--) { const j = rnd(i + 1); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+    return { L, opts, answer: L, part };
   }
 
   function drawCorner(cv, deg, deviate) {
@@ -133,10 +134,9 @@ ACM.Measure = (function () {
       const parts = m.parts && m.parts.length ? m.parts : [{ n: "length", v: 36 }];
       const part = parts[(rec.visits || 0) % parts.length];           // a new part of the object each day you come back
       ch = tapeChallenge(part);
-      body = `<p class="item-meta">Hook your tape on the <strong>${label}</strong> and measure its <strong>${esc(part.n)}</strong>. Slide the red marker (drag it, or click the tape) to the end of the board. It snaps to 1/8 inch.</p>
-        <div class="diagram-box"><canvas id="ms-cv" width="640" height="130" style="max-width:100%;width:100%;cursor:ew-resize;touch-action:none"></canvas></div>
-        <p style="text-align:center;margin:4px 0;">Reading: <strong id="ms-read" style="font-size:1.15rem"></strong></p>
-        <div class="dialog-actions" style="justify-content:center"><button class="btn-wood btn-sm" id="ms-l">◀ 1/8"</button><button class="btn-wood btn-sm" id="ms-r">1/8" ▶</button><button class="btn-brass" id="ms-ok" data-space>Record this measurement</button></div>`;
+      body = `<p class="item-meta">You hook your tape on the <strong>${label}</strong> and measure its <strong>${esc(part.n)}</strong>. Read the tape where the wood ends. What is the measurement?</p>
+        <div class="diagram-box"><canvas id="ms-cv" width="640" height="130" style="max-width:100%;width:100%"></canvas></div>
+        <div class="quiz-options">${ch.opts.map((v) => `<button class="quiz-opt-btn" data-v="${v}">${fmt(v)}</button>`).join("")}</div>`;
     } else {
       ch = squareChallenge(m);
       body = ch.style === "gap"
@@ -150,20 +150,9 @@ ACM.Measure = (function () {
     _last = ch;
     game.openModal(m.kind === "tape" ? "Tape Measure" : "Framing Square", `${body}<div id="ms-fb" style="margin-top:8px;"></div>`);
     const cv = document.getElementById("ms-cv");
-    let M = ch.M;
     if (m.kind === "tape") {
-      const read = document.getElementById("ms-read");
-      const redraw = () => { drawTape(cv, ch.L, M); read.textContent = fmt(M); };
-      redraw();
-      const px = (e) => (e.clientX - cv.getBoundingClientRect().left) * (cv.width / cv.getBoundingClientRect().width);
-      let drag = false;
-      cv.addEventListener("pointerdown", (e) => { drag = true; try { cv.setPointerCapture(e.pointerId); } catch (_) {} M = tapeFromX(cv, ch.L, px(e)); redraw(); });
-      cv.addEventListener("pointermove", (e) => { if (drag) { M = tapeFromX(cv, ch.L, px(e)); redraw(); } });
-      cv.addEventListener("pointerup", () => { drag = false; });
-      cv.addEventListener("pointercancel", () => { drag = false; });
-      document.getElementById("ms-l").onclick = () => { M = Math.max(tapeW0(ch.L) * 16 + 2, M - 2); redraw(); };
-      document.getElementById("ms-r").onclick = () => { M = Math.min((tapeW0(ch.L) + TAPE.span) * 16 - 2, M + 2); redraw(); };
-      document.getElementById("ms-ok").onclick = () => finish(M === ch.answer, M);
+      drawTape(cv, ch.L, null);
+      document.querySelectorAll("#modal-body .quiz-opt-btn").forEach((b) => (b.onclick = () => finish(Number(b.dataset.v) === ch.answer, Number(b.dataset.v))));
     } else {
       if (ch.style === "gap") drawCornerGap(cv, ch.deg);
       else drawDiag(cv, ch.w, ch.h, ch.d1, ch.d2);
@@ -171,7 +160,15 @@ ACM.Measure = (function () {
     }
 
     function finish(ok, picked) {
-      document.querySelectorAll("#modal-body .quiz-opt-btn, #ms-ok, #ms-l, #ms-r").forEach((x) => (x.disabled = true));
+      document.querySelectorAll("#modal-body .quiz-opt-btn").forEach((x) => (x.disabled = true));
+      if (m.kind === "tape") {                                       // show where the wood really ends, and mark the buttons
+        drawTape(cv, ch.L, ch.L);
+        document.querySelectorAll("#modal-body .quiz-opt-btn").forEach((x) => {
+          const v = Number(x.dataset.v);
+          if (v === ch.answer) x.style.cssText += ";background:#bbf7d0;border-color:#15803d;font-weight:bold;";
+          else if (v === picked) x.style.cssText += ";background:#fecaca;border-color:#b91c1c;";
+        });
+      }
       game.spendWork(6, 1);
       rec.n++; rec.visits = (rec.visits || 0) + 1;
       const first = ok && !rec.ok, today = S.dayCount;
@@ -190,7 +187,7 @@ ACM.Measure = (function () {
         } else { S.cash += 3; msg = `<p style="color:#15803d;font-weight:bold;">Correct. A passer-by tips you $3 for the demonstration.</p>`; }
         if (ACM.Audio) ACM.Audio.sfx("heart");
       } else {
-        const right = m.kind === "tape" ? `You marked <strong>${fmt(picked)}</strong>, but the end of the ${esc(ch.part.n)} sits at <strong>${fmt(ch.answer)}</strong>. Find the nearest inch number first, then count the ticks: half-inch is the longest tick after the inch, quarter next, then eighths.`
+        const right = m.kind === "tape" ? `You picked <strong>${fmt(picked)}</strong>, but the end of the ${esc(ch.part.n)} sits at <strong>${fmt(ch.answer)}</strong>. Find the nearest inch number first, then count the ticks past it: the half-inch tick is the longest, quarters next, then eighths, and the shortest are sixteenths.`
           : ch.style === "gap" ? `That corner is <strong>${ch.answer === 0 ? "square" : ch.answer < 0 ? "too tight (under 90°)" : "too open (over 90°)"}</strong>. Look at where light shows between the square and the board.`
           : `The diagonals are ${fmt(ch.d1)} and ${fmt(ch.d2)}: the frame is <strong>${ch.answer ? "racked" : "square"}</strong>. Equal diagonals mean square.`;
         msg = `<p style="color:#b91c1c;font-weight:bold;">Not quite.</p><p class="item-meta">${right}</p><p class="item-meta">No penalty. You can measure it again tomorrow${m.kind === "tape" && m.parts && m.parts.length > 1 ? ", and there's another part of it to measure" : ""}.</p>`;
