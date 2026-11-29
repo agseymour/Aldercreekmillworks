@@ -710,6 +710,7 @@ ACM.Game = (function () {
   function takeFood(id) {
     const l = state.pantry[id];
     if (!l || !l.length) return false;
+    l.sort((a, b) => a.d - b.d);                       // oldest picking first: it spoils soonest
     l[0].n--;
     if (l[0].n <= 0) l.shift();
     return true;
@@ -742,10 +743,11 @@ ACM.Game = (function () {
     return true;
   }
   function quickEat() {
-    // eat what would spoil soonest, otherwise the smallest snack
+    // eat whatever spoils soonest (counted from each picking); food that keeps forever comes last; ties go to the smaller snack
     const have = Object.keys(state.pantry).filter((id) => foodCount(id) > 0 && ACM.FOODS[id]);
     if (!have.length) { toast("Your pack has no food. Forage berries and mushrooms, or buy provisions at Clara's.", "bad"); return; }
-    have.sort((a, b) => (ACM.FOODS[a].shelf == null) - (ACM.FOODS[b].shelf == null) || ACM.FOODS[a].energy - ACM.FOODS[b].energy);
+    const daysLeft = (id) => { const f = ACM.FOODS[id]; if (f.shelf == null) return Infinity; return Math.min(...state.pantry[id].filter((b) => b.n > 0).map((b) => f.shelf - (state.dayCount - b.d))); };
+    have.sort((a, b) => daysLeft(a) - daysLeft(b) || ACM.FOODS[a].energy - ACM.FOODS[b].energy);
     eatFood(have[0]);
   }
   function harvestForage(i) {
