@@ -773,12 +773,50 @@ ACM.Game = (function () {
       return `<tr><td>${f.icon} <strong>${f.name}</strong> <span class="item-meta">+${f.energy}⚡ · never spoils</span></td><td>You have ${foodCount(id)}</td><td><button class="btn-brass btn-sm" data-act="buy-food" data-id="${id}">Buy ($${f.price})</button></td></tr>`;
     }).join("");
     const hot = MEALS.clara;
-    openModal("Harbor Café Counter", `
+    // foraged food Clara will buy: fresh pays full price, food on its last day pays half (sold oldest first)
+    const forage = Object.keys(state.pantry || {}).filter((id) => ACM.FOODS[id] && ACM.FOODS[id].sell && foodCount(id) > 0);
+    const left = cafeBuysLeft();
+    const sellRows = forage.map((id) => {
+      const f = ACM.FOODS[id], n = foodCount(id), q = Math.min(n, left), first = cafeSaleValue(id, 1), all = cafeSaleValue(id, q);
+      return `<tr><td>${f.icon} <strong>${f.name}</strong> × ${n}<br><span class="item-meta">${escapeHtml(spoilNote(id))}</span></td>
+        <td><button class="btn-brass btn-sm" data-act="sell-food" data-id="${id}" data-n="1" ${left ? "" : "disabled"}>Sell 1 ($${first})</button>
+        ${q > 1 ? `<button class="btn-brass btn-sm" data-act="sell-food" data-id="${id}" data-n="${q}">Sell ${q === n ? "all " : ""}${q} ($${all})</button>` : ""}</td></tr>`;
+    }).join("");
+    openModal("Harbor Café Counter", walletBar() + `
       ${note ? `<p class="tag" style="background:#bbf7d0;margin-bottom:8px;">${escapeHtml(note)}</p>` : ""}
       <div class="tut-box"><strong>Clara:</strong> "A hot meal is best, but folks who work out in the bush take provisions. They keep in your pack and won't spoil. Eat one any time with the <strong>F</strong> key or from your Inventory."</div>
       <p><button class="btn-green btn-sm" data-act="meal" data-npc="clara">${hot.name} here, hot ($${hot.cost}, +${Math.round(hot.energy * perkFx().mealMult)}⚡)</button>
       <button class="btn-wood btn-sm" data-act="npc" data-npc="clara" data-view="">Chat with Clara</button></p>
-      <h3>Provisions to carry</h3><table class="shop-table"><tbody>${rows}</tbody></table>`);
+      <h3>Provisions to carry</h3><table class="shop-table"><tbody>${rows}</tbody></table>
+      <h3 style="margin-top:14px;" id="cafe-sell">Sell your foraging</h3>
+      <p class="item-meta">Clara: "Fresh berries and wild mushrooms go straight into my muffins and chowder. I'll pay full price for fresh picks, half for anything on its last day." ${left ? `She'll buy ${left} more today.` : "<strong>She has all she needs today. Come back tomorrow.</strong>"}</p>
+      ${sellRows ? `<table class="shop-table"><tbody>${sellRows}</tbody></table>` : `<p class="item-meta">You have no berries or mushrooms to sell. Forage in the woods (press E on a bush or mushroom patch).</p>`}`);
+  }
+  function cafeBuysLeft() {
+    if (!state.cafeBuys || state.cafeBuys.day !== state.dayCount) state.cafeBuys = { day: state.dayCount, n: 0 };
+    return Math.max(0, ACM.CAFE_BUYS_PER_DAY - state.cafeBuys.n);
+  }
+  /* what Clara pays for the next n of this food, oldest picking first: full price fresh, half on its last day */
+  function cafeSaleValue(id, n) {
+    const f = ACM.FOODS[id], batches = ((state.pantry || {})[id] || []).filter((b) => b.n > 0).slice().sort((a, b) => a.d - b.d);
+    let total = 0;
+    for (const b of batches) for (let k = 0; k < b.n && n > 0; k++, n--) total += f.shelf - (state.dayCount - b.d) <= 1 ? Math.max(1, Math.round(f.sell / 2)) : f.sell;
+    return total;
+  }
+  function sellFood(id, n) {
+    const f = ACM.FOODS[id];
+    if (!f || !f.sell) return;
+    n = Math.min(n, foodCount(id), cafeBuysLeft());
+    if (n <= 0) { toast("Clara: 'I've got all the berries and mushrooms I can use today. Come back tomorrow!'", ""); return; }
+    const pay = cafeSaleValue(id, n);
+    for (let k = 0; k < n; k++) takeFood(id);
+    state.cash += pay;
+    state.cafeBuys.n += n;
+    if (ACM.Audio) ACM.Audio.sfx("coin");
+    logEvent("sell_food", { id, n, val: pay });
+    updateHUD();
+    openProvisions(`Sold ${n} ${f.name} to Clara for $${pay}.`);
+    const h = document.getElementById("cafe-sell"); if (h) h.scrollIntoView({ block: "start" });
   }
   function openForestReport() {
     const M = ACM.Map;
@@ -1454,7 +1492,7 @@ ACM.Game = (function () {
         <button class="btn-green btn-sm" data-act="chat" data-npc="${id}"${ho ? "" : " data-space"}>${r.talkDay === state.dayCount ? "Chat again" : "Chat (+friendship)"}</button>
         <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="gift">Give a gift</button>
         ${jobs.length ? `<button class="btn-brass btn-sm" data-act="npc" data-npc="${id}" data-view="jobs">Ask about work (${jobs.length})</button>` : ""}
-        ${id === "clara" && open ? `<button class="btn-brass btn-sm" data-act="provisions">Pantry food that keeps</button>` : ""}
+        ${id === "clara" && open ? `<button class="btn-brass btn-sm" data-act="provisions">Pantry food that keeps</button><button class="btn-brass btn-sm" data-act="provisions-sell">Sell her berries &amp; mushrooms</button>` : ""}
         ${meal ? `<button class="btn-green btn-sm" data-act="meal" data-npc="${id}">${meal.name} ($${meal.cost}, +${meal.energy}⚡)</button>` : ""}
         ${id === "seymour" && open ? `<button class="btn-wood btn-sm" data-act="shop-tools">Browse tools</button>` : ""}
         ${id === "routledge" && open ? `<button class="btn-wood btn-sm" data-act="shop-mill">Buy lumber & saplings</button><button class="btn-wood btn-sm" data-act="shop-mill-svc">Milling service</button><button class="btn-wood btn-sm" data-act="shop-mill-sell">Sell wood</button>` : ""}
@@ -2734,6 +2772,8 @@ ACM.Game = (function () {
       else if (act === "controls") openControls();
       else if (act === "inv-hold") { equipOrUse(Number(el.dataset.i)); }
       else if (act === "provisions") openProvisions();
+      else if (act === "provisions-sell") { openProvisions(); const h = document.getElementById("cafe-sell"); if (h) h.scrollIntoView({ block: "start" }); }
+      else if (act === "sell-food") sellFood(el.dataset.id, Number(el.dataset.n) || 1);
       else if (act === "buy-food") { const f = ACM.FOODS[el.dataset.id]; if (state.cash < f.price) toast("Not enough cash.", "bad"); else { state.cash -= f.price; addFood(el.dataset.id, 1); if (ACM.Audio) ACM.Audio.sfx("coin"); updateHUD(); openProvisions(`Bought ${f.name}.`); } }
       else if (act === "csv") downloadCsv();
       else if (act === "handover") { closeModal(); handOver(el.dataset.prod); }

@@ -666,26 +666,69 @@ ACM.ArtWorld = (function () {
   }
 
   /* ------------------------------------------------------------------ minimap */
-  function getMini(season) {
-    if (miniCache[season]) return miniCache[season];
-    const p = PAL[season] || PAL.Spring;
-    const cv = mk(W, H);
-    const c = cv.getContext("2d");
-    const col = {};
-    col[TYPE.GRASS] = shade(p.grass, -0.08);
-    col[TYPE.PATH] = p.path;
-    col[TYPE.WATER] = p.water;
-    col[TYPE.SAND] = p.sand;
-    col[TYPE.BRIDGE] = "#8a5d37";
-    col[TYPE.COBBLE] = p.cobble;
-    col[TYPE.FLOOR] = "#a9784a";
-    col[TYPE.SCORCH] = "#3b342e";
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) R(c, col[M.tiles[y * W + x]], x, y, 1, 1);
-    M.natureTrees.forEach((t) => R(c, season === "Winter" ? "#c9d9e4" : shade(p.grass, -0.35), t.tx, t.ty, 1, 1));
-    M.buildings.forEach((b) => R(c, b.kind === "legacy" ? "#3b2a20" : b.wall || "#9a7a5a", b.x, b.y, b.w, b.h));
-    M.wallsFor({}).forEach((w) => R(c, "#4d321d", w.tx, w.ty, 1, 1));
-    R(c, "#a9784a", 11, 6, 10, 11);
-    miniCache[season] = cv;
+  /* The minimap, 2 pixels per tile: two-tone grass, shallows and deep water, plank bridges, roofed buildings
+     with a door, fences, lamps and the natural forest as little canopies. The workshop and homestead follow
+     what's been built (z = workshop zones, hs = homestead stage). Moving things are drawn on top each frame. */
+  const MS = 2;
+  function getMini(season, z, hs) {
+    z = z || {}; hs = hs || 0;
+    const key = season + "|" + (z.west ? "W" : "-") + (z.east ? "E" : "-") + "|" + hs;
+    if (miniCache[key]) return miniCache[key];
+    const p = PAL[season] || PAL.Spring, winter = season === "Winter";
+    const cv = mk(W * MS, H * MS), c = cv.getContext("2d");
+    const px = (x, y, col) => R(c, col, x, y, 1, 1);
+    const isW = (tx, ty) => { const t = M.inb(tx, ty) ? M.tiles[ty * W + tx] : TYPE.WATER; return t === TYPE.WATER; };
+    const g0 = shade(p.grass, -0.06), g1 = shade(p.grass, -0.14), gl = shade(p.grass, 0.04);
+    for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+      const t = M.tiles[ty * W + tx], x = tx * MS, y = ty * MS;
+      if (t === TYPE.GRASS) {
+        const h = hash(tx, ty, 900);
+        R(c, h > 0.5 ? g0 : g1, x, y, MS, MS); if (h > 0.86) px(x, y, gl);
+      } else if (t === TYPE.WATER) {
+        const shore = isW(tx - 1, ty) && isW(tx + 1, ty) && isW(tx, ty - 1) && isW(tx, ty + 1);
+        R(c, shore ? shade(p.water, -0.08) : shade(p.water, 0.18), x, y, MS, MS);
+        if (!shore) px(x + (hash(tx, ty, 901) > 0.5 ? 1 : 0), y, winter ? "#eef4f8" : shade(p.water, 0.4));
+      } else if (t === TYPE.BRIDGE) { R(c, "#8a5d37", x, y, MS, MS); px(x, y, "#b07a4a"); }
+      else if (t === TYPE.PATH) { R(c, p.path, x, y, MS, MS); if (hash(tx, ty, 902) > 0.8) px(x + 1, y + 1, shade(p.path, -0.12)); }
+      else if (t === TYPE.SAND) R(c, p.sand, x, y, MS, MS);
+      else if (t === TYPE.COBBLE) { R(c, p.cobble, x, y, MS, MS); px(x, y, shade(p.cobble, 0.12)); }
+      else if (t === TYPE.SCORCH) R(c, "#3b342e", x, y, MS, MS);
+      else R(c, "#a9784a", x, y, MS, MS);
+    }
+    // the natural forest: a dark canopy with a lit pixel at the top left
+    const can = winter ? "#c9d9e4" : shade(p.grass, -0.38), lit = winter ? "#eef4f8" : shade(p.grass, -0.18);
+    M.natureTrees.forEach((t) => { R(c, can, t.tx * MS, t.ty * MS, MS, MS); px(t.tx * MS, t.ty * MS, lit); });
+    // fences, lamps and log piles
+    M.props.forEach((pr) => {
+      const x = pr.tx * MS, y = pr.ty * MS;
+      if (pr.kind === "fence") R(c, "#6b4a2a", x, y + 1, MS, 1);
+      else if (pr.kind === "lamp") px(x, y, "#ffd86a");
+      else if (pr.kind === "logpile") R(c, "#8a5a30", x, y, MS, MS);
+    });
+    // buildings: roof over the top, wall at the front, a dark outline and a lit door
+    const bld = (b, roof, wall, door) => {
+      const x = b.x * MS, y = b.y * MS, w = b.w * MS, h = b.h * MS, front = Math.max(2, Math.round(h * 0.35));
+      R(c, "#1e140c", x - 1, y - 1, w + 2, h + 2);
+      R(c, roof, x, y, w, h - front); R(c, shade(roof, 0.18), x, y, w, 1);
+      R(c, wall, x, y + h - front, w, front);
+      if (door != null) R(c, "#f2d79a", door * MS, y + h - 2, MS, 2);
+    };
+    M.buildings.forEach((b) => {
+      if (b.kind === "legacy") { bld(b, "#2a1d16", "#4a3626", null); px(b.x * MS + 4, b.y * MS + 3, "#e85d3a"); return; }
+      bld(b, b.roof || "#5a3a22", b.wall || "#9a7a5a", b.doorX);
+    });
+    if (hs >= 1 && M.home) {
+      const h = M.home;
+      if (hs >= 3) bld(h, "#7a3a2a", "#c9955a", h.doorX);
+      else { R(c, "#8a8f98", h.x * MS, h.y * MS, h.w * MS, h.h * MS); if (hs >= 2) for (let k = 0; k < h.w * MS; k += 3) R(c, "#c9955a", h.x * MS + k, h.y * MS, 1, h.h * MS); }
+    }
+    // the workshop as built: floor inside, walls around, bare lots for bays not yet added
+    const bMin = z.west ? 4 : 10, bMax = z.east ? 27 : 21;
+    R(c, "#8b7352", 4 * MS, 4 * MS, 24 * MS, 14 * MS);
+    R(c, "#c9955a", (bMin + 1) * MS, 6 * MS, (bMax - bMin - 1) * MS, 11 * MS);
+    M.wallsFor(z).forEach((w) => R(c, "#4d321d", w.tx * MS, w.ty * MS, MS, MS));
+    R(c, "#f2d79a", 15 * MS, 17 * MS, 2 * MS, 1);                           // the door
+    miniCache[key] = cv;
     return cv;
   }
 
@@ -1544,15 +1587,31 @@ ACM.ArtWorld = (function () {
     goals.forEach((g) => drawGoalArrow(ctx, g, cam, VIEW_W, VIEW_H, player));
 
     // minimap
-    const mw = 144, mh = 96, mx = VIEW_W - mw - 10, my = 10;
+    const mw = W * MS, mh = H * MS, mx = VIEW_W - mw - 10, my = 10;
     ctx.fillStyle = "rgba(24, 15, 9, 0.88)";
     ctx.fillRect(mx - 3, my - 3, mw + 6, mh + 6);
     ctx.strokeStyle = "#d49b35";
     ctx.lineWidth = 2;
     ctx.strokeRect(mx - 3, my - 3, mw + 6, mh + 6);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(getMini(state.season || "Spring"), mx, my, mw, mh);
+    ctx.drawImage(getMini(state.season || "Spring", ACM.Workshop ? ACM.Workshop.zones(state) : null, state.homeStage || 0), mx, my, mw, mh);
     const sx = mw / (W * T), sy = mh / (H * T);
+    // things that change: your planted trees, the neighbours out and about, and the part of the map on screen
+    (state.trees || []).forEach((t) => {
+      if (!t || typeof t.tx !== "number") return;
+      ctx.fillStyle = (t.stage || 0) >= 2 ? "#2f6a2a" : "#7ab85a";            // grown trees dark, saplings light
+      ctx.fillRect(mx + t.tx * MS, my + t.ty * MS, MS, MS);
+    });
+    if (ACM.World && ACM.World.getNpcs) ACM.World.getNpcs().forEach((n) => {
+      if (n.hidden || !n.def) return;
+      ctx.fillStyle = "#1a120c"; ctx.fillRect(Math.round(mx + n.px * sx - 2), Math.round(my + n.py * sy - 2), 4, 4);
+      ctx.fillStyle = (n.def.appearance && n.def.appearance.shirt) || "#e2d4b4"; ctx.fillRect(Math.round(mx + n.px * sx - 1), Math.round(my + n.py * sy - 1), 2, 2);
+    });
+    if (cam && cam.wz) {
+      const vx = mx + (cam.x / cam.wz) * sx, vy = my + (cam.y / cam.wz) * sy, vw = (VIEW_W / cam.wz) * sx, vh = (VIEW_H / cam.wz) * sy;
+      ctx.strokeStyle = "rgba(255,248,220,0.55)"; ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(vx) + 0.5, Math.round(vy) + 0.5, Math.round(vw), Math.round(vh));
+    }
     stations.forEach((s) => {
       if (s.measure) return;
       ctx.fillStyle = s.id === "legacy_house" ? "#e85d3a" : "#fff3b8";
@@ -1617,7 +1676,10 @@ ACM.ArtWorld = (function () {
   function drawLighting(ctx, state, camX, camY, vw, vh, lights, panes) {
     const sky = skyAt(state.timeMin, state.weather);
     if (sky.a < 0.015) return sky;
-    if (!lightCanvas) lightCanvas = mk(vw, vh);
+    // (re)made whenever the view changes size: the view widens with the window, and a layer kept at the old
+    // size left a hard edge where the dusk/dawn/rain tint stopped
+    const lw = Math.ceil(vw), lh = Math.ceil(vh);
+    if (!lightCanvas || lightCanvas.width !== lw || lightCanvas.height !== lh) lightCanvas = mk(lw, lh);
     const o = lightCanvas.getContext("2d");
     o.globalCompositeOperation = "source-over";
     o.clearRect(0, 0, vw, vh);
