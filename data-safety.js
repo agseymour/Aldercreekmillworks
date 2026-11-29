@@ -50,3 +50,18 @@ ACM.SAFETY = [
     q: [["Should you unplug the lathe before making adjustments to it?", Y], ["Should you ask the teacher for permission before starting the lathe?", Y], ["Is it safe to rotate the workpiece by hand before turning on the lathe?", Y], ["Is it safe to operate the wood lathe when under the influence of drugs or alcohol?", N], ["Should you remove the tool rest to sand your project?", Y], ["Is it safe to adjust the tool rest while the lathe is running?", N], ["Is it safe to ensure loose clothing, hair, and hoodie strings are tied back and tucked in when using the lathe?", Y], ["Is it safe to distract others while they are using the lathe?", N], ["Is it a hazard to start the project on the lathe at a high speed?", Y], ["Is it best to wear a face shield when you are operating the lathe?", Y]] }
 ];
 })();
+
+/* Permit icon as HTML: the machine's own pixel-art tool icon (Orientation gets the safety glasses), so each
+   permit shows its real machine instead of a generic emoji. Falls back to the emoji if the icon art isn't loaded. */
+(function () {
+  const urls = {};
+  ACM.permitIconKey = (t) => (t.need && t.need[0] ? "tool:" + t.need[0] : "tool:safety_glasses");
+  ACM.permitIcon = function (t, px) {
+    px = px || 20;
+    const key = ACM.permitIconKey(t);
+    if (!urls[key] && ACM.Icons && ACM.Icons.get) { try { urls[key] = ACM.Icons.get(key).toDataURL(); } catch (e) { /* fall back to emoji */ } }
+    return urls[key]
+      ? `<img class="permit-ico" src="${urls[key]}" alt="" width="${px}" height="${px}" style="width:${px}px;height:${px}px;image-rendering:pixelated;vertical-align:middle;">`
+      : t.icon;
+  };
+})();

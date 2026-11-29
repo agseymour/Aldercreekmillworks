@@ -46,7 +46,7 @@ ACM.Safety = (function () {
       const lock = Math.max(0, Math.ceil((r.lockUntil - now) / 1000));
       const uses = t.need.length ? t.need.map((id) => (ACM.TOOLS.find((x) => x.id === id) || {}).name).filter(Boolean).join(", ") : "";
       const status = r.passed ? `<span style="color:#15803d;font-weight:bold;">✔ Permit earned</span> (best ${r.best}%)` : lock > 0 ? `<span style="color:#b91c1c;">Retry in ${lock}s</span>` : r.att ? `Tries: ${r.att} · best ${r.best}%` : "Not taken yet";
-      return `<div class="item-card"><div class="item-title">${t.icon} ${esc(t.name)}</div>
+      return `<div class="item-card"><div class="item-title">${ACM.permitIcon(t, 24)} ${esc(t.name)}</div>
         <p class="item-meta">${t.q.length} questions · ${status}${uses ? `<br>Unlocks in-game: ${esc(uses)}` : ""}</p>
         <div class="dialog-actions">${r.passed
           ? `<button class="btn-brass btn-sm" data-sf-review="${t.id}">Review</button>${r.best < 100 ? `<button class="btn-wood btn-sm" data-sf="${t.id}">Retake for 100%</button>` : ""}`
@@ -65,7 +65,7 @@ ACM.Safety = (function () {
     const t = byId(id), r = rec(game, id); if (!t) return;
     const rows = t.q.map((q, i) => `<div class="sfr-row"><canvas class="sfr-art" data-q="${i}"></canvas><div><p class="sfr-q">${i + 1}. ${esc(q[0])}</p>
       <span class="sfr-ans ${q[1] ? "yes" : "no"}">${q[1] ? "✓ Yes" : "✗ No"}</span>${q[2] && !ACM.SAFETY_GRADE_UNCONFIRMED ? ' <span class="item-meta">(your teacher will confirm this one)</span>' : ""}</div></div>`).join("");
-    game.openModal(`${t.icon} ${t.name}: Review`, `
+    game.openModal(`${t.name}: Review`, `
       <div class="sfr-head">${badgeHtml(id, true, 64)}<div><div class="item-title">${esc(t.name)} permit</div>
         <p class="item-meta">Best score ${r.best}% · ${r.att} attempt${r.att === 1 ? "" : "s"}${t.need.length ? " · Unlocks: " + esc(t.need.map((n) => ((ACM.TOOLS || []).find((x) => x.id === n) || { name: n }).name).join(", ")) : ""}</p></div></div>
       <div class="item-card" style="margin:8px 0;"><div class="item-title">Remember</div><ul style="margin-left:18px;">${t.tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
@@ -97,7 +97,7 @@ ACM.Safety = (function () {
   }
   function badgeHtml(id, earned, size) {
     const t = byId(id), idx = ACM.SAFETY.indexOf(t);
-    return `<span class="badge-medal ${earned ? "earned" : "locked"}" style="width:${size}px;height:${Math.round(size * 1.25)}px"><canvas data-badge="${idx}" data-earned="${earned ? 1 : 0}"></canvas><span class="badge-ico" style="font-size:${Math.round(size * 0.34)}px">${earned ? t.icon : "?"}</span></span>`;
+    return `<span class="badge-medal ${earned ? "earned" : "locked"}" style="width:${size}px;height:${Math.round(size * 1.25)}px"><canvas data-badge="${idx}" data-earned="${earned ? 1 : 0}"></canvas><span class="badge-ico" style="font-size:${Math.round(size * 0.34)}px">${earned ? ACM.permitIcon(t, Math.round(size * 0.46)) : "?"}</span></span>`;
   }
   function drawBadges() { document.querySelectorAll("canvas[data-badge]").forEach((cv) => paintBadge(cv, Number(cv.dataset.badge), cv.dataset.earned === "1")); }
 
