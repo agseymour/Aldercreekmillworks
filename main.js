@@ -1789,10 +1789,15 @@ ACM.Game = (function () {
   function openInventoryModal(tab) {
     if (tab) invTab = tab;
     const items = reconcileSlots();
-    if (invTab === "stats") return openStatsTab();
+    if (invTab === "stats") invTab = "progress";             // the old Skills & stats tab now lives in Progress
+    if (invTab === "pause") return openPause();
     if (invTab === "badges") return openBadgesTab();
+    if (invTab === "friends") return openFriendsTab();
+    if (invTab === "projects") return openProjectsTab();
+    if (invTab === "home") return openHomeTab();
+    if (invTab === "progress") return openProgressTab();
     const rows = Math.ceil(state.slots.length / 12);
-    const tabs = `<div class="inv-tabs"><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>`;
+    const tabs = menuTabs("items");
     openModal(`${state.shopName}: Backpack`, `${tabs}<div class="inv-grid" id="inv-grid"></div><div class="inv-info" id="inv-info"></div>
       <p class="item-meta" style="margin-top:6px;">Arrow keys move the cursor · Enter picks up / puts down an item to rearrange · E equips a tool or eats one food item · the top row is your hotbar · Esc closes.</p>`);
     drawInvGrid(items);
@@ -1847,28 +1852,122 @@ ACM.Game = (function () {
 
   function openBadgesTab() {
     if (!ACM.Safety || !ACM.Safety.badgeCase) return openStatsTab();
-    openModal(`${state.shopName}: Safety badges`, `<div class="inv-tabs"><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>
+    openModal(`${state.shopName}: Safety badges`, `${menuTabs("badges")}
       ${ACM.Safety.badgeCase(ACM.Game)}`);
     ACM.Safety.bindBadgeCase(ACM.Game, () => openInventoryModal("badges"));
   }
 
-  function openStatsTab() {
-    const perks = Object.entries(ACM.PERKS).flatMap(([id, list]) => list.filter((p) => ACM.NPC_HELPERS.heartsFor((state.rel[id] || {}).pts) >= p.h).map((p) => `<li><strong>${p.name}</strong> (${npcById(id).name}): ${p.desc}</li>`)).join("");
-    openModal(`${state.shopName}: Skills & stats`, `
-      <div class="inv-tabs"><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>
-      <p><strong>Title:</strong> ${escapeHtml(state.legacyTitle)} | <strong>Certified:</strong> Tier ${state.certifiedTier}★ | <strong>Homestead:</strong> Stage ${state.homeStage || 0}/5</p>
-      <p><strong>Energy:</strong> ${Math.round(state.energy)}/${state.maxEnergy} | Rating ★ ${state.stars.toFixed(2)} | Cash $${Math.round(state.cash)}</p>
-      <p><strong>Layout level:</strong> ${(state.homeStage || 0) + 1}${(state.homeStage || 0) < 5 ? ` · practice toward the next homestead stage: 📏 ${Math.min(ACM.HOME_PRACTICE, (state.homePractice || {}).tape || 0)}/${ACM.HOME_PRACTICE} measurements, 📐 ${Math.min(ACM.HOME_PRACTICE, (state.homePractice || {}).square || 0)}/${ACM.HOME_PRACTICE} squaring checks` : " · master builder"}</p>
-      <h3 style="margin-top:10px;">Friendship rewards earned</h3>
+  // =====================================================================
+  //  THE MENU (Esc / I): one window with tabs. The game is paused while any window is open.
+  // =====================================================================
+  const MENU_TABS = [["pause", "🎮 Game"], ["items", "🎒 Backpack"], ["friends", "♥ Friends"], ["badges", "🏅 Badges"], ["projects", "🔨 Projects"], ["home", "🏡 Homestead"], ["progress", "📊 Progress"]];
+  function menuTabs(active) {
+    invTab = active;
+    return `<div class="inv-tabs menu-tabs" role="tablist">${MENU_TABS.map(([k, l]) => `<button class="${k === active ? "btn-brass active" : "btn-wood"} btn-sm" role="tab" data-act="inv-tab" data-tab="${k}">${l}</button>`).join("")}</div>`;
+  }
+  const bar = (f, col) => `<span class="pm-bar"><b style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%;${col ? "background:" + col : ""}"></b></span>`;
+  const heartsOf = (id) => ACM.NPC_HELPERS.heartsFor(((state.rel || {})[id] || {}).pts);
+  const commissionList = () => (ACM.PROJECTS || []).filter((p) => !p.design && !p.heritage);
+
+  /** the overall completion % and its parts (each part is 0..1, weights add to 100) */
+  function completion() {
+    const done = new Set(state.completedProjectIds || []);
+    const coms = commissionList(), npcs = ACM.NPCS || [];
+    const permits = ACM.SAFETY ? ACM.SAFETY.filter((t) => ((state.safety || {})[t.id] || {}).passed).length : 0;
+    const repairs = Object.keys(ACM.REPAIRS || {}), lessons = Object.values(((state.drafting || {}).lessons) || {}).filter((x) => x && x.done).length;
+    const parts = [
+      ["Commissions built (different ones)", 22, coms.length ? coms.filter((p) => done.has(p.id)).length / coms.length : 0, `${coms.filter((p) => done.has(p.id)).length}/${coms.length}`],
+      ["Safety permits", 14, ACM.SAFETY ? permits / ACM.SAFETY.length : 0, `${permits}/${ACM.SAFETY ? ACM.SAFETY.length : 0}`],
+      ["Certification tier", 10, ((state.certifiedTier || 1) - 1) / 4, `Tier ${state.certifiedTier || 1}/5`],
+      ["Homestead", 10, (state.homeStage || 0) / 5, `Stage ${state.homeStage || 0}/5`],
+      ["The family kitchen (story)", 10, (((state.story || {}).stage) || 0) / 5, `${((state.story || {}).stage) || 0}/5`],
+      ["Friendships", 10, npcs.length ? npcs.reduce((a, n) => a + heartsOf(n.id), 0) / (npcs.length * 10) : 0, `${npcs.reduce((a, n) => a + heartsOf(n.id), 0)}/${npcs.length * 10} ♥`],
+      ["Workshop bays", 6, (((state.workshop || {}).west ? 1 : 0) + ((state.workshop || {}).east ? 1 : 0)) / 2, `${((state.workshop || {}).west ? 1 : 0) + ((state.workshop || {}).east ? 1 : 0)}/2`],
+      ["Village repairs", 6, repairs.length ? repairs.filter((id) => done.has(id)).length / repairs.length : 0, `${repairs.filter((id) => done.has(id)).length}/${repairs.length}`],
+      ["Measuring spots found", 6, (ACM.MEASURE || []).length ? Math.min(1, Object.keys(state.measured || {}).length / ACM.MEASURE.length) : 0, `${Object.keys(state.measured || {}).length}/${(ACM.MEASURE || []).length}`],
+      ["Drafting lessons", 6, lessons / 4, `${lessons}/4`]
+    ];
+    const pct = Math.round(parts.reduce((a, [, w, f]) => a + w * Math.min(1, f), 0));
+    return { pct, parts };
+  }
+
+  function openFriendsTab() {
+    const rows = (ACM.NPCS || []).map((n) => {
+      const h = heartsOf(n.id), perks = (ACM.PERKS || {})[n.id] || [];
+      const next = perks.find((pk) => h < pk.h);
+      return `<div class="item-card pm-friend"><canvas class="pm-face" data-npc="${n.id}" width="32" height="40"></canvas><div style="flex:1;min-width:0">
+        <div class="item-title">${escapeHtml(n.name)} <span class="pm-hearts" title="${h}/10 hearts">${"♥".repeat(h)}<span>${"♥".repeat(10 - h)}</span></span></div>
+        <p class="item-meta">${escapeHtml(n.role || n.title || "")}</p>
+        ${perks.map((pk) => `<div class="pm-perk ${h >= pk.h ? "on" : ""}">${h >= pk.h ? "✓" : "🔒"} <strong>${escapeHtml(pk.name)}</strong> <span class="item-meta">(${pk.h}♥)</span><br><span class="item-meta">${escapeHtml(pk.desc)}</span></div>`).join("")}
+        ${next ? `<p class="item-meta" style="margin-top:4px">${next.h - h} more ♥ for <strong>${escapeHtml(next.name)}</strong>. Chat each day and bring gifts they like.</p>` : perks.length ? `<p class="item-meta" style="margin-top:4px;color:#15803d">Every reward earned. Best friends!</p>` : ""}
+      </div></div>`;
+    }).join("");
+    const earned = Object.entries(ACM.PERKS || {}).reduce((a, [id, list]) => a + list.filter((pk) => heartsOf(id) >= pk.h).length, 0);
+    const total = Object.values(ACM.PERKS || {}).reduce((a, l) => a + l.length, 0);
+    openModal(`${state.shopName}: Friends`, `${menuTabs("friends")}<p class="item-meta">Friendship rewards earned: <strong>${earned}/${total}</strong>. Hearts grow when you chat, give gifts they like and deliver their commissions.</p><div class="pm-friends">${rows}</div>`);
+    document.querySelectorAll("#modal-body canvas[data-npc]").forEach((cv) => {
+      const n = (ACM.NPCS || []).find((x) => x.id === cv.dataset.npc);
+      if (!n || !ACM.ArtSprites || !ACM.ArtSprites.sprite) return;
+      try { const sp = ACM.ArtSprites.sprite(n.appearance, 0, "down", n.gear || {}); const g = cv.getContext("2d"); cv.width = sp.cv.width; cv.height = sp.cv.height; g.imageSmoothingEnabled = false; g.drawImage(sp.cv, 0, 0); } catch (e) {}
+    });
+  }
+
+  function openProjectsTab() {
+    const done = state.completedProjectIds || [];
+    const best = {}, rank = { Excellent: 4, Good: 3, Fair: 2, Rough: 1 };
+    (state.events || []).forEach((e) => { if (e.t === "deliver" && e.pid && (!best[e.pid] || rank[e.quality] > rank[best[e.pid]])) best[e.pid] = e.quality; });
+    const coms = commissionList();
+    const tiers = [...new Set(coms.map((p) => p.tier))].sort((a, b) => a - b);
+    const card = (p) => {
+      const n = done.filter((id) => id === p.id).length;
+      return `<div class="pm-proj ${n ? "on" : ""}"><span class="pm-tick">${n ? "✓" : "·"}</span><span><strong>${escapeHtml(p.title)}</strong> <span class="item-meta">for ${escapeHtml(String(p.client || "").replace(/\s*\(.*\)\s*/, ""))}</span>${n ? `<br><span class="item-meta">Built ${n}× · best: ${best[p.id] || "—"}${ACM.REPAIRS && ACM.REPAIRS[p.id] ? " · village repair ✓" : ""}</span>` : ACM.REPAIRS && ACM.REPAIRS[p.id] ? `<br><span class="item-meta">Repairs something in the village</span>` : ""}</span></div>`;
+    };
+    const unique = coms.filter((p) => done.includes(p.id)).length;
+    const designs = (ACM.PROJECTS || []).filter((p) => p.design && done.includes(p.id)).length;
+    const q = { Excellent: 0, Good: 0, Fair: 0 };
+    (state.events || []).forEach((e) => { if (e.t === "deliver" && q[e.quality] != null) q[e.quality]++; });
+    openModal(`${state.shopName}: Projects`, `${menuTabs("projects")}
+      <p><strong>${unique}/${coms.length}</strong> different commissions completed ${bar(coms.length ? unique / coms.length : 0)} · <strong>${done.length}</strong> deliveries in all${designs ? ` · ${designs} of your own designs` : ""}</p>
+      <p class="item-meta">Quality so far: ${q.Excellent} Excellent · ${q.Good} Good · ${q.Fair} Fair${(state.products || []).length ? ` · <strong>${state.products.length} finished piece${state.products.length > 1 ? "s" : ""} waiting to be handed over</strong>` : ""}</p>
+      ${tiers.map((t) => { const list = coms.filter((p) => p.tier === t); const d = list.filter((p) => done.includes(p.id)).length; return `<h3 style="margin-top:10px">Tier ${t}★ <span class="item-meta">${d}/${list.length}</span></h3><div class="pm-projs">${list.map(card).join("")}</div>`; }).join("")}`);
+  }
+
+  function openHomeTab() {
+    const st = state.homeStage || 0, ws = state.workshop || {}, hp = state.homePractice || {};
+    const stages = (ACM.HOME_STAGES || []).map((h) => `<div class="pm-proj ${st >= h.stage ? "on" : ""}"><span class="pm-tick">${st >= h.stage ? "✓" : h.stage === st + 1 ? "→" : "·"}</span><span><strong>Stage ${h.stage}: ${escapeHtml(h.name)}</strong><br><span class="item-meta">${st >= h.stage ? "Built" : `$${h.cashCost} + ${h.lumberUnits} ${escapeHtml(((ACM.LUMBER || []).find((l) => l.id === h.lumberId) || { name: "lumber" }).name)}`}${h.stage === st + 1 ? ` · practice: 📏 ${Math.min(ACM.HOME_PRACTICE, hp.tape || 0)}/${ACM.HOME_PRACTICE} measurements, 📐 ${Math.min(ACM.HOME_PRACTICE, hp.square || 0)}/${ACM.HOME_PRACTICE} squaring checks` : ""}</span></span></div>`).join("");
+    const bays = (ACM.WORKSHOP_ADDITIONS || []).map((a) => { const b = ws[a.id], wip = ACM.Workshop && ACM.Workshop.building(state, a.id); return `<div class="pm-proj ${b ? "on" : ""}"><span class="pm-tick">${b ? "✓" : wip ? "🚧" : "·"}</span><span><strong>${escapeHtml(a.name)}</strong><br><span class="item-meta">${b ? "Built" : wip ? `Under construction, ready on Day ${ACM.Workshop.readyDay(state, a.id)}` : `$${a.cost} · needs ★ ${a.stars.toFixed(2)}`}</span></span></div>`; }).join("");
+    const story = ((state.story || {}).stage) || 0;
+    openModal(`${state.shopName}: Homestead`, `${menuTabs("home")}
+      <h3>Your house ${bar(st / 5, "#5cb85c")} <span class="item-meta">Stage ${st}/5</span></h3>
+      <p class="item-meta">${st >= 5 ? "Finished! Every commission earns +15% cash and reputation." : st >= 3 ? "Walls and roof are up: you sleep at home for free." : "Until it has walls and a roof (stage 3), you sleep on Dr. Alverez's couch for 5% of your cash."}</p>
+      <div class="pm-projs">${stages}</div>
+      <h3 style="margin-top:12px">Workshop ${bar(((ws.west ? 1 : 0) + (ws.east ? 1 : 0)) / 2, "#4a9bd6")}</h3><div class="pm-projs">${bays}</div>
+      <h3 style="margin-top:12px">The family kitchen ${bar(story / 5, "#d9892b")} <span class="item-meta">${story}/5 pieces restored</span></h3>
+      <p class="item-meta">${story >= 5 ? "The old kitchen is whole again." : (state.story || {}).met ? "Someone at the old house on the hill is waiting for the next piece." : "The old family house on the hill keeps its secrets... for now."}</p>`);
+  }
+
+  function openProgressTab() {
+    const c = completion(), st = state.stats || {};
+    const perks = Object.entries(ACM.PERKS || {}).flatMap(([id, list]) => list.filter((p) => heartsOf(id) >= p.h).map((p) => `<li><strong>${p.name}</strong> (${npcById(id).name}): ${p.desc}</li>`)).join("");
+    openModal(`${state.shopName}: Progress`, `${menuTabs("progress")}
+      <div class="pm-big"><div class="pm-ring" style="--p:${c.pct}"><span>${c.pct}%</span></div><div>
+        <div class="item-title">Overall game completion</div>
+        <p class="item-meta">${escapeHtml(state.legacyTitle)} · ★ ${state.stars.toFixed(2)} · Certified Tier ${state.certifiedTier}★ · $${Math.round(state.cash)} · ${state.season}, Day ${state.dayCount}</p></div></div>
+      <div class="pm-parts">${c.parts.map(([l, w, f, txt]) => `<div class="pm-part"><span>${l} <span class="item-meta">(${w}%)</span></span>${bar(f)}<span class="item-meta">${txt}</span></div>`).join("")}</div>
+      <h3 style="margin-top:12px">Stats</h3>
+      <p class="item-meta">Trees felled ${st.felled || 0} · planted ${st.planted || 0} · deliveries ${(state.completedProjectIds || []).length} · sent back to remake ${st.refused || 0} · safety incidents ${state.safetyIncidents || 0} · energy ${Math.round(state.energy)}/${state.maxEnergy}</p>
+      <h3 style="margin-top:10px">Friendship rewards in effect</h3>
       <ul style="margin-left:18px;margin-top:4px;">${perks || "<li>None yet. Chat and give gifts to earn hearts.</li>"}</ul>
       <div class="dialog-actions"><button class="btn-brass btn-sm" data-act="report">My progress report</button><button class="btn-wood btn-sm" data-act="howto">How it works</button></div>`);
   }
+  function openStatsTab() { openProgressTab(); }
 
   /** Esc: the whole game stops (clock, energy, the squirrel, walking) while this window is open. */
   function openPause() {
     const ms = mission();
-    openModal("⏸ Paused", `<p class="item-meta">The game is paused. Time, energy and everything else stand still until you resume.</p>
-      <div class="tut-box" style="margin:8px 0;"><strong>★ Current mission</strong><div style="margin-top:4px;">${ms ? ms.html : "Look around the village, take on a commission at the Town Hall board, or visit your neighbours."}</div></div>
+    const cp = completion();
+    openModal("⏸ Paused", `${menuTabs("pause")}<p class="item-meta">The game is paused. Time, energy and everything else stand still until you resume. <strong>Game completion: ${cp.pct}%</strong> ${bar(cp.pct / 100)}</p>
+      <div class="tut-box" style="margin:8px 0;"><strong>★ Current mission</strong><div style="margin-top:4px;">${ms ? ms.html : "Look around the village, take on a commission at the Town Hall board, or visit your neighbours."}${ACM.Daily ? ACM.Daily.choresLine() : ""}</div></div>
       <div class="dialog-actions" style="flex-wrap:wrap;gap:6px">
         <button class="btn-brass" id="ps-resume" data-space>Resume</button>
         <button class="btn-wood btn-sm" id="ps-phone">📱 Phone</button>

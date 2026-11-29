@@ -1081,3 +1081,26 @@ body.fs #game-canvas { max-width: none; }
 .dl-meter-wrap { text-align: center; }
 .dl-meter-wrap canvas { width: 100%; max-width: 480px; image-rendering: pixelated; cursor: crosshair; border: 2px solid #d49b35; border-radius: 6px; }
 @media (max-width: 600px) { .dl-news, .dl-clamp { flex-direction: column; align-items: flex-start; } }
+
+/* ---- the tabbed menu (Esc / I) ---- */
+.menu-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.pm-bar { display: inline-block; vertical-align: middle; width: 120px; height: 10px; border-radius: 5px; background: #e6d7b6; overflow: hidden; margin: 0 6px; }
+.pm-bar b { display: block; height: 100%; background: #d49b35; }
+.pm-friends { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.pm-friend { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; }
+.pm-face { width: 48px; height: 60px; image-rendering: pixelated; flex: none; }
+.pm-hearts { color: #d9443a; letter-spacing: -1px; font-size: 0.9rem; white-space: nowrap; }
+.pm-hearts span { color: #e3cfae; }
+.pm-perk { margin-top: 4px; opacity: 0.6; font-size: 0.9rem; }
+.pm-perk.on { opacity: 1; }
+.pm-projs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; }
+.pm-proj { display: flex; gap: 8px; align-items: flex-start; padding: 4px 6px; border-radius: 6px; opacity: 0.7; }
+.pm-proj.on { opacity: 1; background: #eef7e6; }
+.pm-tick { width: 18px; flex: none; text-align: center; font-weight: bold; color: #15803d; }
+.pm-big { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.pm-ring { --p: 0; width: 96px; height: 96px; flex: none; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(closest-side, #fff7e6 74%, transparent 76% 100%), conic-gradient(#d49b35 calc(var(--p) * 1%), #e6d7b6 0); }
+.pm-ring span { font-size: 1.5rem; font-weight: bold; color: #3a2616; }
+.pm-parts { display: grid; gap: 4px; }
+.pm-part { display: grid; grid-template-columns: minmax(180px, 1.4fr) auto minmax(80px, 0.8fr); align-items: center; gap: 4px; }
+@media (max-width: 600px) { .pm-part { grid-template-columns: 1fr; } .pm-bar { width: 100%; margin: 2px 0; } }
