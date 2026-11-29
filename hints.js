@@ -42,7 +42,7 @@ ACM.Hints = (function () {
     { id: "backpack", who: ["mateo"], text: "Press I for your backpack. The top row is your hotbar. You only carry what you need outside: the axe, tape measure and framing square." },
     { id: "tool_wall", who: ["seymour", "alverez"], text: "Your workshop tools hang on the Tool Wall by the lumber rack. Stop by and look them over: each one has a story about what it does and how to use it safely." },
     { id: "rain", who: ["macleod", "gable", "routledge"], when: (s) => s.weather === "Rain", text: "Rain's good for young trees. If you've been meaning to plant, today's the day." },
-    { id: "boat", who: ["doucet"], when: (s) => s.stars >= 2.5 && !s.boat, text: "A woodworker with a good rating could build a row boat for the river. Talk to Captain Doucet." },
+    { id: "boat", who: ["doucet"], when: (s) => s.stars >= 2.5 && !s.boat && s.season !== "Winter", text: "A woodworker with a good rating could build a row boat for the river. Talk to Captain Doucet." },
     { id: "phone", who: ["mateo", "clara"], text: "The neighbours text when there's something you should know. Check your phone at the top of the screen, or mute it if you'd rather explore." },
     { id: "dryness", who: ["routledge"], text: "Fresh-cut wood is full of water and moves as it dries. That's why we stack boards on stickers with the ends sealed." },
     { id: "dry_stack", who: ["routledge", "seymour"], when: (s) => !(s.daily && s.daily.stack), text: "There's a drying stack outside the east wall of your workshop. Sticker some boards there and check them with the moisture meter each class day. Three checks and they're kiln-dry: clients pay 10% more for furniture built from dry wood." },

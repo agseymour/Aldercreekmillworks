@@ -160,6 +160,10 @@ ACM.Game = (function () {
     state.dayCount = (state.dayCount || 1) + 1;
     const seasonIdx = Math.floor((state.dayCount - 1) / 4) % SEASONS.length;
     state.season = SEASONS[seasonIdx];
+    if (winterHold(projectById(state.activeProjectId))) {                  // winter: set the boat aside until spring
+      switchActive(state.activeProjectId);
+      setTimeout(() => toast("Winter: the river has iced over. Doucet's row boat is on hold until spring.", "bad"), 400);
+    }
 
     const options = WEATHER_BY_SEASON[state.season] || ["Sunny"];
     state.weather = options[Math.floor(Math.random() * options.length)];
@@ -1170,7 +1174,10 @@ ACM.Game = (function () {
   }
   function projectById(id) { return (ACM.PROJECTS || []).find((p) => p.id === id) || null; }
 
+  // The boat waits for spring: in winter the river ices over, so the row boat can't be offered, built or launched.
+  const winterHold = (p) => !!(p && p.boat && state.season === "Winter");
   function switchActive(pid) {
+    if (winterHold(projectById(pid))) pid = state.accepted.find((id) => !winterHold(projectById(id))) || null;
     if (state.activeProjectId && state.activeProjectId !== pid) state.jobStash[state.activeProjectId] = state.jobProgress;
     state.activeProjectId = pid;
     if (pid) { state.jobProgress = state.jobStash[pid] || freshProgress(); delete state.jobStash[pid]; }
@@ -1242,7 +1249,7 @@ ACM.Game = (function () {
   function openTownBoard() {
     const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
     const mine = state.accepted.map(projectById).filter(Boolean);
-    const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !(p.boat && state.boat) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
+    const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !(p.boat && state.boat) && !winterHold(p) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
     const card = (p, mineFlag) => {
       const isActive = state.activeProjectId === p.id;
       const doneCount = state.completedProjectIds.filter((id) => id === p.id).length;
@@ -1257,7 +1264,7 @@ ACM.Game = (function () {
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; gap:6px; flex-wrap:wrap;">
           ${doneCount > 0 ? `<span class="tag">Built ${doneCount}×</span>` : `<span></span>`}
           ${mineFlag
-            ? `<span>${isActive ? `<span class="tag" style="background:#bbf7d0;">Working on this</span>` : `<button class="btn-green btn-sm" data-act="job-switch" data-pid="${p.id}">Work on this</button>`}
+            ? `<span>${isActive ? `<span class="tag" style="background:#bbf7d0;">Working on this</span>` : winterHold(p) ? `<span class="tag" style="background:#dbeafe;">On hold until spring: the river is frozen</span>` : `<button class="btn-green btn-sm" data-act="job-switch" data-pid="${p.id}">Work on this</button>`}
                <button class="btn-wood btn-sm" data-act="job-drop" data-pid="${p.id}">${buildStarted(progressOf(p.id)) ? "Drop (wood is lost)" : "Drop"}</button></span>`
             : `<button class="btn-brass btn-sm" data-act="job-accept" data-pid="${p.id}">Accept</button>`}
         </div></div>`;
@@ -1450,7 +1457,7 @@ ACM.Game = (function () {
   const askedBy = (p) => (ACM.REQUESTS && ACM.REQUESTS[p.id] ? ACM.REQUESTS[p.id].by : ((ACM.NPCS || []).find((n) => n.clientKey && p.client.indexOf(n.clientKey) >= 0) || {}).id);
   function npcJobs(npc) {
     const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
-    return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && askedBy(p) === npc.id && p.tier <= tierOK && !(p.boat && state.boat) && !state.accepted.includes(p.id) && !pendingProduct(p.id));
+    return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && askedBy(p) === npc.id && p.tier <= tierOK && !(p.boat && state.boat) && !winterHold(p) && !state.accepted.includes(p.id) && !pendingProduct(p.id));
   }
   // jobs this neighbour will want once you reach the next tier (mentioned in passing)
   function npcUpcoming(npc) {
@@ -1646,7 +1653,7 @@ ACM.Game = (function () {
       return { key: "job", html: `<strong>Working on:</strong> ${escapeHtml(j.title)} (${escapeHtml(j.client)}). Next: ${next}.`, npc: null, job: j, missingTool };
     }
     const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
-    if (!state.boat && tierOK >= 3 && !state.accepted.includes("boat_rowboat")) return { key: "boat", html: "Talk to <strong>Captain Doucet</strong>. He's hoping someone will build him a row boat for the river.", npc: "doucet" };
+    if (!state.boat && tierOK >= 3 && state.season !== "Winter" && !state.accepted.includes("boat_rowboat")) return { key: "boat", html: "Talk to <strong>Captain Doucet</strong>. He's hoping someone will build him a row boat for the river.", npc: "doucet" };
     const w = whoHasWork();
     if (w.length) return { key: "board", html: `Find new work: talk to <strong>${escapeHtml(w[0].name)}</strong>${w.length > 1 ? ` (or ${w.slice(1, 3).map((n) => escapeHtml(n.name)).join(", ")})` : ""}. Neighbours mention what they need when you chat.`, npc: w[0].id };
     return { key: "board", html: "Talk with your neighbours and build friendships. A higher rating will bring bigger requests.", npc: null };
@@ -2558,6 +2565,7 @@ ACM.Game = (function () {
     if (!Array.isArray(state.products)) state.products = [];
     if (typeof state.dayCount !== "number") state.dayCount = 1;
     if (!state.season) state.season = "Spring";
+    if (winterHold(projectById(state.activeProjectId))) switchActive(state.activeProjectId);
     if (!state.weather) state.weather = "Sunny";
     ["tape_measure", "framing_square", "crosscut_saw", "hammer", "safety_glasses", "felling_axe", "watering_can"].forEach((tid) => {
       if (!state.ownedTools.includes(tid)) state.ownedTools.push(tid);
@@ -2824,6 +2832,7 @@ ACM.Game = (function () {
       else if (act === "shop-mill-svc") openLumberMill("mill");
       else if (act === "shop-mill-sell") openLumberMill("sell");
       else if (act === "job-accept") { if (acceptJob(el.dataset.pid)) toast("Commission accepted!", "good"); openTownBoard(); }
+      else if (act === "job-switch" && winterHold(projectById(el.dataset.pid))) { toast("The river is frozen. Doucet's row boat will have to wait for spring.", "bad"); }
       else if (act === "job-switch") { switchActive(el.dataset.pid); updateHUD(); updateObjective(); toast("Now working on that commission. Go to the Layout Bench.", "good"); openTownBoard(); }
       else if (act === "job-drop") askDropJob(el.dataset.pid);
       else if (act === "job-drop-yes") { dropJob(el.dataset.pid); updateObjective(); openTownBoard(); }
@@ -3083,7 +3092,7 @@ ACM.Game = (function () {
         const step0 = TUT.find((s) => !(state.tut.done || []).includes(s.id) && s.id !== "first_delivery");
         if (step0) { tutDone(step0.id); return "Marked tutorial step done: " + step0.id; }
         const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
-        const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !(p.boat && state.boat) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
+        const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !(p.boat && state.boat) && !winterHold(p) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
         if (open.length && acceptJob(open[0].id)) { j = getActiveProject(); out.push("Accepted " + j.title); }
       }
       if (j) {
