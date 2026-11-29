@@ -11,6 +11,7 @@ ACM.Audio = (function () {
   let windG = null, windF = null, riverG = null, rainG = null;
   let whiteBuf = null;
   let nextBird = 0, nextCricket = 0, nextOwl = 0, lastStep = 0;
+  let outside = null, outLP = null;   // the bus outdoor sounds run through (muffled indoors)
   let env = { hour: 12, season: "Spring", weather: "Sunny", waterDist: 99, inside: false };
 
   try { muted = localStorage.getItem("acm_muted") === "1"; } catch (e) {}
@@ -24,6 +25,9 @@ ACM.Audio = (function () {
       master = ctx.createGain();
       master.gain.value = muted ? 0 : 0.9;
       master.connect(ctx.destination);
+      outLP = ctx.createBiquadFilter(); outLP.type = "lowpass"; outLP.frequency.value = 18000; outLP.Q.value = 0.5;
+      outside = ctx.createGain(); outside.gain.value = 1;
+      outside.connect(outLP); outLP.connect(master);
 
       const len = ctx.sampleRate * 2;
       whiteBuf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -40,7 +44,7 @@ ACM.Audio = (function () {
       const wind = loop(brownBuf);
       windF = ctx.createBiquadFilter(); windF.type = "bandpass"; windF.frequency.value = 420; windF.Q.value = 0.6;
       windG = ctx.createGain(); windG.gain.value = 0.04;
-      wind.connect(windF); windF.connect(windG); windG.connect(master);
+      wind.connect(windF); windF.connect(windG); windG.connect(outside);
       const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07;
       const lfoG = ctx.createGain(); lfoG.gain.value = 0.02;
       lfo.connect(lfoG); lfoG.connect(windG.gain); lfo.start();
@@ -49,13 +53,13 @@ ACM.Audio = (function () {
       const river = loop(whiteBuf);
       const rf = ctx.createBiquadFilter(); rf.type = "lowpass"; rf.frequency.value = 900;
       riverG = ctx.createGain(); riverG.gain.value = 0;
-      river.connect(rf); rf.connect(riverG); riverG.connect(master);
+      river.connect(rf); rf.connect(riverG); riverG.connect(outside);
 
       // rain: white noise, high-passed
       const rain = loop(whiteBuf);
       const rnf = ctx.createBiquadFilter(); rnf.type = "highpass"; rnf.frequency.value = 1800;
       rainG = ctx.createGain(); rainG.gain.value = 0;
-      rain.connect(rnf); rnf.connect(rainG); rainG.connect(master);
+      rain.connect(rnf); rnf.connect(rainG); rainG.connect(outside);
     } catch (e) { ctx = null; }
   }
 
@@ -80,7 +84,7 @@ ACM.Audio = (function () {
     const p = pan();
     const out = ctx.createGain();
     out.gain.value = vol;
-    if (p) { out.connect(p); p.connect(master); } else out.connect(master);
+    if (p) { out.connect(p); p.connect(outside); } else out.connect(outside);
     for (let i = 0; i < n; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = "sine";
@@ -100,7 +104,7 @@ ACM.Audio = (function () {
     const out = ctx.createGain();
     out.gain.value = 0.012;
     const p = pan();
-    if (p) { out.connect(p); p.connect(master); } else out.connect(master);
+    if (p) { out.connect(p); p.connect(outside); } else out.connect(outside);
     for (let i = 0; i < 4; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = "sine";
@@ -124,7 +128,7 @@ ACM.Audio = (function () {
       g.gain.setValueAtTime(0.0001, t + dt);
       g.gain.linearRampToValueAtTime(0.03, t + dt + 0.06);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.34);
-      o.connect(g); g.connect(master);
+      o.connect(g); g.connect(outside);
       o.start(t + dt); o.stop(t + dt + 0.4);
     });
   }
@@ -208,7 +212,10 @@ ACM.Audio = (function () {
     const night = !day;
     const rainy = env.weather === "Rain";
     const windy = env.weather === "Breezy" || env.weather === "Snow" || env.season === "Winter";
-    const inMul = env.inside ? 0.45 : 1;
+    const inMul = 1;                                   // indoors is handled by the outside bus below
+    // through the walls: quieter and muffled (the change glides over about half a second, like a door closing)
+    outside.gain.setTargetAtTime(env.inside ? 0.22 : 1, t, 0.25);
+    outLP.frequency.setTargetAtTime(env.inside ? 700 : 18000, t, 0.25);
 
     windG.gain.setTargetAtTime((windy ? 0.085 : 0.04) * inMul, t, 0.8);
     windF.frequency.setTargetAtTime(windy ? 520 : 380, t, 1);

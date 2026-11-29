@@ -1614,6 +1614,14 @@ ACM.ArtWorld = (function () {
     }
     stations.forEach((s) => {
       if (s.measure) return;
+      if (s.id === "drying_stack") {                                 // a little stack of boards, flashing when today's check is due
+        const due = ACM.Daily && ACM.Daily.stackDue && ACM.Daily.stackDue(), on = !due || Math.floor(Date.now() / 400) % 2 === 0;
+        const bx = Math.round(mx + s.sx * sx - 3), by = Math.round(my + s.sy * sy - 4);
+        ctx.fillStyle = "#1e140c"; ctx.fillRect(bx - 1, by - 1, 8, 6);
+        ctx.fillStyle = on ? (due ? "#ffb347" : "#d9a35f") : "#7a5232"; ctx.fillRect(bx, by, 6, 1); ctx.fillRect(bx, by + 2, 6, 1);
+        ctx.fillStyle = "#8a5a30"; ctx.fillRect(bx, by + 1, 6, 1); ctx.fillRect(bx, by + 3, 6, 1);
+        return;
+      }
       ctx.fillStyle = s.id === "legacy_house" ? "#e85d3a" : "#fff3b8";
       ctx.fillRect(Math.round(mx + s.sx * sx - 1), Math.round(my + s.sy * sy - 1), 3, 3);
     });

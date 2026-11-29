@@ -212,6 +212,7 @@ ACM.Minigames = (function () {
               <div class="wood-fit wood-fit-${f.level}">${f.label}</div>
               <div class="item-meta">${f.reason}</div>
               <div class="item-meta">In rack: ${game.state.lumberStock[l.id]} ${l.unitLabel} | ${l.milled.toUpperCase()}</div>
+              ${(() => { const g = ACM.Daily ? ACM.Daily.greenOf(l.id) : 0, dry = game.state.lumberStock[l.id] - g; return g ? `<div class="item-meta" style="color:#9a3412">${g} green (fresh-milled)${dry >= job.lumberReq.units ? `: you have enough dry boards, so the green ones stay on the rack.` : `: this job would use ${job.lumberReq.units - Math.max(0, dry)} green, and the client will notice (-10% pay). Dry them at the drying stack first.`}</div>` : ""; })()}
               <button class="btn-brass btn-sm assign-lumber-btn" data-lid="${l.id}" data-fit="${f.level}">Use ${job.lumberReq.units} ${l.unitLabel}</button>
             </div>
           `;
@@ -220,10 +221,12 @@ ACM.Minigames = (function () {
       }
       game.openModal("Layout & Milling Bench", jobBar(game, "layout") + html);
       const assign = (lid, fit) => {
+        const greenUsed = ACM.Daily ? ACM.Daily.takeForJob(lid, job.lumberReq.units) : 0;   // dry boards first
         game.state.lumberStock[lid] -= job.lumberReq.units;
         prog.lumberAssigned = lid;
         prog.lumberFit = fit;
         prog.kiln = false;
+        prog.green = greenUsed > 0;
         if (ACM.Daily) ACM.Daily.onLumberAssigned(job, lid, prog);
         prog.cutIndex = 0;
         prog.completedTools = [];

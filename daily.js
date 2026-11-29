@@ -182,6 +182,28 @@ ACM.Daily = (function () {
     g.toast(was >= DUST_TAG ? "Swept clean! Dr. Alverez has taken the tags off your machines." : "Swept clean! The shop is safe and tidy.", "good");
   }
 
+  // ------------------------------------------------------------------ green (fresh-milled) boards
+  /* Boards you mill from your own logs come off the saw green: full of water. state.daily.green[lid] counts how
+     many of the boards on the rack are green (bought lumber and Routledge's kiln-dried boards are dry). A
+     commission uses dry boards first; if it has to use green ones, the client notices (-10% pay). Drying them on
+     the stack fixes that. Counts are kept within what's on the rack, whatever else uses or sells boards. */
+  function clampGreen() {
+    const s = S(), d = D();
+    if (!d.green || typeof d.green !== "object") d.green = {};
+    Object.keys(d.green).forEach((lid) => { d.green[lid] = Math.max(0, Math.min(d.green[lid] || 0, (s.lumberStock || {})[lid] || 0)); if (!d.green[lid]) delete d.green[lid]; });
+    Object.keys(d.kiln).forEach((lid) => { d.kiln[lid] = Math.max(0, Math.min(d.kiln[lid] || 0, ((s.lumberStock || {})[lid] || 0) - (d.green[lid] || 0))); });
+    return d.green;
+  }
+  const greenOf = (lid) => (clampGreen()[lid] || 0);
+  function addGreen(lid, n) { clampGreen(); const d = D(); d.green[lid] = (d.green[lid] || 0) + n; clampGreen(); }
+  /** a commission is about to take `units` boards of this lumber: dry ones first. Returns how many were green. */
+  function takeForJob(lid, units) {
+    const s = S(), d = D(), have = (s.lumberStock || {})[lid] || 0, g = greenOf(lid);
+    const greenUsed = Math.max(0, units - (have - g));
+    if (greenUsed) d.green[lid] = g - greenUsed;
+    return greenUsed;
+  }
+
   // ------------------------------------------------------------------ the drying stack
   const lumberName = (lid) => ((ACM.LUMBER || []).find((l) => l.id === lid) || { name: "lumber" }).name.replace(/\s*\(.*?\)\s*/g, "");
   const canCheck = (st) => !!st && st.mc > MC_DRY && keyOf(st.lastCheck || 0) !== today();
@@ -203,10 +225,12 @@ ACM.Daily = (function () {
     if (st) { const lost = stackNeglect(st, now()); if (lost) note = `${lost} bd ft cupped and split while nobody was checking. Check the stack every class day.`; }
     let body = "";
     if (!st) {
-      const rows = Object.entries(s.lumberStock || {}).filter(([id, n]) => n >= 2 && (ACM.LUMBER || []).some((l) => l.id === id)).map(([id, n]) =>
-        `<tr><td><strong>${esc(lumberName(id))}</strong> × ${n} bd ft</td><td><button class="btn-brass btn-sm" data-stack="${id}" data-n="${n}">Sticker all ${n} bd ft</button>${n > 4 ? ` <button class="btn-wood btn-sm" data-stack="${id}" data-n="${Math.ceil(n / 2)}">Half (${Math.ceil(n / 2)})</button>` : ""}</td></tr>`).join("");
+      const rows = Object.entries(s.lumberStock || {}).filter(([id, n]) => n >= 2 && (ACM.LUMBER || []).some((l) => l.id === id)).sort((a, b) => greenOf(b[0]) - greenOf(a[0])).map(([id, n]) => {
+        const g = greenOf(id);
+        return `<tr><td><strong>${esc(lumberName(id))}</strong> × ${n} bd ft${g ? `<br><span class="item-meta" style="color:#9a3412">${g} bd ft green (fresh-milled): dry these!</span>` : ""}</td><td>${g >= 2 && g < n ? `<button class="btn-brass btn-sm" data-stack="${id}" data-n="${g}">Sticker the ${g} green</button> ` : ""}<button class="${g >= 2 && g < n ? "btn-wood" : "btn-brass"} btn-sm" data-stack="${id}" data-n="${n}">Sticker all ${n} bd ft</button>${n > 4 && !(g >= 2 && g < n) ? ` <button class="btn-wood btn-sm" data-stack="${id}" data-n="${Math.ceil(n / 2)}">Half (${Math.ceil(n / 2)})</button>` : ""}</td></tr>`;
+      }).join("");
       body = `<div class="tut-box"><strong>Why dry wood?</strong> Fresh-sawn boards are full of water (often 25–30% of their weight). As they dry they shrink, and if they dry unevenly they cup, twist and split. Stack them flat on <em>stickers</em> (thin spacer strips) so air reaches every face, then check them with a moisture meter. Furniture wood should be about <strong>${MC_DRY}% or less</strong>.</div>
-        <p>Check the stack <strong>once each class day</strong>. After three checks your boards are <strong>kiln-dry grade</strong>: a commission built from them pays <strong>+10%</strong>. Miss more than ${GRACE} class days in a row and a board may cup. Weekends and days off don't count.</p>
+        <p>Boards you mill yourself come off the saw <strong>green</strong>: build with them and the client will notice (<strong>-10% pay</strong>). Check the stack <strong>once each class day</strong>. After three checks your boards are <strong>kiln-dry grade</strong>: a commission built from them pays <strong>+10%</strong>. Miss more than ${GRACE} class days in a row and a board may cup. Weekends and days off don't count.</p>
         <h3>Sticker boards from your rack</h3>${rows ? `<table class="shop-table"><tbody>${rows}</tbody></table>` : `<p class="item-meta">You need at least 2 bd ft of one kind of lumber on your rack. Mill some logs or buy boards from Routledge.</p>`}`;
     } else {
       const dry = st.mc <= MC_DRY, due = canCheck(st), nextDay = nextClassDayName();
@@ -233,6 +257,8 @@ ACM.Daily = (function () {
     if ((s.lumberStock[lid] || 0) < n || n < 2) return;
     if (!g.canWork(2, "sticker the boards")) return;
     g.spendWork(15, 2, "stickering");
+    const gr = greenOf(lid), fromGreen = Math.min(gr, n);
+    if (fromGreen) D().green[lid] = gr - fromGreen;
     s.lumberStock[lid] -= n;
     const t = now();
     d.stack = { lid, n, start0: n, start: t, touched: t, lastCheck: t, checks: 0, mc: MC_START, culled: 0 };   // first check is the next day
@@ -282,15 +308,17 @@ ACM.Daily = (function () {
     if (!st) return;
     s.lumberStock[st.lid] = (s.lumberStock[st.lid] || 0) + st.n;
     if (dry) d.kiln[st.lid] = (d.kiln[st.lid] || 0) + st.n;
+    else addGreen(st.lid, st.n);                                   // still damp: back on the rack as green boards
     g.logEvent("stack_done", { lid: st.lid, n: st.n, dry });
     d.stack = null;
     g.updateHUD();
     g.closeModal();
-    g.toast(dry ? `${st.n} bd ft of kiln-dry ${lumberName(st.lid)} is on your rack. Build with it for +10% pay.` : `Took ${st.n} bd ft back to the rack. They're still damp, so no bonus.`, "good");
+    g.toast(dry ? `${st.n} bd ft of kiln-dry ${lumberName(st.lid)} is on your rack. Build with it for +10% pay.` : `Took ${st.n} bd ft back to the rack. They're still green, so clients will notice if you build with them.`, dry ? "good" : "");
   }
   /** called when lumber is picked for a commission: uses kiln-dry boards first if there are enough */
   function onLumberAssigned(job, lid, prog) {
     const d = D(), need = (job.lumberReq && job.lumberReq.units) || 0;
+    if (prog.green) { G().toast(`Some of these ${lumberName(lid)} boards are green. ${(job.client || "The client").replace(/\s*\(.*\)\s*/, "")} will notice as the wood dries (-10% pay). Dry boards at the drying stack next time.`, "bad"); return; }
     if (need && (d.kiln[lid] || 0) >= need) { d.kiln[lid] -= need; prog.kiln = true; G().toast("Using your kiln-dry boards: this piece will earn +10%.", "good"); }
   }
 
@@ -347,6 +375,7 @@ ACM.Daily = (function () {
     let mult = 1; const notes = [];
     if (b.kiln) { mult += b.kiln; notes.push("kiln-dry wood +10%"); }
     if (b.glue) { mult += b.glue; notes.push("overnight glue-up +10%"); }
+    if (b.green) { mult -= b.green; notes.push("green wood -10%: the joints opened a little as it dried"); }
     return { mult, notes };
   }
   const clampedPids = () => D().clamps.map((c) => c.prod.pid);
@@ -424,6 +453,7 @@ ACM.Daily = (function () {
     await loadClassInfo().catch(() => {});
     lastKey = today();
     const news = catchUp();
+    clampGreen();
     G().updateHUD();
     if (news.length) setTimeout(() => { if (!document.querySelector("#modal-overlay:not(.hidden)")) welcomeBack(news); else pending = news; }, 1800);
     if (!timer) timer = setInterval(() => {
@@ -438,7 +468,9 @@ ACM.Daily = (function () {
   return {
     now, today, keyOf, isClassDay, classDaysBetween, nextClassDayName, onLogin, catchUp,
     machinesOk, tagOutMessage, openBroom, sweep,
-    openStack, onLumberAssigned,
+    openStack, onLumberAssigned, greenOf, addGreen, takeForJob, clampGreen,
+    stackFromRack(lid, n) { const s = S(); if (D().stack) { openStack("Your drying stack already has boards on it. Bring them in first, then stack these."); return; } startStack(lid, Math.min(n, (s.lumberStock || {})[lid] || 0)); },
+    stackDue: () => { const s = S(); return !!(s && s.daily && s.daily.stack && canCheck(s.daily.stack)); },
     canClamp, clamp, clampPanel, bindClampPanel, payBonus, clampedPids,
     water, thirsty, onPlanted,
     reminder, choresLine,
