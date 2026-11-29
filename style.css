@@ -974,3 +974,5 @@ body.fs #game-canvas { max-height: none; width: 100%; }
 #info-bar { box-sizing: border-box; height: calc(2.6em + 8px); min-height: 0; padding-bottom: 0; border-bottom: 5px solid transparent; }
 #station-hint { height: 2.6em; display: -webkit-box; align-self: center; }
 #objective-bar.hidden { display: none; }
+#btn-music.music-off { opacity: 0.5; text-decoration: line-through; }
+.slot.slot-inspect { border-color: #9ad0e8; }

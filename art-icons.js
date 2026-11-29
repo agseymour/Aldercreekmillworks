@@ -284,12 +284,25 @@ ACM.Icons = (function () {
     return out;
   }
 
+  /* Inspect: the side-eye, two big eyes glancing to one side (like the 👀 emoji) */
+  function inspectIcon() {
+    [9, 23].forEach((cx) => {
+      E(cx, 16, 7, 10, "#2a2230");                    // outline
+      E(cx, 16, 6, 9, "#ffffff");                     // white of the eye
+      E(cx + 1, 18, 5, 6, "#e6e6f0");                 // soft lower shading
+      E(cx - 2, 17, 3, 5, "#2a1e1a");                 // pupil, glancing left
+      E(cx - 2, 17, 2, 3, "#140c0a");
+      P("#ffffff", cx - 3, 14, 2, 2);                 // catch light
+      P("#ffffff", cx - 1, 20, 1, 1);
+    });
+  }
   function get(key) {
     if (cache[key]) return cache[key];
     const raw = document.createElement("canvas"); raw.width = SIZE; raw.height = SIZE;
     c = raw.getContext("2d"); c.imageSmoothingEnabled = false;
     const [kind, id] = key.split(":");
-    if (kind === "tool") tool(id);
+    if (kind === "inspect") inspectIcon();
+    else if (kind === "tool") tool(id);
     else if (kind === "log") log(id);
     else if (kind === "board") board(id);
     else if (kind === "sapling") sapling(id);
