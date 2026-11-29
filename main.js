@@ -2983,6 +2983,8 @@ ACM.Game = (function () {
 
   let frameN = 0, lastT = 0, acc = 16;
   const STEP = 1000 / 60;
+  let lastDraw = 0;
+  const modalOverlay = document.getElementById("modal-overlay");
   function loop(now) {
       try {
         if ((frameN = (frameN || 0) + 1) % 30 === 0) updateObjective();
@@ -2993,7 +2995,10 @@ ACM.Game = (function () {
         let steps = 0;
         while (acc >= STEP - 0.5 && steps < 4) { ACM.World.update(state); acc -= STEP; steps++; }
         if (acc > STEP * 4) acc = 0;
-        ACM.World.render(ctx, state);
+        // draw only when the game moved on (so a 120 Hz screen draws 60 times a second, not 120), and only about
+        // 10 times a second while a window covers the game (the world is paused under it anyway)
+        const covered = modalOverlay && !modalOverlay.classList.contains("hidden");
+        if ((steps > 0 || now - lastDraw > 20) && (!covered || now - lastDraw > 100)) { ACM.World.render(ctx, state); lastDraw = now; }
 
         const st = ACM.World.getActiveStation();
         if (st) {
