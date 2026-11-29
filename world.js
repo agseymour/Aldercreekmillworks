@@ -1168,6 +1168,10 @@ ACM.World = (function () {
     }
     activeStation = nearest;
 
+    // the workshop lamps: on as you walk in, off as you leave (about half a second either way)
+    wsLight += ((inWorkshop() ? 1 : 0) - wsLight) * 0.08;
+    if (Math.abs(wsLight - (inWorkshop() ? 1 : 0)) < 0.005) wsLight = inWorkshop() ? 1 : 0;
+
     // ambient sound environment
     if (ACM.Audio && tick % 6 === 0) {
       if (!scene && tick - lastWaterScan > 20) {
@@ -1192,6 +1196,60 @@ ACM.World = (function () {
 
   /* ----------------------------------------------------------- render */
   let atm = null;   // this frame's outdoor light and colour (ACM.Atmos), null indoors or when the module is missing
+  /* The workshop's lamps switch on when you step inside and off when you leave, whatever the hour or weather,
+     so the shop floor is warm and bright to work in even on a grey, rainy day. wsLight eases between 0 and 1. */
+  let wsLight = 0;
+  const inWorkshop = () => { const tx = player.x / T, ty = player.y / T; return !scene && tx > 4 && tx < 28 && ty > 5.6 && ty < 17.5; };
+  function workshopLamps(z) {
+    const out = [[12.6, 9.3], [18.4, 9.3], [15.5, 12.4]];
+    if (z && z.west) out.push([7.2, 11]);
+    if (z && z.east) out.push([24.6, 11]);
+    return out.map(([tx, ty]) => ({ x: tx * T, y: ty * T }));
+  }
+  /* Screen-space warm light over the shop floor, scaled by wsLight. Rather than washing a colour over the room
+     (which flattens it into haze), the room's own pixels are brightened (the frame is added onto itself, so
+     colours scale up and keep their contrast), then warmed, with brighter pools under the lamps. */
+  function drawWorkshopLight(ctx, state) {
+    if (wsLight < 0.01) return;
+    const z = ACM.Workshop ? ACM.Workshop.zones(state) : { west: true, east: true };
+    const x0 = ((z.west ? 4 : 10) + 1) * T, x1 = (z.east ? 27 : 21) * T, y0 = 4 * T, y1 = 17 * T;
+    let sx = Math.round((x0 - camera.x) * WZ), sy = Math.round((y0 - camera.y) * WZ), sw = Math.round((x1 - x0) * WZ), sh = Math.round((y1 - y0) * WZ);
+    if (sx < 0) { sw += sx; sx = 0; } if (sy < 0) { sh += sy; sy = 0; }
+    sw = Math.min(sw, VIEW_W - sx); sh = Math.min(sh, VIEW_H - sy);
+    if (sw <= 0 || sh <= 0) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath(); ctx.rect(sx, sy, sw, sh); ctx.clip();
+    // brighten what's there (the outdoor grade and the rain tint darkened it)
+    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.36 * wsLight;
+    ctx.drawImage(ctx.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
+    ctx.globalAlpha = 1;
+    // warm it like lamplight
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.fillStyle = `rgba(255,170,90,${(0.42 * wsLight).toFixed(3)})`; ctx.fillRect(sx, sy, sw, sh);
+    // brighter pools under each lamp
+    workshopLamps(z).forEach((l) => {
+      const lx = (l.x - camera.x) * WZ, ly = (l.y + 14 - camera.y) * WZ, r = 150 * WZ;
+      const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, r);
+      g.addColorStop(0, `rgba(255,228,170,${(0.55 * wsLight).toFixed(3)})`); g.addColorStop(1, "rgba(255,200,130,0)");
+      ctx.fillStyle = g; ctx.fillRect(lx - r, ly - r, r * 2, r * 2);
+    });
+    ctx.restore();
+  }
+  /* the hanging lamps themselves, seen from above: an enamel shade with the bulb glowing when they're on */
+  function drawHangingLamp(ctx, x, y) {
+    const on = wsLight;
+    if (on > 0.02) {
+      const g = ctx.createRadialGradient(x, y, 1, x, y, 16);
+      g.addColorStop(0, `rgba(255,236,170,${(0.85 * on).toFixed(3)})`); g.addColorStop(1, "rgba(255,200,120,0)");
+      ctx.fillStyle = g; ctx.fillRect(x - 16, y - 16, 32, 32);
+    }
+    ctx.fillStyle = "#2a3a30"; ctx.fillRect(x - 1, y - 30, 2, 24);                       // the cord from the rafters
+    ctx.fillStyle = "#1e2c24"; ctx.beginPath(); ctx.ellipse(x, y, 8, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#3f6b52"; ctx.beginPath(); ctx.ellipse(x, y - 1, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#5f9a74"; ctx.fillRect(x - 4, y - 4, 4, 1);                          // enamel highlight
+    ctx.fillStyle = on > 0.5 ? "#fff2c0" : "#8a8070"; ctx.fillRect(x - 2, y - 1, 4, 3);   // the bulb
+  }
   const statics = [];
   (function buildStatics() {
     M.natureTrees.forEach((t) => statics.push({ k: "ntree", by: t.ty * T + 30, x0: t.tx * T - 16, x1: t.tx * T + 48, y0: t.ty * T - 62, y1: t.ty * T + 34, t }));
@@ -1494,6 +1552,7 @@ ACM.World = (function () {
     });
     rabbits.forEach((r) => list.push({ k: "rabbit", by: r.y, r }));
     if (ACM.Daily && ACM.Daily.entities) ACM.Daily.entities(state, list, tick);   // drying stack, broom, dust haze, tag-outs
+    workshopLamps(ACM.Workshop ? ACM.Workshop.zones(state) : null).forEach((l) => { if (l.x > vx0 - 40 && l.x < vx1 + 40 && l.y > vy0 - 40 && l.y < vy1 + 60) list.push({ k: "custom", by: 1e6 - 1, draw: (c) => drawHangingLamp(c, l.x, l.y) }); });
     { const sg = state.story, hr = (state.timeMin / 60) % 24; if (sg && sg.met && sg.stage < 5 && (hr >= 17.5 || hr < 6)) list.push({ k: "ghost", by: 1e6, x: 76.5 * T, y: 47.5 * T }); }
     list.push({ k: "player", by: player.y });
     list.sort((a, b) => a.by - b.by);
@@ -1564,6 +1623,7 @@ ACM.World = (function () {
         ctx.restore();
       }
     }
+    drawWorkshopLight(ctx, state);
     if (atm) AT.motes(ctx, VIEW_W, VIEW_H, { x: camera.x * WZ, y: camera.y * WZ }, atm, tick);
 
     AW.drawOverlay(ctx, state, particles, birds, player, M.stations, VIEW_W, VIEW_H, plantLabel, { x: camera.x * WZ, y: camera.y * WZ, wz: WZ }, chaser, resolveGoal());
