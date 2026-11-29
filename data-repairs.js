@@ -29,5 +29,12 @@ ACM.Repairs = {
   /* cache signature for pre-rendered interior backgrounds */
   sig() { return Object.keys(ACM.REPAIRS).map((k) => (this.fixed(k) ? 1 : 0)).join(""); },
   note(id) { return ACM.REPAIRS[id] ? ACM.REPAIRS[id].fixed : null; },
+  /* game days since this was repaired (older saves without a date count as long ago) */
+  age(id) {
+    const s = ACM.Game && ACM.Game.state;
+    if (!s || !this.fixed(id)) return null;
+    const d = s.repairDay && s.repairDay[id];
+    return d == null ? 99 : Math.max(0, (s.dayCount || 1) - d);
+  },
   count() { const ids = Object.keys(ACM.REPAIRS); return [ids.filter((k) => this.fixed(k)).length, ids.length]; }
 };

@@ -2086,6 +2086,7 @@ ACM.Game = (function () {
 
     state.cash += netPay;
     state.stars = Math.min(5.0, state.stars + starDelta);
+    if (ACM.REPAIRS && ACM.REPAIRS[job.id] && !state.completedProjectIds.includes(job.id)) { state.repairDay = state.repairDay || {}; state.repairDay[job.id] = state.dayCount; }
     state.completedProjectIds.push(job.id);
     if (ACM.Repairs && ACM.Repairs.note(job.id)) setTimeout(() => toast("Village repaired: " + ACM.Repairs.note(job.id), "good"), 2200);
 
