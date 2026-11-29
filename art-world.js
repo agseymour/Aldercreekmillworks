@@ -1802,8 +1802,9 @@ ACM.ArtWorld = (function () {
   }
 
   /* friendly ghost (Nell): a soft, translucent figure with a scarf */
-  function drawGhost(ctx, x, y, tick) {
-    const bob = Math.sin(tick / 22) * 3, al = 0.5 + Math.sin(tick / 37) * 0.12;
+  function drawGhost(ctx, x, y, tick, fade) {
+    const bob = Math.sin(tick / 22) * 3, al = (0.5 + Math.sin(tick / 37) * 0.12) * (fade == null ? 1 : fade);
+    if (al < 0.01) return;
     ctx.save();
     ctx.globalAlpha = al;
     const X = Math.round(x), Y = Math.round(y + bob);
@@ -1815,6 +1816,21 @@ ACM.ArtWorld = (function () {
     ctx.fillStyle = "#3a4560"; ctx.fillRect(X - 5, Y - 34, 2, 3); ctx.fillRect(X + 3, Y - 34, 2, 3); ctx.fillRect(X - 3, Y - 28, 6, 1);
     ctx.globalAlpha = al * 0.6; ctx.fillStyle = "#fff"; ctx.fillRect(X - 3, Y - 50 + Math.sin(tick / 15) * 2, 2, 2); ctx.fillRect(X + 6, Y - 56 + Math.sin(tick / 12) * 2, 2, 2);
     ctx.restore();
+  }
+
+  /* Nell's portrait for the chapter screens: the same ghost, drawn bigger on a dusky little frame, as a data URL */
+  let ghostThumb = null;
+  function ghostThumbnail() {
+    if (ghostThumb) return ghostThumb;
+    const cv = document.createElement("canvas"); cv.width = 48; cv.height = 56;
+    const c = cv.getContext("2d");
+    const g = c.createLinearGradient(0, 0, 0, 56); g.addColorStop(0, "#2c3556"); g.addColorStop(1, "#5a4a6a");
+    c.fillStyle = g; c.fillRect(0, 0, 48, 56);
+    c.fillStyle = "rgba(255,255,255,0.7)"; [[6, 8], [38, 6], [42, 20], [8, 30]].forEach(([x, y]) => c.fillRect(x, y, 1, 1));
+    c.fillStyle = "rgba(180,220,255,0.25)"; c.beginPath(); c.arc(24, 30, 20, 0, Math.PI * 2); c.fill();
+    drawGhost(c, 24, 50, 0, 1.6);
+    ghostThumb = cv.toDataURL();
+    return ghostThumb;
   }
 
   /* a small speech puff beside a neighbour's head while they chat with friends (three dots, growing) */
@@ -1847,6 +1863,7 @@ ACM.ArtWorld = (function () {
     drawNpcBubble,
     drawChatPuff,
     drawGhost,
+    ghostThumbnail,
     drawClockAndEnergy,
     SPECIES,
     getGround,

@@ -1361,7 +1361,7 @@ ACM.World = (function () {
         }
         break;
       }
-      case "ghost": AW.drawGhost(ctx, e.x, e.y, tick); break;
+      case "ghost": AW.drawGhost(ctx, e.x, e.y, tick, e.fade); break;
       case "forage": AW.drawForage(ctx, e.f, e.item, tick); break;
       case "rabbit": AW.drawRabbit(ctx, e.r, season); break;
       case "player": {
@@ -1428,6 +1428,36 @@ ACM.World = (function () {
       const age = ACM.Repairs.age(t.fix);
       drawSparkles(ctx, t.x, t.y, t.w, t.h, i + 3, age != null && age <= 3);
     });
+  }
+
+  /* Now and then Nell shows herself: she fades in among the ruins of the family house, or between the trees of the
+     southern woods, lingers a few seconds and fades away. Only where you can see it; in the evening she walks the
+     woods more often. */
+  let wisp = null, nextWisp = 1800;
+  function ghostWisp(state, vx0, vx1, vy0, vy1) {
+    const hr = (state.timeMin / 60) % 24, evening = hr >= 17 || hr < 5.5;
+    const inV = (x, y) => x > vx0 + 24 && x < vx1 - 24 && y > vy0 + 50 && y < vy1 - 8;
+    if (wisp) {
+      const age = tick - wisp.t0, k = age / wisp.life;
+      if (k >= 1) { wisp = null; nextWisp = tick + (evening ? 900 + Math.random() * 1200 : 2400 + Math.random() * 2400); return null; }
+      const fade = Math.min(1, Math.min(k, 1 - k) * 5);                       // fade in over the first fifth, out over the last
+      return { x: wisp.x + Math.sin(age / 90) * 6, y: wisp.y, fade };
+    }
+    if (tick < nextWisp) return null;
+    const spots = [];
+    for (let i = 0; i < 6; i++) {                                              // ruins of the family house (yard inside the fence)
+      const x = (73.5 + Math.random() * 15) * T, y = (40 + Math.random() * 8.5) * T;
+      if (inV(x, y)) { spots.push({ x, y, w: 1 }); break; }
+    }
+    for (let i = 0; i < 10; i++) {                                             // the woods along the south edge of the map
+      const x = (4 + Math.random() * 88) * T, y = (59 + Math.random() * 3.5) * T;
+      if (inV(x, y)) { spots.push({ x, y, w: evening ? 3 : 1 }); break; }
+    }
+    if (!spots.length) { nextWisp = tick + 120; return null; }                 // nowhere in view: look again in a couple of seconds
+    let r = Math.random() * spots.reduce((a, b) => a + b.w, 0), pick = spots[0];
+    for (const sp of spots) { r -= sp.w; if (r <= 0) { pick = sp; break; } }
+    wisp = { x: pick.x, y: pick.y, t0: tick, life: 360 + Math.random() * 300 };
+    return null;
   }
 
   function renderScene(ctx, state) {
@@ -1554,6 +1584,7 @@ ACM.World = (function () {
     if (ACM.Daily && ACM.Daily.entities) ACM.Daily.entities(state, list, tick);   // drying stack, broom, dust haze, tag-outs
     workshopLamps(ACM.Workshop ? ACM.Workshop.zones(state) : null).forEach((l) => { if (l.x > vx0 - 40 && l.x < vx1 + 40 && l.y > vy0 - 40 && l.y < vy1 + 60) list.push({ k: "custom", by: 1e6 - 1, draw: (c) => drawHangingLamp(c, l.x, l.y) }); });
     { const sg = state.story, hr = (state.timeMin / 60) % 24; if (sg && sg.met && sg.stage < 5 && (hr >= 17.5 || hr < 6)) list.push({ k: "ghost", by: 1e6, x: 76.5 * T, y: 47.5 * T }); }
+    { const g = ghostWisp(state, vx0, vx1, vy0, vy1); if (g) list.push({ k: "ghost", by: g.y, x: g.x, y: g.y, fade: g.fade }); }
     list.push({ k: "player", by: player.y });
     list.sort((a, b) => a.by - b.by);
     if (atm) {
