@@ -1431,19 +1431,23 @@ ACM.World = (function () {
   }
 
   /* Now and then Nell shows herself: she fades in among the ruins of the family house, or between the trees of the
-     southern woods, lingers a few seconds and fades away. Only where you can see it; in the evening she walks the
-     woods more often. */
-  let wisp = null, nextWisp = 1800;
+     southern woods, lingers 6-11 seconds and fades away. A rare sight: every 2-3 minutes of real time by day, about
+     every half minute in the evening (when she favours the woods). Timed by the real clock, so frame rate doesn't
+     matter, and only where you can see it. */
+  const WISP_DAY = [120000, 180000], WISP_EVE = [25000, 35000], WISP_LIFE = [6000, 11000];
+  const between = (r) => r[0] + Math.random() * (r[1] - r[0]);
+  let wisp = null, nextWisp = performance.now() + between(WISP_DAY);
   function ghostWisp(state, vx0, vx1, vy0, vy1) {
-    const hr = (state.timeMin / 60) % 24, evening = hr >= 17 || hr < 5.5;
+    const now = performance.now(), hr = (state.timeMin / 60) % 24, evening = hr >= 17 || hr < 5.5;
     const inV = (x, y) => x > vx0 + 24 && x < vx1 - 24 && y > vy0 + 50 && y < vy1 - 8;
     if (wisp) {
-      const age = tick - wisp.t0, k = age / wisp.life;
-      if (k >= 1) { wisp = null; nextWisp = tick + (evening ? 900 + Math.random() * 1200 : 2400 + Math.random() * 2400); return null; }
+      const age = now - wisp.t0, k = age / wisp.life;
+      if (k >= 1) { wisp = null; nextWisp = now + between(evening ? WISP_EVE : WISP_DAY); return null; }
       const fade = Math.min(1, Math.min(k, 1 - k) * 5);                       // fade in over the first fifth, out over the last
-      return { x: wisp.x + Math.sin(age / 90) * 6, y: wisp.y, fade };
+      return { x: wisp.x + Math.sin(age / 1500) * 6, y: wisp.y, fade };
     }
-    if (tick < nextWisp) return null;
+    if (evening && nextWisp - now > WISP_EVE[1]) nextWisp = now + between(WISP_EVE);   // evening falls: don't sit out a daytime wait
+    if (now < nextWisp) return null;
     const spots = [];
     for (let i = 0; i < 6; i++) {                                              // ruins of the family house (yard inside the fence)
       const x = (73.5 + Math.random() * 15) * T, y = (40 + Math.random() * 8.5) * T;
@@ -1453,10 +1457,10 @@ ACM.World = (function () {
       const x = (4 + Math.random() * 88) * T, y = (59 + Math.random() * 3.5) * T;
       if (inV(x, y)) { spots.push({ x, y, w: evening ? 3 : 1 }); break; }
     }
-    if (!spots.length) { nextWisp = tick + 120; return null; }                 // nowhere in view: look again in a couple of seconds
+    if (!spots.length) { nextWisp = now + 2000; return null; }                 // nowhere in view: look again in a couple of seconds
     let r = Math.random() * spots.reduce((a, b) => a + b.w, 0), pick = spots[0];
     for (const sp of spots) { r -= sp.w; if (r <= 0) { pick = sp; break; } }
-    wisp = { x: pick.x, y: pick.y, t0: tick, life: 360 + Math.random() * 300 };
+    wisp = { x: pick.x, y: pick.y, t0: now, life: between(WISP_LIFE) };
     return null;
   }
 
