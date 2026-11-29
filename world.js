@@ -1221,17 +1221,17 @@ ACM.World = (function () {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.beginPath(); ctx.rect(sx, sy, sw, sh); ctx.clip();
     // brighten what's there (the outdoor grade and the rain tint darkened it)
-    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.36 * wsLight;
+    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.22 * wsLight;
     ctx.drawImage(ctx.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
     ctx.globalAlpha = 1;
     // warm it like lamplight
     ctx.globalCompositeOperation = "soft-light";
-    ctx.fillStyle = `rgba(255,170,90,${(0.42 * wsLight).toFixed(3)})`; ctx.fillRect(sx, sy, sw, sh);
+    ctx.fillStyle = `rgba(255,170,90,${(0.38 * wsLight).toFixed(3)})`; ctx.fillRect(sx, sy, sw, sh);
     // brighter pools under each lamp
     workshopLamps(z).forEach((l) => {
       const lx = (l.x - camera.x) * WZ, ly = (l.y + 14 - camera.y) * WZ, r = 150 * WZ;
       const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, r);
-      g.addColorStop(0, `rgba(255,228,170,${(0.55 * wsLight).toFixed(3)})`); g.addColorStop(1, "rgba(255,200,130,0)");
+      g.addColorStop(0, `rgba(255,228,170,${(0.46 * wsLight).toFixed(3)})`); g.addColorStop(1, "rgba(255,200,130,0)");
       ctx.fillStyle = g; ctx.fillRect(lx - r, ly - r, r * 2, r * 2);
     });
     ctx.restore();
@@ -1402,13 +1402,13 @@ ACM.World = (function () {
   // tool icons drawn with their working end on the left (handles on the right)
   const HELD_POINTS_LEFT = new Set(["crosscut_saw", "back_saw", "japanese_back_saw", "recip_saw", "brad_nailer", "circular_saw"]);
 
-  /* Repaired things sparkle: brightly for the first 3 days after the repair, then just an occasional twinkle.
-     Each sparkle is a little pixel star that grows and fades at its own spot around the object. */
+  /* Repaired things sparkle, always: a steady shower of little pixel stars, each growing and fading at its own
+     spot around the object. Freshly repaired things (first 3 days) get a few extra. */
   function drawSparkles(ctx, x, y, w, h, seed, fresh) {
-    const n = fresh ? 5 : 1;
+    const n = fresh ? 9 : 7;
     for (let i = 0; i < n; i++) {
-      const period = fresh ? 70 + (i * 17) % 40 : 260 + (seed % 7) * 40;
-      const t = (tick + seed * 31 + i * 53) % period, life = fresh ? 46 : 40;
+      const period = 56 + (i * 17 + seed * 11) % 36;
+      const t = (tick + seed * 31 + i * 53) % period, life = 44;
       if (t > life) continue;
       const k = Math.sin((t / life) * Math.PI);                                    // 0 -> 1 -> 0
       const cyc = Math.floor((tick + seed * 31 + i * 53) / period);
