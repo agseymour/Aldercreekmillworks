@@ -1172,19 +1172,16 @@ ACM.ArtWorld = (function () {
     // lettering goes on after the pixels
     if (p.kind === "sign") {
       const lines = String(p.text || "").split("  ").map((l) => l.trim()).filter(Boolean);
-      c.font = 'bold 7px "Trebuchet MS", sans-serif';
-      const bw = Math.ceil(Math.max(...lines.map((l) => c.measureText(l).width))) + 8, bh = lines.length * 8 + 4, top = 10 - bh, ox = POX + 16 - bw / 2;
+      const bw = Math.max(...lines.map((l) => ACM.PixelFont.width(l))) + 8, bh = lines.length * 9 + 3, top = 10 - bh, ox = Math.round(POX + 16 - bw / 2);
       c.fillStyle = "#2a1a0e"; c.fillRect(ox - 1, top - 1 + POY, bw + 2, bh + 2);
       const g = c.createLinearGradient(0, top + POY, 0, top + POY + bh); g.addColorStop(0, "#8a6440"); g.addColorStop(1, "#5a3c22");
       c.fillStyle = g; c.fillRect(ox, top + POY, bw, bh);
       c.fillStyle = "#a07a50"; c.fillRect(ox, top + POY, bw, 1);
       c.fillStyle = "#3a2414"; c.fillRect(ox, top + POY + bh - 1, bw, 1);
-      c.fillStyle = "#f6e7bf"; c.textAlign = "center"; c.textBaseline = "top";
-      lines.forEach((ln, i) => c.fillText(ln, POX + 16, top + POY + 3 + i * 8));
+      lines.forEach((ln, i) => ACM.PixelFont.draw(c, ln, POX + 16, top + POY + 2 + i * 9, { align: "center", color: "#f6e7bf", shadow: "#2a1a0e" }));
       if (season === "Winter") { c.fillStyle = "#eef5fa"; c.fillRect(ox - 1, top + POY - 3, bw + 2, 2); }
     } else if (p.kind === "board") {
-      c.font = 'bold 8px "Trebuchet MS", sans-serif'; c.fillStyle = "#f6e7bf"; c.textAlign = "center"; c.textBaseline = "middle";
-      c.fillText("COMMISSIONS", POX + 48, POY + 3);
+      ACM.PixelFont.draw(c, "COMMISSIONS", POX + 48, POY, { align: "center", color: "#f6e7bf", shadow: "#2a1a0e" });
     }
     return (propCache[key] = { cv, ox: POX, oy: POY });
   }
@@ -1331,12 +1328,8 @@ ACM.ArtWorld = (function () {
     R(c, "#f0be59", x - 6, y - 4, 12, 4);
     R(c, "#f0be59", x - 9, y - 8, 18, 4);
     R(c, "#6b4a15", x - 9, y - 9, 18, 1);
-    c.font = 'bold 10px "Trebuchet MS", sans-serif';
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    const tw = Math.ceil(c.measureText("E").width);
-    c.fillStyle = "#241509";
-    c.fillText("E", x, y - 4);
+    if (ACM.PixelFont) ACM.PixelFont.draw(c, "E", x + 0.5, y - 7, { align: "center", color: "#241509" });
+    else { c.font = 'bold 10px "Trebuchet MS", sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#241509"; c.fillText("E", x, y - 4); }
   }
 
   function drawTileCursor(c, tx, ty, ok) {
