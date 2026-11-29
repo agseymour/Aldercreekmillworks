@@ -152,7 +152,8 @@ ACM.Map = (function () {
     { id: 'assembly_table', kind: 'assembly', x: 16, y: 10, w: 4, h: 2 },
     { id: 'lumber_rack', kind: 'rack', x: 18, y: 6, w: 3, h: 2 },
     { id: 'sawhorses', kind: 'sawhorses', x: 11, y: 13, w: 2, h: 1 },
-    { id: 'drafting_table', kind: 'drafting', x: 15, y: 6, w: 2, h: 2 }
+    { id: 'drafting_table', kind: 'drafting', x: 15, y: 6, w: 2, h: 2 },
+    { id: 'tool_wall', kind: 'toolwall', x: 17, y: 6, w: 1, h: 1 }     // pegboard where the workshop tools hang
   ];
   furniture.forEach((f) => rect(blocked, f.x, f.y, f.x + f.w - 1, f.y + f.h - 1));
   // power tools appear (and become solid) once the student owns them. They stand against the walls, leaving
@@ -197,6 +198,7 @@ ACM.Map = (function () {
     { id: 'drafting_table', shortLabel: 'Drafting Table', prompt: 'Drafting Table — learn to draw plans to scale, then design your own piece to build', ix: 16, iy: 8.5, hit: furniture[5] },
     { id: 'layout_bench', shortLabel: 'Layout & Milling', prompt: 'Layout & Milling Bench — Fractional tape measure, Jointer, Planer, Table & Band Saws', ix: 13, iy: 12.5, hit: furniture[1] },
     { id: 'assembly_table', shortLabel: 'Assembly & Finish', prompt: 'Assembly & Finishing Table — Framing square check, pilot holes, fastening & delivery', ix: 18, iy: 12.5, hit: furniture[2] },
+    { id: 'tool_wall', shortLabel: 'Tool Wall', prompt: 'Tool Wall: your workshop tools hang here. Look them over and learn about each one.', ix: 17.5, iy: 7.5, hit: furniture[6] },
     { id: 'lumber_rack', shortLabel: 'Lumber Rack & Milling', prompt: 'Lumber Rack — check your boards and logs, and mill logs into lumber if you own the right machines', ix: 19.5, iy: 8.5, hit: furniture[3] },
     { id: 'tool_shop', shortLabel: "Seymour's Hardware", prompt: "Seymour's Hardware & Tools — Chat with Seymour, buy tools, PPE & sharpen blades", ix: 52, iy: 13.5, hit: bld('hardware') },
     { id: 'lumber_mill', shortLabel: "Routledge's Sawmill", prompt: "Routledge's Sawmill & Nursery — Buy S4S/Rough lumber & tree saplings from Routledge", ix: 74, iy: 13.5, hit: bld('sawmill') },

@@ -1140,9 +1140,9 @@ ACM.Game = (function () {
           <button class="btn-wood btn-sm" data-act="howto">How it works</button></div>
       </div>
       <h3>Your commissions (${mine.length}/${MAX_JOBS})</h3>
-      <div class="card-grid">${mine.map((p) => card(p, true)).join("") || "<p class='item-meta'>None yet. Pick one below.</p>"}</div>
-      <h3 style="margin-top:12px;">Available now (★${tierOK} or below)</h3>
-      <div class="card-grid">${open.map((p) => card(p, false)).join("") || "<p class='item-meta'>Nothing new. Raise your rating to unlock more.</p>"}</div>
+      <div class="card-grid">${mine.map((p) => card(p, true)).join("") || "<p class='item-meta'>None right now.</p>"}</div>
+      <div class="tut-box" style="margin-top:12px;"><strong>Looking for work?</strong> New commissions come from your neighbours: chat with them and they'll tell you what they need.
+        ${(() => { const w = whoHasWork(); return w.length ? ` Right now, <strong>${w.map((n) => escapeHtml(n.name)).join(", ")}</strong> could use your help.` : " Nobody needs anything at your level right now. A higher rating unlocks bigger jobs."; })()}</div>
     `);
   }
 
@@ -1278,10 +1278,19 @@ ACM.Game = (function () {
     return line;
   }
 
+  /* New commissions only come from neighbours, in conversation. ACM.REQUESTS says who asks for each one
+     (clients without a face, like the Council, are passed on by a neighbour who knows them). */
+  const askedBy = (p) => (ACM.REQUESTS && ACM.REQUESTS[p.id] ? ACM.REQUESTS[p.id].by : ((ACM.NPCS || []).find((n) => n.clientKey && p.client.indexOf(n.clientKey) >= 0) || {}).id);
   function npcJobs(npc) {
     const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
-    return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && p.client.indexOf(npc.clientKey) >= 0 && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
+    return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && askedBy(p) === npc.id && p.tier <= tierOK && !(p.boat && state.boat) && !state.accepted.includes(p.id) && !pendingProduct(p.id));
   }
+  // jobs this neighbour will want once you reach the next tier (mentioned in passing)
+  function npcUpcoming(npc) {
+    const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
+    return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && askedBy(p) === npc.id && p.tier === tierOK + 1 && !state.completedProjectIds.includes(p.id));
+  }
+  function whoHasWork() { return (ACM.NPCS || []).filter((n) => npcJobs(n).length); }
 
   function openNpcDialog(id, speech, view) {
     const npc = npcById(id);
@@ -1314,6 +1323,18 @@ ACM.Game = (function () {
         (r.giftDay === state.dayCount ? "<span class='item-meta'>You've already given a gift today. Come back tomorrow.</span>"
           : items.length ? items.map(giftBtn).join("") : "<span class='item-meta'>You have nothing to give yet.</span>") +
         `</div><div class="dialog-actions"><button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">Back</button></div>`;
+    } else if (view && view.indexOf("offer:") === 0) {
+      const p = projectById(view.slice(6));
+      const best = p && p.lumberReq.preferredId ? (lumberDef(p.lumberReq.preferredId) || {}).name : null;
+      const full = state.accepted.length >= MAX_JOBS;
+      body += p ? `<div class="offer-card"><div class="item-title">${escapeHtml(p.title)}</div>
+          <div class="item-meta">Pays $${p.basePay} · +${p.starGain}★ · Tier ${p.tier}${best ? " · Best wood: " + escapeHtml(best) : ""}</div>
+          ${full ? `<p class="item-meta" style="color:#b91c1c;">You already have ${MAX_JOBS} commissions on the go. Finish or drop one first (Commissions, at the top).</p>` : ""}
+        </div>
+        <div class="dialog-actions" style="flex-wrap:wrap;">
+          <button class="btn-green btn-sm" data-act="job-accept-npc" data-pid="${p.id}" data-npc="${id}" ${full ? "disabled" : "data-space"}>I'd be glad to build it</button>
+          ${ACM.Sheet ? ACM.Sheet.button(p.id, "Project sheet") : ""}
+          <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">Maybe later</button></div>` : "";
     } else if (view === "jobs") {
       const jobs = npcJobs(npc);
       body += `<h3 style="margin-top:10px;">${escapeHtml(npc.name)} could use some help</h3><div class="dialog-actions" style="flex-direction:column;align-items:stretch;">` +
@@ -1327,7 +1348,7 @@ ACM.Game = (function () {
       body += `<div class="dialog-actions">
         <button class="btn-green btn-sm" data-act="chat" data-npc="${id}"${ho ? "" : " data-space"}>${r.talkDay === state.dayCount ? "Chat again" : "Chat (+friendship)"}</button>
         <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="gift">Give a gift</button>
-        ${jobs.length ? `<button class="btn-brass btn-sm" data-act="npc" data-npc="${id}" data-view="jobs">Commissions (${jobs.length})</button>` : ""}
+        ${jobs.length ? `<button class="btn-brass btn-sm" data-act="npc" data-npc="${id}" data-view="jobs">Ask about work (${jobs.length})</button>` : ""}
         ${id === "clara" ? `<button class="btn-brass btn-sm" data-act="provisions">Pantry food that keeps</button>` : ""}
         ${meal ? `<button class="btn-green btn-sm" data-act="meal" data-npc="${id}">${meal.name} ($${meal.cost}, +${meal.energy}⚡)</button>` : ""}
         ${id === "seymour" ? `<button class="btn-wood btn-sm" data-act="shop-tools">Browse tools</button>` : ""}
@@ -1355,6 +1376,22 @@ ACM.Game = (function () {
       let gain = 0;
       if (r.talkDay !== state.dayCount) { gain = 25; r.talkDay = state.dayCount; addFriend(id, 25); logEvent("talk", { npc: id }); }
       spendTime(5, 0);
+      // a neighbour with work you're ready for brings it up (not the same job twice in one day)
+      r.asked = r.asked || {};
+      const offer = npcJobs(npc).find((p) => r.asked[p.id] !== state.dayCount);
+      if (offer && (Math.random() < 0.7 || r.asked[offer.id] == null)) {
+        r.asked[offer.id] = state.dayCount;
+        logEvent("offer", { npc: id, pid: offer.id });
+        openNpcDialog(id, escapeHtml((ACM.REQUESTS[offer.id] || {}).pitch || `I could use a ${offer.title}. Would you build it?`), "offer:" + offer.id);
+        return;
+      }
+      // before you're ready, they sometimes mention what they'll need one day
+      const later = npcUpcoming(npc).find((p) => ACM.REQUESTS && ACM.REQUESTS[p.id] && r.asked["soon_" + p.id] == null);
+      if (later && Math.random() < 0.2) {
+        r.asked["soon_" + later.id] = state.dayCount;
+        openNpcDialog(id, `I'll need ${escapeHtml(ACM.REQUESTS[later.id].need)} one day. When you've got a bit more experience, come and talk to me about it.`, "");
+        return;
+      }
       openNpcDialog(id, pickLine(npc, r) + (gain ? "" : ""), "");
     } else if (act === "gift") {
       const npc = npcById(id), r = relOf(id), key = el.dataset.item;
@@ -1373,8 +1410,9 @@ ACM.Game = (function () {
       const m = MEALS[id];
       if (eat(m.cost, m.energy, m.name)) openNpcDialog(id, "Enjoy! Eat well, work well.", "");
     } else if (act === "job-accept-npc") {
-      if (acceptJob(el.dataset.pid)) toast("Commission accepted! Open the Layout Bench in your workshop to work on it.", "good");
-      openNpcDialog(id, "Wonderful. I'll be here when it's done.", "jobs");
+      const ok = acceptJob(el.dataset.pid);
+      if (ok) toast("Commission accepted! Open the Layout Bench in your workshop to work on it.", "good");
+      openNpcDialog(id, ok ? "Wonderful! Take your time and do it right. I'll be here when it's done." : "No rush. Come back when you've got room for it.", "");
     }
   }
 
@@ -1426,8 +1464,10 @@ ACM.Game = (function () {
       return { key: "job", html: `<strong>Working on:</strong> ${escapeHtml(j.title)} (${escapeHtml(j.client)}). Next: ${next}.`, npc: null, job: j, missingTool };
     }
     const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
-    if (!state.boat && tierOK >= 3) return { key: "boat", html: "Take on the <strong>Row Boat</strong> commission at the Town Board. Captain Doucet wants a boat for the river.", npc: "doucet" };
-    return { key: "board", html: "Pick a commission at the <strong>Town Board</strong>, then talk with neighbours to build friendships.", npc: null };
+    if (!state.boat && tierOK >= 3 && !state.accepted.includes("boat_rowboat")) return { key: "boat", html: "Talk to <strong>Captain Doucet</strong>. He's hoping someone will build him a row boat for the river.", npc: "doucet" };
+    const w = whoHasWork();
+    if (w.length) return { key: "board", html: `Find new work: talk to <strong>${escapeHtml(w[0].name)}</strong>${w.length > 1 ? ` (or ${w.slice(1, 3).map((n) => escapeHtml(n.name)).join(", ")})` : ""}. Neighbours mention what they need when you chat.`, npc: w[0].id };
+    return { key: "board", html: "Talk with your neighbours and build friendships. A higher rating will bring bigger requests.", npc: null };
   }
   const stripTags = (h) => String(h || "").replace(/<[^>]+>/g, "");
   /* Write text into the page only when it actually changes. Rewriting the same words every frame makes Chrome's
@@ -1499,11 +1539,15 @@ ACM.Game = (function () {
   const SLOT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
   let hoverKey = null, invCur = 0, invHeld = null, invTab = "items";
 
+  /* Only tools you use out in the world travel in the backpack: the axe for felling, and the tape measure and
+     framing square for measuring things around town. Everything else (saws, hammer, drill, machines, safety gear)
+     stays in the workshop, on the Tool Wall or the shop floor, and is used from the benches. */
+  const CARRIED_TOOLS = ["felling_axe", "tape_measure", "framing_square"];
   function invItems() {
     const out = new Map();
     (state.ownedTools || []).forEach((id) => {
       const t = ACM.TOOLS.find((x) => x.id === id);
-      if (!t) return;
+      if (!t || !CARRIED_TOOLS.includes(id)) return;
       const dur = (state.toolDurability || {})[id];
       out.set("tool:" + id, { key: "tool:" + id, name: t.name, qty: 1, desc: t.desc, extra: t.maxDurability < 500 && dur != null ? `Blade condition ${dur}/${t.maxDurability}` : "" });
     });
@@ -1607,6 +1651,28 @@ ACM.Game = (function () {
     const key = state.slots[state.sel];
     if (key && key.indexOf("food:") === 0) { eatFood(key.slice(5)); return; }
     quickEat();
+  }
+
+  // ---- the Tool Wall: the workshop's tools live here, not in the backpack ----
+  function openToolWall() {
+    const owned = (state.ownedTools || []).map((id) => ACM.TOOLS.find((t) => t.id === id)).filter(Boolean);
+    const machineIds = (ACM.Map && ACM.Map.machines || []).map((m) => m.tool);
+    const groups = [
+      ["Hand & power tools", owned.filter((t) => t.category === "tool" && !CARRIED_TOOLS.includes(t.id) && !machineIds.includes(t.id))],
+      ["Machines on the shop floor", owned.filter((t) => machineIds.includes(t.id))],
+      ["Safety gear (worn automatically)", owned.filter((t) => t.category === "safety" && !machineIds.includes(t.id))],
+      ["In your backpack", owned.filter((t) => CARRIED_TOOLS.includes(t.id))]
+    ];
+    const card = (t) => {
+      const dur = (state.toolDurability || {})[t.id], worn = t.maxDurability < 500 && dur != null;
+      return `<div class="tw-card"><canvas width="32" height="32" data-icon="tool:${t.id}"></canvas><div><div class="item-title" style="font-size:0.9rem">${escapeHtml(t.name)}</div>
+        ${worn ? `<div class="item-meta">Blade ${dur}/${t.maxDurability}${dur <= t.maxDurability * 0.3 ? ' · <span style="color:#b91c1c">needs sharpening at Seymour\'s</span>' : ""}</div>` : ""}
+        ${ACM.ShopFX ? `<button class="btn-wood btn-sm" data-tw-learn="${t.id}">🔍 Learn about it</button>` : ""}</div></div>`;
+    };
+    const body = groups.filter(([, list]) => list.length).map(([title, list]) => `<h4 class="tw-head">${title}</h4><div class="tw-grid">${list.map(card).join("")}</div>`).join("");
+    openModal("Tool Wall", `<p class="item-meta">Workshop tools stay here in the shop, ready at the benches, so your backpack only carries what you need out in the world. Buy new tools at Seymour's Hardware.</p>${body}`);
+    document.querySelectorAll("#modal-body canvas[data-icon]").forEach((cv) => { const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.drawImage(ACM.Icons.get(cv.dataset.icon), 0, 0); });
+    document.querySelectorAll("#modal-body [data-tw-learn]").forEach((b) => (b.onclick = () => ACM.ShopFX.inspect(b.dataset.twLearn, ACM.Game, openToolWall)));
   }
 
   // ---- full backpack window ----
@@ -2101,6 +2167,7 @@ ACM.Game = (function () {
     else if (id === "ranger_map") openForestReport();
     else if (id === "bed") { sleepNow(false); }
     else if (id === "lumber_rack") openLumberRack();
+    else if (id === "tool_wall") openToolWall();
     else if (id === "blueprint_desk") ACM.Minigames.openBlueprintDesk(this);
     else if (id === "drafting_table") ACM.Drafting.open(ACM.Game);
     else if (id === "tool_shop") openToolShop();

@@ -208,9 +208,9 @@ ACM.Chatter = (function () {
         ? `Is that my ${t} I see? I've been looking forward to it!`
         : `I heard your ${t} is finished. Don't keep ${clientName(mi.job)} waiting!`);
     } else if (mi && mi.key === "boat") add("goal_boat", "boat", npc.id === "doucet" ? 6 : 2, npc.id === "doucet"
-      ? `Now that your rating's up, I've a favour to ask. Check the Town Board for my row boat commission.`
-      : `Captain Doucet's been hoping someone would build him a row boat. Have you seen it on the Town Board?`);
-    else if (mi && mi.key === "board") add("goal_board_" + day, "deliver", 1, `Have you checked the Town Board lately? There's always somebody needing something built.`);
+      ? `Now that your rating's up, I've been meaning to ask you something. Chat with me a while.`
+      : `Captain Doucet's been hoping someone would build him a row boat. You should go and talk to him.`);
+    else if (mi && mi.key === "board") add("goal_board_" + day, "deliver", 1, mi.npc && mi.npc !== npc.id ? `I heard ${esc((ctx.npcById(mi.npc) || { name: "someone" }).name)} could use a woodworker. You should go and have a chat.` : `Keep chatting with folks around the village. Somebody always needs something built.`);
     else if (mi && mi.key === "story") add("goal_story", "people", 2, `The old house is waiting for you, you know. One careful piece at a time.`);
     // machines owned without the permit to use them
     if (ctx.permitsNeeded) for (const tid of st.ownedTools || []) {

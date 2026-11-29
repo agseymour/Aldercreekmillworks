@@ -18,7 +18,7 @@ ACM.Dock = (function () {
     if (!S.boat) {
       const tierOK = Math.max(1, Math.floor(S.stars + 0.35));
       game.openModal("River Dock", `<p>A little pier juts out into the river. The water is dark and quiet, and it flows away to the south, out of the village.</p>
-        <p class="item-meta">${tierOK >= 3 ? "Captain Doucet is looking for someone to build a row boat. Check the Town Board." : "Someday, with the skills of a Tier 3 woodworker, you might build something to float here."}</p>
+        <p class="item-meta">${tierOK >= 3 ? "Captain Doucet is looking for someone to build a row boat. Go and talk to him." : "Someday, with the skills of a Tier 3 woodworker, you might build something to float here."}</p>
         <div class="dialog-actions"><button class="btn-wood btn-sm" data-act="close">OK</button></div>`);
       return;
     }
