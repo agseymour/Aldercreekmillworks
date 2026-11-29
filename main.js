@@ -1232,6 +1232,16 @@ ACM.Game = (function () {
       const g = ACM.Chatter.candidates(npc, chatterCtx(h)).filter((c) => c.key.indexOf("ghost_") === 0 && !r.said.some((x) => x.k === c.key));
       if (g.length) { const c = g[Math.floor(Math.random() * g.length)]; r.said.push({ k: c.key, d: state.dayCount }); return c.text; }
     }
+    // helpful game tips: any neighbour may share one, and they can come round again (not from the same person within 3 days)
+    if (ACM.Hints && Math.random() < (h < 3 ? 0.35 : 0.25)) {
+      const tips = ACM.Hints.forNpc(npc, state).filter((c) => !r.said.some((x) => x.k === c.key));
+      if (tips.length) {
+        let roll = Math.random() * tips.reduce((t, c) => t + c.w, 0), pick = tips[0];
+        for (const c of tips) { roll -= c.w; if (roll <= 0) { pick = c; break; } }
+        r.said.push({ k: pick.key, d: state.dayCount });
+        return pick.text;
+      }
+    }
     // their own lines: unheard small talk first; once you're close they stop repeating first-meeting talk
     const unseenTalk = npc.talk.findIndex((_, k) => !r.seen["talk" + k]);
     if (unseenTalk >= 0 && h < 6) { r.seen["talk" + unseenTalk] = 1; return npc.talk[unseenTalk]; }

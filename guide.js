@@ -123,6 +123,12 @@ ACM.Guide = (function () {
       sendText({ from: "unknown", text: ACM.Eggs.wrongNumber(s.dayCount * 131 + p.n) }, "wrong");
       return;
     }
+    // now and then (never more than one every 3 days), a neighbour texts a clue about something worth a closer look;
+    // each clue is only ever sent once
+    if (ACM.Hints && s.dayCount >= 2 && Math.random() < 0.35 && (p.last.clue == null || s.dayCount - p.last.clue >= 3)) {
+      const c = ACM.Hints.clue(s);
+      if (c) { sendText({ from: c.from, text: c.text }, "clue"); return; }
+    }
     const ms = G().mission(), key = ms && ms.key;
     if (!key || (p.last[key] != null && s.dayCount - p.last[key] < 2)) return;   // don't repeat the same nudge within 2 days
     const msg = compose(ms);
