@@ -619,10 +619,13 @@ ACM.Game = (function () {
   }
 
   /* Where you sleep: until your house has walls and a roof (homestead Stage 3, when the bed goes in) you sleep on
-     Dr. Alverez's couch, and every night costs 5% of your cash. Once the house is built you sleep in your own bed,
+     Dr. Alverez's couch, and every night costs 5% of your cash (at least $10). Once the house is built you sleep in your own bed,
      for free, and that's the only place to sleep. */
   const houseBuilt = () => (state.homeStage || 0) >= 3;
-  const couchFee = () => Math.max(0, Math.round((state.cash || 0) * 0.05));
+  /* 5% of your cash, but never less than $10 a night, so spending down before bed doesn't make the couch cheap.
+     If you have less than $10, Dr. Alverez takes what you have (cash never goes below zero). */
+  const COUCH_MIN = 10;
+  const couchFee = () => Math.min(Math.max(0, Math.round(state.cash || 0)), Math.max(COUCH_MIN, Math.round((state.cash || 0) * 0.05)));
   const sleepLabel = () => `Sleep on Dr. Alverez's couch (−$${couchFee()})`;
   function sleepNow(passedOut, opts) {
     opts = opts || {};
@@ -635,7 +638,7 @@ ACM.Game = (function () {
     state.energy = passedOut ? Math.round(state.maxEnergy * 0.7) : state.maxEnergy;
     if (ACM.Audio) ACM.Audio.sfx("sleep");
     toast(passedOut ? `You woke at 8:00. (${state.season}, Day ${state.dayCount} — ${state.weather})` : `You slept well. A new day dawns: ${state.season}, Day ${state.dayCount} — ${state.weather}.`, "good");
-    if (fee) setTimeout(() => toast(`You paid Dr. Alverez $${fee} (5% of your cash) for a night on the couch. Build your house's walls and roof to sleep for free.`, ""), 900);
+    if (fee) setTimeout(() => toast(`You paid Dr. Alverez $${fee} for a night on the couch (5% of your cash, at least $${COUCH_MIN}). Build your house's walls and roof to sleep for free.`, ""), 900);
     logEvent("sleep", { passedOut: !!passedOut });
     updateHUD();
     ACM.CloudSync.saveToCloud(state);
@@ -1992,7 +1995,7 @@ ACM.Game = (function () {
     const story = ((state.story || {}).stage) || 0;
     openModal(`${state.shopName}: Homestead`, `${menuTabs("home")}
       <h3>Your house ${bar(st / 5, "#5cb85c")} <span class="item-meta">Stage ${st}/5</span></h3>
-      <p class="item-meta">${st >= 5 ? "Finished! Every commission earns +15% cash and reputation." : st >= 3 ? "Walls and roof are up: you sleep at home for free." : "Until it has walls and a roof (stage 3), you sleep on Dr. Alverez's couch for 5% of your cash."}</p>
+      <p class="item-meta">${st >= 5 ? "Finished! Every commission earns +15% cash and reputation." : st >= 3 ? "Walls and roof are up: you sleep at home for free." : "Until it has walls and a roof (stage 3), you sleep on Dr. Alverez's couch for 5% of your cash (at least $10 a night)."}</p>
       <div class="pm-projs">${stages}</div>
       <h3 style="margin-top:12px">Workshop ${bar(((ws.west ? 1 : 0) + (ws.east ? 1 : 0)) / 2, "#4a9bd6")}</h3><div class="pm-projs">${bays}</div>
       <h3 style="margin-top:12px">The family kitchen ${bar(story / 5, "#d9892b")} <span class="item-meta">${story}/5 pieces restored</span></h3>
