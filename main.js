@@ -1397,7 +1397,8 @@ ACM.Game = (function () {
       const c = pc.getContext("2d");
       c.fillStyle = "#cfe0b0"; c.fillRect(0, 0, 84, 110);
       c.fillStyle = "#8aa86a"; c.fillRect(0, 84, 84, 26);
-      ACM.ArtSprites.drawCharacter(c, 42, 80, npc.appearance, 3.4, 0, "down", npc.gear || {});
+      const hatted = ["sawmill", "grocer", "ranger", "captain", "orchard"].includes((npc.appearance || {}).outfit);
+      ACM.ArtSprites.drawCharacter(c, 42, hatted ? 95 : 80, npc.appearance, 3.4, 0, "down", npc.gear || {});   // room for a hat
     }
     if (ACM.Audio) ACM.Audio.sfx("talk");
   }

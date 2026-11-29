@@ -63,6 +63,21 @@ ACM.ArtSprites = (function () {
   const STEEL = ramp("#9aa3ad"), HANDLE = ramp("#b07a42"), MUFF = ramp("#e11d48");
   const IRIS = "#3b2a1f", PUPIL = "#150d09", WHITE = "#f8f4ee", LIP = "#9a4636", LENS = "rgba(190,232,255,0.55)", FRAME = "#0f5f8a";
 
+  /* Outfits. The player is a carpenter (flannel, jeans, a bib apron full of tools). Neighbours dress for their work.
+       top:  plaid | solid | knit (cardigan ribs) | coat (with buttons)
+       pants / skirt colours, apron: tools | plain | none, vest, suspenders, hat, glasses, beard, patch, nametag */
+  const OUTFITS = {
+    carpenter: { top: "plaid", apron: "tools" },
+    hardware:  { top: "solid", apron: "none", pants: "#6b5a44", vest: "#b0302a", nametag: true, glasses: true, tape: true },
+    sawmill:   { top: "plaid", apron: "none", pants: "#4a3a2a", suspenders: "#3a2418", hat: "hardhat", hatCol: "#f2b630" },
+    cafe:      { top: "solid", apron: "plain", pants: "#2e2a34" },
+    grocer:    { top: "solid", apron: "plain", pants: "#4a4a52", hat: "flatcap", hatCol: "#6b5a44" },
+    ranger:    { top: "solid", apron: "none", pants: "#3e5a3a", hat: "ranger", hatCol: "#8a6a3a", patch: true, belt: "#2a2a24" },
+    teacher:   { top: "knit", apron: "none", pants: "#55555f", glasses: true, collar: "#f2ead8" },
+    captain:   { top: "coat", apron: "none", pants: "#22283a", hat: "captain", hatCol: "#1e2a44", beard: true },
+    orchard:   { top: "solid", apron: "none", skirt: "#7a4a6a", hat: "sunhat", hatCol: "#e2c47a", dots: true }
+  };
+
   /* paints the character facing down / up / right at the origin (feet ~y=14) onto a 40x50 sprite canvas.
      "left" is drawn as "right" and mirrored by getCharacterSprite. */
   function paintCharacter(c, app, frame, facing, gear) {
@@ -72,6 +87,8 @@ ACM.ArtSprites = (function () {
     const S = ramp(app.skin || "#f3c69f"), H = ramp(app.hair || "#3b2618");
     const F = ramp(app.shirt || "#a83232"), A = ramp(app.apron || "#6b4423");
     const liftL = frame === 3 ? 1 : 0, liftR = frame === 1 ? 1 : 0;
+    const O = OUTFITS[app.outfit] || OUTFITS.carpenter;
+    const PANTS = O.pants ? ramp(O.pants) : DENIM, BLT = O.belt ? ramp(O.belt) : BELT;
 
     /* tartan flannel: dark bands every 4px, crossing points darkest, a thin light over-check */
     const plaid = (x0, y0, w, h, light) => {
@@ -82,6 +99,19 @@ ACM.ArtSprites = (function () {
         if (x === x0 + w - 1 && light !== "l") k--;
         if (y === y0 + h - 1) k--;
         P([F.d3, F.d2, F.d1, F.b, F.l1, F.l2][Math.max(0, Math.min(5, k + 1))], x, y);
+      }
+    };
+    /* any top: plaid flannel, or a plain / knit / coat fabric shaded at the edges */
+    const top = (x0, y0, w, h, light) => {
+      if (O.top === "plaid") return plaid(x0, y0, w, h, light);
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+        let col = F.b;
+        if (O.top === "knit" && (((y - b) % 2) + 2) % 2 === 1) col = F.d1;               // cardigan ribs
+        if (O.dots && ((x + y * 2) % 5 === 0)) col = F.l2;                                  // a little print on the dress
+        if (x === x0 && light !== "r") col = F.l1;
+        if (x === x0 + w - 1 && light !== "l") col = F.d1;
+        if (y === y0 + h - 1) col = F.d2;
+        P(col, x, y);
       }
     };
     const boot = (x, lift, w, toeRight) => {
@@ -105,10 +135,39 @@ ACM.ArtSprites = (function () {
       if (thumbDx) P(S.d1, x + thumbDx, y);
     };
     const sleeveArm = (x, y, light, thumbDx) => {
-      plaid(x, y, 3, 5, light);
+      top(x, y, 3, 5, light);
       R(F.l1, x, y + 5, 3, 1); R(F.d1, x, y + 6, 3, 1); P(F.l2, x + 1, y + 5);  // rolled cuff
       R(S.b, x, y + 7, 3, 1); P(S.d1, light === "l" ? x + 2 : x, y + 7);         // forearm
       hand(x, y + 8, thumbDx);
+    };
+    /* hats sit on top of the hair: a ranger's campaign hat, a captain's cap, a hard hat, a flat cap or a straw sun hat */
+    const hat = (view) => {
+      if (!O.hat) return;
+      const C = ramp(O.hatCol || "#6b5a44"), side = view === "right";
+      const cx = side ? -1 : 0;
+      if (O.hat === "ranger") {
+        R(C.d1, cx - 11, -21 + b, 22, 2); R(C.b, cx - 11, -21 + b, 22, 1);                         // wide flat brim
+        R(C.b, cx - 5, -27 + b, 10, 6); R(C.l1, cx - 5, -27 + b, 2, 6); R(C.d1, cx + 4, -26 + b, 1, 5);
+        P(C.d2, cx - 1, -27 + b); P(C.d2, cx + 1, -27 + b); R(C.d2, cx, -27 + b, 1, 2);             // pinched crown
+        R("#5a3a1e", cx - 5, -23 + b, 10, 1);                                                        // hat band
+      } else if (O.hat === "captain") {
+        R("#f2f0ea", cx - 7, -26 + b, 14, 3); R("#d8d4ca", cx - 7, -24 + b, 14, 1);                 // white top
+        R(C.b, cx - 7, -23 + b, 14, 2); R(C.d1, cx - 7, -22 + b, 14, 1);                            // navy band
+        if (view === "down") { R("#141414", cx - 6, -21 + b, 12, 1); R(BRASS.l1, cx - 1, -24 + b, 3, 2); }
+        if (side) { R("#141414", cx + 4, -21 + b, 5, 1); P(BRASS.l1, cx + 4, -23 + b); }
+      } else if (O.hat === "hardhat") {
+        R(C.b, cx - 7, -26 + b, 14, 5); R(C.l1, cx - 5, -26 + b, 6, 1); R(C.l2, cx - 4, -25 + b, 2, 1); R(C.d1, cx + 5, -25 + b, 2, 4);
+        R(C.d1, cx - 1, -26 + b, 2, 5);                                                              // the ridge
+        R(C.d1, cx - 8, -21 + b, 16, 1); if (side) R(C.d1, cx + 6, -21 + b, 4, 1);
+      } else if (O.hat === "flatcap") {
+        R(C.b, cx - 7, -24 + b, 14, 3); R(C.l1, cx - 6, -24 + b, 10, 1); R(C.d1, cx - 7, -22 + b, 14, 1);
+        if (view === "down") R(C.d2, cx - 6, -21 + b, 12, 1);
+        if (side) R(C.d2, cx + 5, -22 + b, 4, 1);
+      } else if (O.hat === "sunhat") {
+        R(C.d1, cx - 12, -21 + b, 24, 2); R(C.b, cx - 12, -21 + b, 24, 1);                          // broad straw brim
+        R(C.b, cx - 6, -26 + b, 12, 5); R(C.l1, cx - 6, -26 + b, 3, 5); for (let x = cx - 5; x < cx + 6; x += 2) P(C.d1, x, -24 + b);
+        R("#c0506a", cx - 6, -22 + b, 12, 1); if (view !== "up") { P("#e07a92", cx + 4, -23 + b); P("#e07a92", cx + 5, -22 + b); }   // ribbon and a flower
+      }
     };
     const hammer = (x, y) => {
       R(HANDLE.b, x, y + 1, 1, 6); P(HANDLE.l1, x, y + 2); P(HANDLE.d2, x, y + 6);
@@ -119,22 +178,32 @@ ACM.ArtSprites = (function () {
       /* ---------------- profile, facing +x ---------------- */
       const s = frame === 1 ? 2 : frame === 3 ? -2 : 0;
       // far leg + boot (in shade)
-      R(DENIM.d2, -3 - s, 2 + b, 5, 8 - b); R(DENIM.d1, -3 - s, 8, 5, 1);
+      R(PANTS.d2, -3 - s, 2 + b, 5, 8 - b); R(PANTS.d1, -3 - s, 8, 5, 1);
       boot(-3 - s, 0, 6, true); R("rgba(20,12,8,0.35)", -3 - s, 9, 6, 4);
       // near leg + boot
-      R(DENIM.b, -3 + s, 2 + b, 5, 8 - b - (s ? 1 : 0)); R(DENIM.l1, -3 + s, 3 + b, 1, 5);
-      R(DENIM.l1, -2 + s, 5 + b, 2, 1); P(DENIM.d1, 1 + s, 4 + b); P(DENIM.d1, 1 + s, 6 + b);
-      R(DENIM.l1, -3 + s, 8 - (s ? 1 : 0), 5, 1);
+      R(PANTS.b, -3 + s, 2 + b, 5, 8 - b - (s ? 1 : 0)); R(PANTS.l1, -3 + s, 3 + b, 1, 5);
+      R(PANTS.l1, -2 + s, 5 + b, 2, 1); P(PANTS.d1, 1 + s, 4 + b); P(PANTS.d1, 1 + s, 6 + b);
+      R(PANTS.l1, -3 + s, 8 - (s ? 1 : 0), 5, 1);
       boot(-3 + s, s ? 1 : 0, 6, true);
+      if (O.skirt) { const K = ramp(O.skirt); R(K.b, -6, 2 + b, 12, 6); R(K.l1, -6, 2 + b, 1, 6); R(K.d1, 5, 3 + b, 1, 5); R(K.d2, -6, 7 + b, 12, 1); for (let x = -4; x < 5; x += 3) P(K.d1, x, 4 + b); }
       // torso
-      plaid(-5, -8 + b, 10, 11);
-      R(BELT.b, -5, 2 + b, 10, 2); R(BELT.l1, -5, 2 + b, 10, 1); P(BRASS.b, 3, 2 + b);
-      // apron front panel and pouch
-      R(A.b, 2, -6 + b, 4, 11); R(A.l1, 2, -6 + b, 1, 11); R(A.d1, 5, -5 + b, 1, 10); R(A.d1, 2, 4 + b, 4, 1);
-      R(POUCH.b, 3, 1 + b, 3, 3); R(POUCH.l1, 3, 1 + b, 3, 1); R(POUCH.d1, 3, 3 + b, 3, 1); P(STEEL.l1, 4, 0 + b);
-      R(A.d1, 0, -8 + b, 2, 1); R(A.d1, 1, -7 + b, 2, 1); P(BRASS.l1, 2, -6 + b);    // strap over shoulder
-      P("#e8b830", 3, -7 + b); P("#e8b830", 3, -6 + b); P("#f2a0a0", 3, -8 + b);        // pencil in bib
-      hammer(-3, 2 + b);
+      top(-5, -8 + b, 10, 11);
+      if (!O.skirt) { R(BLT.b, -5, 2 + b, 10, 2); R(BLT.l1, -5, 2 + b, 10, 1); P(BRASS.b, 3, 2 + b); }
+      if (O.apron !== "none") {
+        // apron front panel (and the carpenter's pouch and pencil)
+        R(A.b, 2, -6 + b, 4, 11); R(A.l1, 2, -6 + b, 1, 11); R(A.d1, 5, -5 + b, 1, 10); R(A.d1, 2, 4 + b, 4, 1);
+        R(A.d1, 0, -8 + b, 2, 1); R(A.d1, 1, -7 + b, 2, 1); P(BRASS.l1, 2, -6 + b);    // strap over shoulder
+        if (O.apron === "tools") {
+          R(POUCH.b, 3, 1 + b, 3, 3); R(POUCH.l1, 3, 1 + b, 3, 1); R(POUCH.d1, 3, 3 + b, 3, 1); P(STEEL.l1, 4, 0 + b);
+          P("#e8b830", 3, -7 + b); P("#e8b830", 3, -6 + b); P("#f2a0a0", 3, -8 + b);    // pencil in bib
+          hammer(-3, 2 + b);
+        }
+      }
+      if (O.vest) { const V = ramp(O.vest); R(V.b, -5, -8 + b, 9, 10); R(V.l1, -5, -8 + b, 1, 10); R(V.d1, -5, 1 + b, 9, 1); R(F.l1, 3, -8 + b, 2, 9); }
+      if (O.suspenders) { const U = ramp(O.suspenders); R(U.b, 1, -8 + b, 1, 10); P(BRASS.l1, 1, -2 + b); }
+      if (O.top === "coat") { [-6, -3, 0].forEach((y) => P(BRASS.l1, 3, y + b)); R(F.d2, 4, -8 + b, 1, 10); }
+      if (O.patch) { R("#c8a24a", -3, -6 + b, 3, 3); P("#3e5a3a", -2, -5 + b); }
+      if (O.tape) { R("#e8c830", 2, 1 + b, 3, 3); P("#2a2a2a", 3, 2 + b); }
       // collar + neck
       R(S.d1, -1, -9 + b, 4, 2); R(S.d2, 1, -9 + b, 2, 1); R(F.l1, -2, -9 + b, 2, 2); P(F.l2, 2, -8 + b);
       // head
@@ -155,6 +224,9 @@ ACM.ArtSprites = (function () {
       [[-4, -19], [-2, -20], [-5, -16], [-3, -14], [1, -20]].forEach(([x, y]) => P(H.d1, x, y + b));
       // ear over hair
       R(S.b, -2, -16 + b, 2, 3); P(S.d2, -2, -15 + b); P(S.d1, -1, -14 + b); P(S.l1, -1, -16 + b);
+      if (O.beard) { const BD = ramp("#e8e4dc"); R(BD.b, 0, -13 + b, 6, 4); R(BD.d1, 0, -10 + b, 5, 1); R(BD.b, -1, -15 + b, 2, 3); P(LIP, 4, -12 + b); }
+      if (O.glasses) { R("#5a4636", 1, -16 + b, 4, 1); R("#5a4636", 1, -12 + b, 4, 1); P("#5a4636", 1, -15 + b); P("#5a4636", 1, -14 + b); P("#5a4636", 1, -13 + b); P("#5a4636", 4, -14 + b); R("#5a4636", -2, -15 + b, 3, 1); }
+      hat("right");
       // near arm, swinging opposite to the near leg
       const a = s > 0 ? -1 : s < 0 ? 1 : 0;
       sleeveArm(-2 + a, -7 + b, null, 0);
@@ -170,35 +242,62 @@ ACM.ArtSprites = (function () {
 
     const back = facing === "up";
     // legs + boots
-    leg(-6, liftL, "l", DENIM); leg(0, liftR, "r", DENIM);
-    if (back) { R(DENIM.d1, -5, 4 + b, 3, 2); R(DENIM.d1, 1, 4 + b, 3, 2); P(DENIM.l1, -4, 4 + b); P(DENIM.l1, 2, 4 + b); }
-    else R(DENIM.d2, -1, 5 + b, 2, 4 - Math.max(liftL, liftR));
+    leg(-6, liftL, "l", PANTS); leg(0, liftR, "r", PANTS);
+    if (back) { R(PANTS.d1, -5, 4 + b, 3, 2); R(PANTS.d1, 1, 4 + b, 3, 2); P(PANTS.l1, -4, 4 + b); P(PANTS.l1, 2, 4 + b); }
+    else R(PANTS.d2, -1, 5 + b, 2, 4 - Math.max(liftL, liftR));
     boot(-6, liftL, 5, false); boot(1, liftR, 5, true);
     if (back) { R(BOOT.d2, -6, 12 - liftL, 5, 1); R(BOOT.d2, 1, 12 - liftR, 5, 1); }
     else { P("#d8b57e", -4, 9 - liftL); P("#d8b57e", 3, 9 - liftR); P("#d8b57e", -4, 10 - liftL); P("#d8b57e", 3, 10 - liftR); }
+    // a skirt (over the legs, the boots show below)
+    if (O.skirt) {
+      const K = ramp(O.skirt);
+      for (let y = 0; y < 7; y++) { const w = 14 + Math.floor(y / 2) * 2; R(y === 6 ? K.d2 : K.b, -w / 2, 2 + b + y, w, 1); P(K.l1, -w / 2, 2 + b + y); P(K.d1, w / 2 - 1, 2 + b + y); }
+      for (let x = -5; x < 6; x += 3) R(K.d1, x, 4 + b, 1, 4);
+    }
     // torso
-    plaid(-7, -8 + b, 14, 11);
-    R(BELT.b, -7, 2 + b, 14, 2); R(BELT.l1, -7, 2 + b, 14, 1); R(BELT.d1, -7, 3 + b, 14, 1);
-    if (back) {
+    top(-7, -8 + b, 14, 11);
+    if (!O.skirt) { R(BLT.b, -7, 2 + b, 14, 2); R(BLT.l1, -7, 2 + b, 14, 1); R(BLT.d1, -7, 3 + b, 14, 1); }
+    if (O.apron === "none") {
+      // no apron: the outfit's own details
+      if (O.vest) {
+        const V = ramp(O.vest);
+        if (back) { R(V.b, -7, -8 + b, 14, 10); R(V.l1, -7, -8 + b, 1, 10); R(V.d1, 6, -8 + b, 1, 10); R(V.d2, -7, 1 + b, 14, 1); }
+        else { R(V.b, -7, -8 + b, 5, 10); R(V.b, 2, -8 + b, 5, 10); R(V.l1, -7, -8 + b, 1, 10); R(V.d1, 6, -8 + b, 1, 10); R(V.d1, -3, -6 + b, 1, 8); R(V.d1, 2, -6 + b, 1, 8); R(V.d2, -7, 1 + b, 5, 1); R(V.d2, 2, 1 + b, 5, 1); }
+      }
+      if (O.suspenders) { const U = ramp(O.suspenders); if (back) { for (let i = 0; i < 10; i++) { P(U.b, -4 + Math.floor(i / 3), -8 + i + b); P(U.b, 3 - Math.floor(i / 3), -8 + i + b); } } else { R(U.b, -4, -8 + b, 1, 10); R(U.b, 3, -8 + b, 1, 10); P(BRASS.l1, -4, -1 + b); P(BRASS.l1, 3, -1 + b); } }
+      if (!back) {
+        if (O.top === "coat") { R(F.d2, 0, -8 + b, 1, 10); [-6, -3, 0].forEach((y) => { P(BRASS.l1, -2, y + b); P(BRASS.l1, 2, y + b); }); R(F.l1, -4, -8 + b, 3, 2); R(F.l1, 1, -8 + b, 3, 2); }
+        if (O.top === "knit") { R(F.d2, 0, -8 + b, 1, 10); [-6, -3, 0].forEach((y) => P(F.l2, -1, y + b)); }
+        if (O.collar) { R(O.collar, -3, -8 + b, 6, 3); P(F.d1, 0, -6 + b); }
+        if (O.patch) { R("#c8a24a", -6, -6 + b, 3, 3); P("#3e5a3a", -5, -5 + b); R(F.d1, 2, -6 + b, 3, 2); P("#d0c8a8", 3, -6 + b); }   // shoulder patch, pocket and badge
+        if (O.nametag) { R("#f2ead8", 3, -5 + b, 3, 2); P("#3a2c22", 4, -4 + b); }
+        if (O.tape) { R("#e8c830", 3, 1 + b, 3, 3); P("#2a2a2a", 4, 2 + b); }
+        if (!O.skirt) { R(BRASS.b, -1, 2 + b, 3, 2); P(BLT.d2, 0, 3 + b); P(BRASS.l2, -1, 2 + b); }
+      }
+    } else if (back) {
       // cross-back apron straps and the waist tie
       for (let i = 0; i < 10; i++) { P(A.d1, -5 + i, -8 + i + b); P(A.d1, 4 - i, -8 + i + b); }
       P(A.b, -5, -8 + b); P(A.b, 4, -8 + b);
       R(A.b, -2, 2 + b, 4, 2); P(A.d1, 0, 2 + b); P(A.l1, -2, 2 + b);
       R(A.b, -2, 4 + b, 1, 2); R(A.d1, 1, 4 + b, 1, 3); P(A.l1, -2, 4 + b);
     } else {
-      R(BRASS.b, -1, 2 + b, 3, 2); P(BELT.d2, 0, 3 + b); P(BRASS.l2, -1, 2 + b);
-      // apron bib with stitched hem, straps, rivets, tool pouch
-      R(A.b, -5, -6 + b, 10, 12); R(A.l1, -5, -6 + b, 1, 12); R(A.d1, 4, -6 + b, 1, 12);
-      R(A.d1, -5, 5 + b, 10, 1); R(A.l1, -4, -6 + b, 8, 1);
-      for (let x = -3; x < 4; x += 2) P(A.l1, x, 4 + b);
+      R(BRASS.b, -1, 2 + b, 3, 2); P(BLT.d2, 0, 3 + b); P(BRASS.l2, -1, 2 + b);
+      // apron bib with stitched hem and straps (a carpenter's adds a pencil, a folding rule, a pouch and a hammer)
+      const long = O.apron === "plain" ? 3 : 0;                                       // shop aprons hang longer
+      R(A.b, -5, -6 + b, 10, 12 + long); R(A.l1, -5, -6 + b, 1, 12 + long); R(A.d1, 4, -6 + b, 1, 12 + long);
+      R(A.d1, -5, 5 + b + long, 10, 1); R(A.l1, -4, -6 + b, 8, 1);
+      for (let x = -3; x < 4; x += 2) P(A.l1, x, 4 + b + long);
       R(A.d1, -5, -8 + b, 2, 2); R(A.d1, 3, -8 + b, 2, 2); P(A.d2, -4, -8 + b); P(A.d2, 4, -8 + b);
       P(BRASS.l1, -4, -6 + b); P(BRASS.l1, 3, -6 + b);
       R(A.d1, -3, -3 + b, 6, 1);                                                      // bib pocket seam
-      R("#e8b830", -2, -6 + b, 1, 3); P("#f2a0a0", -2, -7 + b); P("#b8861c", -2, -4 + b); // pencil
-      R(STEEL.b, 1, -5 + b, 2, 2); P(STEEL.l2, 1, -5 + b); P(STEEL.d1, 2, -4 + b);      // folding rule
-      R(POUCH.b, -4, 1 + b, 8, 4); R(POUCH.l1, -4, 1 + b, 8, 1); R(POUCH.d1, -4, 4 + b, 8, 1);
-      R(POUCH.d1, 0, 2 + b, 1, 2); P(POUCH.l2, -3, 1 + b); P(STEEL.l2, -2, 0 + b); P(STEEL.b, 2, 0 + b);
-      hammer(6, 2 + b);
+      if (O.apron === "tools") {
+        R("#e8b830", -2, -6 + b, 1, 3); P("#f2a0a0", -2, -7 + b); P("#b8861c", -2, -4 + b); // pencil
+        R(STEEL.b, 1, -5 + b, 2, 2); P(STEEL.l2, 1, -5 + b); P(STEEL.d1, 2, -4 + b);      // folding rule
+        R(POUCH.b, -4, 1 + b, 8, 4); R(POUCH.l1, -4, 1 + b, 8, 1); R(POUCH.d1, -4, 4 + b, 8, 1);
+        R(POUCH.d1, 0, 2 + b, 1, 2); P(POUCH.l2, -3, 1 + b); P(STEEL.l2, -2, 0 + b); P(STEEL.b, 2, 0 + b);
+        hammer(6, 2 + b);
+      } else { R(A.d1, -3, 1 + b, 6, 3); R(A.b, -3, 1 + b, 6, 1); }                   // a wide front pocket
+
     }
     // arms (swing when walking)
     const sw = frame === 1 ? 1 : frame === 3 ? -1 : 0;
@@ -244,6 +343,16 @@ ACM.ArtSprites = (function () {
       R(H.l1, -4, -22 + b, 6, 1); P(H.l2, -3, -22 + b); P(H.l1, -6, -21 + b); P(H.l1, -5, -20 + b);
       [[-2, -20], [1, -21], [3, -19], [-5, -19], [0, -19]].forEach(([x, y]) => P(H.d1, x, y + b));
     }
+    if (O.beard && !back) {
+      const BD = ramp("#e8e4dc");
+      R(BD.b, -5, -13 + b, 10, 3); R(BD.b, -4, -10 + b, 8, 2); R(BD.d1, -3, -9 + b, 6, 1); R(BD.b, -6, -15 + b, 1, 3); R(BD.b, 5, -15 + b, 1, 3);
+      R(BD.l1, -2, -12 + b, 4, 1); R(LIP, -1, -11 + b, 3, 1);                              // moustache and a glimpse of mouth
+    }
+    if (O.glasses && !back) {
+      // thin frames drawn around the eyes (not over them)
+      [-4, 1].forEach((x) => { R("#5a4636", x - 1, -16 + b, 5, 1); R("#5a4636", x - 1, -12 + b, 5, 1); R("#5a4636", x - 1, -15 + b, 1, 3); R("#5a4636", x + 3, -15 + b, 1, 3); P("rgba(220,240,255,0.5)", x + 2, -15 + b); });
+    }
+    hat(back ? "up" : "down");
     if (gear.safety_glasses && !back) {
       R(LENS, -5, -16 + b, 4, 3); R(LENS, 1, -16 + b, 4, 3);
       R(FRAME, -6, -16 + b, 12, 1); R(FRAME, -1, -15 + b, 2, 1);
@@ -261,9 +370,9 @@ ACM.ArtSprites = (function () {
 
   /* cached sprite + 1px outline tinted from the neighbouring colour (selective outlining) */
   function getCharacterSprite(app, frame, facing, gear) {
-    const key = [app.skin, app.hair, app.shirt, app.apron, frame % 4, facing, gear.safety_glasses ? 1 : 0, gear.ear_muffs ? 1 : 0].join("|");
+    const key = [app.skin, app.hair, app.shirt, app.apron, app.outfit || "", frame % 4, facing, gear.safety_glasses ? 1 : 0, gear.ear_muffs ? 1 : 0].join("|");
     if (spriteCache[key]) return spriteCache[key];
-    const W = 40, H = 50, OX = 20, OY = 32;
+    const W = 40, H = 54, OX = 20, OY = 36;
     const raw = document.createElement("canvas"); raw.width = W; raw.height = H;
     const rc = raw.getContext("2d"); rc.imageSmoothingEnabled = false;
     if (facing === "left") { rc.translate(W - OX, OY); rc.scale(-1, 1); }
