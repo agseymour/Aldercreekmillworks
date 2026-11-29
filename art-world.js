@@ -1406,7 +1406,8 @@ ACM.ArtWorld = (function () {
 
     if (chaser && ACM.ArtCritters) ACM.ArtCritters.drawSquirrelRun(ctx, chaser, chaser.x * cam.wz - cam.x, chaser.y * cam.wz - cam.y);
 
-    if (goal) drawGoalArrow(ctx, goal, cam, VIEW_W, VIEW_H, player);
+    const goals = [].concat(goal || []).filter(Boolean);
+    goals.forEach((g) => drawGoalArrow(ctx, g, cam, VIEW_W, VIEW_H, player));
 
     // minimap
     const mw = 144, mh = 96, mx = VIEW_W - mw - 10, my = 10;
@@ -1423,12 +1424,12 @@ ACM.ArtWorld = (function () {
       ctx.fillStyle = s.id === "legacy_house" ? "#e85d3a" : "#fff3b8";
       ctx.fillRect(Math.round(mx + s.sx * sx - 1), Math.round(my + s.sy * sy - 1), 3, 3);
     });
-    if (goal) {
-      const on = Math.floor(Date.now() / 350) % 2 === 0, gx = mx + goal.x * sx, gy = my + goal.y * sy;
+    goals.forEach((g) => {
+      const on = Math.floor(Date.now() / 350) % 2 === 0, gx = mx + g.x * sx, gy = my + g.y * sy;
       ctx.strokeStyle = on ? "#ffd84a" : "rgba(255,216,74,0.35)"; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(gx, gy, on ? 6 : 4, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = on ? "#ffd84a" : "#c9962a"; ctx.fillRect(Math.round(gx - 2), Math.round(gy - 2), 4, 4);
-    }
+    });
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(Math.round(mx + player.x * sx - 2), Math.round(my + player.y * sy - 2), 4, 4);
     ctx.strokeStyle = "#111";
@@ -1606,6 +1607,15 @@ ACM.ArtWorld = (function () {
     ctx.restore();
   }
 
+  /* a small speech puff beside a neighbour's head while they chat with friends (three dots, growing) */
+  function drawChatPuff(ctx, x, y, tick, dir) {
+    const n = 1 + Math.floor(tick / 18) % 3;
+    for (let i = 0; i < n; i++) {
+      const px = Math.round(x + dir * i * 5), py = Math.round(y - i * 3);
+      ctx.fillStyle = "rgba(60,40,24,0.55)"; ctx.fillRect(px - 2, py - 1, 5, 4);
+      ctx.fillStyle = "#fffbe8"; ctx.fillRect(px - 1, py, 3, 2);
+    }
+  }
   function drawNpcBubble(ctx, x, y, tick, kind) {
     const bob = Math.sin(tick / 14) * 2;
     ctx.fillStyle = "#fffbe8";
@@ -1625,6 +1635,7 @@ ACM.ArtWorld = (function () {
     drawLighting,
     fmtTime,
     drawNpcBubble,
+    drawChatPuff,
     drawGhost,
     drawClockAndEnergy,
     SPECIES,

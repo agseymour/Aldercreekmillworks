@@ -15,7 +15,7 @@ ACM.NPCS = [
     gear: { safety_glasses: true },
     posts: { day: [54, 14], evening: [61, 29] },
     loves: ["cedar_s4s", "log_cedar"],
-    likes: ["pine_s4s", "log_pine", "sapling_cedar"],
+    likes: ["pine_s4s", "log_pine", "red_oak_s4s"],
     dislikes: [],
     talk: [
       "Mornin'. Sharp tools, steady hands, and a good cup of tea. That's all a woodworker needs.",
@@ -33,9 +33,9 @@ ACM.NPCS = [
     clientKey: "Routledge",
     appearance: { skin: "#e0a97c", hair: "#6e737b", shirt: "#2e5e4e", apron: "#3d4852" },
     gear: {},
-    posts: { day: [76, 14], evening: [60, 31] },
+    posts: { day: [76, 14], evening: [62, 31] },
     loves: ["log_oak", "white_oak_rough", "walnut_rough"],
-    likes: ["log_maple", "log_cherry", "log_walnut", "hard_maple_rough", "sapling_walnut"],
+    likes: ["log_maple", "log_cherry", "log_walnut", "hard_maple_rough", "cherry_rough"],
     dislikes: [],
     talk: [
       "A tree's got a story in every ring. My job's just to open the book without tearing the pages.",
@@ -54,8 +54,8 @@ ACM.NPCS = [
     appearance: { skin: "#b97a56", hair: "#1c1c1e", shirt: "#2f7d6d", apron: "#e6d3b0" },
     gear: {},
     posts: { day: [53, 32], evening: [64, 29] },
-    loves: ["cedar_s4s", "sapling_cherry"],
-    likes: ["birch_rough", "log_birch", "poplar_s4s", "morel", "chanterelle", "blueberry"],
+    loves: ["chanterelle", "morel", "maple_fudge"],
+    likes: ["blueberry", "raspberry", "cranberry", "herring"],
     dislikes: [],
     talk: [
       "Come in out of the wind! A hot chowder and a rest will put your energy right back where it belongs.",
@@ -73,10 +73,10 @@ ACM.NPCS = [
     clientKey: "Mateo",
     appearance: { skin: "#e0a97c", hair: "#3b2618", shirt: "#b5651d", apron: "#8a6d3b" },
     gear: {},
-    posts: { day: [59, 29], evening: [66, 29] },
-    loves: ["sapling_maple", "pine_s4s", "maple_fudge"],
-    likes: ["log_pine", "spf_s4s", "sapling_pine"],
-    dislikes: ["reclaimed_barn"],
+    posts: { day: [59, 29], evening: [65, 31] },
+    loves: ["maple_fudge", "raspberry", "cranberry"],
+    likes: ["blueberry", "oatcakes", "bean_jar", "morel"],
+    dislikes: [],
     talk: [
       "Fresh bread, fresh cod, fresh gossip. I carry all three, and the bread's the most reliable.",
       "I carry sixty pounds of groceries a day in baskets that fall apart. A proper tote would change my life.",
@@ -93,9 +93,9 @@ ACM.NPCS = [
     clientKey: "MacLeod",
     appearance: { skin: "#f7d7c4", hair: "#8c4a27", shirt: "#2e5e4e", apron: "#3d4852" },
     gear: {},
-    posts: { day: [90, 15], evening: [85, 33] },
-    loves: ["sapling_pine", "sapling_cedar", "log_birch"],
-    likes: ["cedar_s4s", "sapling_maple", "chanterelle", "morel"],
+    posts: { day: [90, 15], evening: [61, 31] },
+    loves: ["log_birch", "cedar_s4s", "log_cedar"],
+    likes: ["pine_s4s", "log_pine", "birch_rough", "spf_s4s"],
     dislikes: [],
     talk: [
       "The forest keeps itself in balance. We just give it a nudge now and then.",
@@ -113,7 +113,7 @@ ACM.NPCS = [
     clientKey: "Alverez",
     appearance: { skin: "#7a4b32", hair: "#6e737b", shirt: "#a83232", apron: "#3d4852" },
     gear: { safety_glasses: true },
-    posts: { day: [78, 32], evening: [74, 33] },
+    posts: { day: [78, 32], evening: [63, 32] },
     loves: ["birch_rough", "red_oak_s4s"],
     likes: ["hard_maple_rough", "cherry_rough", "log_birch"],
     dislikes: [],
@@ -133,7 +133,7 @@ ACM.NPCS = [
     clientKey: "Doucet",
     appearance: { skin: "#e0a97c", hair: "#d9d6cd", shirt: "#2b4c7e", apron: "#3d4852" },
     gear: {},
-    posts: { day: [34, 26], evening: [34, 26] },
+    posts: { day: [34, 26], evening: [66, 32] },
     loves: ["white_oak_rough", "log_oak"],
     likes: ["cedar_s4s", "log_cedar", "hard_maple_rough", "herring", "hardtack"],
     dislikes: [],
@@ -153,7 +153,7 @@ ACM.NPCS = [
     clientKey: "Gable",
     appearance: { skin: "#f7d7c4", hair: "#d9d6cd", shirt: "#8c4a27", apron: "#e6d3b0" },
     gear: {},
-    posts: { day: [64, 36], evening: [63, 37] },
+    posts: { day: [64, 36], evening: [64, 33] },
     loves: ["sapling_cherry", "sapling_walnut", "blueberry", "cranberry"],
     likes: ["cedar_s4s", "log_cherry", "pine_s4s"],
     dislikes: [],
@@ -171,14 +171,31 @@ ACM.NPCS = [
 ACM.NPC_HELPERS = {
   // 'day' 7:30-18:00, 'evening' 18:00-21:30, otherwise at home (hidden, windows lit)
   phaseAt(minutes) {
-    if (minutes >= 450 && minutes < 1080) return "day";
-    if (minutes >= 1080 && minutes < 1290) return "evening";
+    // businesses close at 5 PM; the neighbours gather in the town square until 8 PM, then go home for the night
+    if (minutes >= 450 && minutes < 1020) return "day";
+    if (minutes >= 1020 && minutes < 1200) return "evening";
     return "night";
   },
   heartsFor(points) {
     return Math.max(0, Math.min(10, Math.floor((points || 0) / 100)));
   },
+  /* Gifts only win hearts when they suit the person: food for the café and the grocer, wood for the
+     woodworkers and the ranger. Anything else is politely turned down (and stays in your bag). */
+  GIFT_KINDS: {
+    clara: ["food"], mateo: ["food"],
+    seymour: ["wood"], routledge: ["wood"], macleod: ["wood"],
+    alverez: ["wood"], doucet: ["wood", "food"], gable: ["sapling", "food"]
+  },
+  giftKind(itemId) {
+    if (/^log_/.test(itemId)) return "wood";
+    if (/^sapling_/.test(itemId)) return "sapling";
+    if (ACM.FOODS && ACM.FOODS[itemId]) return "food";
+    if ((ACM.LUMBER || []).some((l) => l.id === itemId)) return "wood";
+    return "other";
+  },
+  suits(npc, itemId) { const k = this.GIFT_KINDS[npc.id]; return !k || k.includes(this.giftKind(itemId)); },
   likeLevel(npc, itemId) {
+    if (!this.suits(npc, itemId)) return "unsuited";
     if (npc.loves.includes(itemId)) return "love";
     if (npc.likes.includes(itemId)) return "like";
     if (npc.dislikes.includes(itemId)) return "dislike";

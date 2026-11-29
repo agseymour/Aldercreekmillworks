@@ -29,12 +29,13 @@ ACM.Hints = (function () {
     { id: "sharpen", who: ["seymour"], when: dull, text: "One of your blades is getting dull. Bring it by and I'll sharpen it. A dull edge tears the wood and needs more force, and that's when hands slip." },
     { id: "sawdust", who: ["seymour", "alverez"], when: (s) => (s.sawdustHazard || 0) >= 35, text: "Your sawdust meter's climbing. Ask me to sweep it out at the hardware shop, or get a dust collector. Fine dust is bad for lungs and it burns easily." },
     { id: "eat", who: ["clara", "mateo", "gable"], when: (s) => (s.energy || 150) < 70, text: "Low on energy? Eat something. Press F to snack from your backpack, pick berries and mushrooms in the woods, or come by the café." },
-    { id: "sleep", who: ["clara", "gable"], when: (s) => (s.timeMin || 0) >= 1080, text: "When the day's done, open Commissions at the top of the screen and choose Sleep until morning. You wake up with full energy and a fresh bulletin." },
+    { id: "sleep", who: ["clara", "gable"], when: (s) => (s.timeMin || 0) >= 1080, text: (st) => ((st.homeStage || 0) >= 3) ? "When the day's done, go home and sleep in your own bed. You wake up with full energy and a fresh bulletin." : "Until your house has walls and a roof, you'll be sleeping on Dr. Alverez's couch, and she charges 5% of your cash a night. Open Commissions to turn in. The sooner you build, the more you save." },
     { id: "bays", who: ["seymour", "mateo"], when: (s) => s.stars >= 1.2 && !((s.workshop || {}).east), text: "Big machines need room. The Blueprint Desk in your workshop lets you build the West and East Bays once your rating and savings are up." },
     { id: "tiers", who: ["seymour", "alverez"], text: "I only stock tools for the tier you're certified at. Pass the next tier exam at the Blueprint Desk in your workshop and a whole new shelf opens up." },
-    { id: "gifts", who: ["clara", "mateo", "gable", "doucet"], when: (s) => ["clara", "mateo", "gable"].some((id) => hearts(s, id) < 3), text: "Folks around here love a small gift now and then. Everyone has favourites: listen when they talk and you'll find out what. Friends share secrets, and favours too." },
+    { id: "gifts", who: ["clara", "mateo", "gable", "doucet"], when: (s) => ["clara", "mateo", "gable"].some((id) => hearts(s, id) < 3), text: "Folks around here love a small gift, as long as it suits them: Clara and Mateo appreciate good food, while Seymour, Routledge and Ranger MacLeod would rather have good wood. Friends share secrets, and favours too." },
     { id: "multi_jobs", who: ["mateo"], text: "Neighbours bring up the jobs they need when you chat. You can take on up to four at once, and switch which one you're building from Commissions at the top of the screen." },
     { id: "repeats", who: ["mateo", "seymour"], text: "Doing the same commission over and over pays less each time. Try something new and your reputation grows faster." },
+    { id: "home_practice", who: ["seymour", "alverez", "routledge"], when: (s) => (s.homeStage || 0) < 5 && s.stars >= 1, text: "Before every stage of your homestead, practise your layout: three good tape measurements and three squaring checks around the village. A house is only as square as the person who laid it out." },
     { id: "measure_walk", who: ["alverez"], when: (s) => owns(s, "tape_measure"), text: "Hold your tape measure or framing square and walk around town. Some things are just asking to be measured, and good measurements are good practice." },
     { id: "pause", who: ["alverez", "mateo"], text: "Lost track of what's next? Press Esc. The game pauses and shows your current mission." },
     { id: "backpack", who: ["mateo"], text: "Press I for your backpack. The top row is your hotbar. You only carry what you need outside: the axe, tape measure and framing square." },
@@ -67,7 +68,7 @@ ACM.Hints = (function () {
 
   /** candidate tips for a conversation with this neighbour: [{ key, text, w }] */
   function forNpc(npc, state) {
-    return TIPS.filter((t) => !t.when || t.when(state)).map((t) => ({ key: "hint_" + t.id, text: t.text, w: t.who && t.who.includes(npc.id) ? 3 : 1 }));
+    return TIPS.filter((t) => !t.when || t.when(state)).map((t) => ({ key: "hint_" + t.id, text: typeof t.text === "function" ? t.text(state) : t.text, w: t.who && t.who.includes(npc.id) ? 3 : 1 }));
   }
 
   /** a clue text that has never been sent and fits right now, or null; remembers it as sent */

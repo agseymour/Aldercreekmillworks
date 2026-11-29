@@ -48,13 +48,73 @@ ACM.Safety = (function () {
       const status = r.passed ? `<span style="color:#15803d;font-weight:bold;">✔ Permit earned</span> (best ${r.best}%)` : lock > 0 ? `<span style="color:#b91c1c;">Retry in ${lock}s</span>` : r.att ? `Tries: ${r.att} · best ${r.best}%` : "Not taken yet";
       return `<div class="item-card"><div class="item-title">${t.icon} ${esc(t.name)}</div>
         <p class="item-meta">${t.q.length} questions · ${status}${uses ? `<br>Unlocks in-game: ${esc(uses)}` : ""}</p>
-        <div class="dialog-actions"><button class="btn-brass btn-sm" data-sf="${t.id}">${r.passed ? "Retake" : r.missed && r.missed.length ? "Retry " + r.missed.length + " missed" : "Take test"}</button></div></div>`;
+        <div class="dialog-actions">${r.passed
+          ? `<button class="btn-brass btn-sm" data-sf-review="${t.id}">Review</button>${r.best < 100 ? `<button class="btn-wood btn-sm" data-sf="${t.id}">Retake for 100%</button>` : ""}`
+          : `<button class="btn-brass btn-sm" data-sf="${t.id}">${r.missed && r.missed.length ? "Retry " + r.missed.length + " missed" : "Take test"}</button>`}</div></div>`;
     }).join("");
     game.openModal("Safety Permit Board", `
       <p class="item-meta">Posted by Dr. Alverez. Every machine in the shop needs a permit: pass the written test, and the rules become habits. Start with <strong>Safety Orientation</strong>, which unlocks the rest. In the real lab your teacher still signs your permit after a demonstration.</p>
       <p><strong>Permits earned: ${done}/${ACM.SAFETY.length}</strong>${done === ACM.SAFETY.length ? " · 🏅 Lab Ready!" : ""}</p>
       <div class="card-grid">${cards}</div>`);
     document.querySelectorAll("#modal-body [data-sf]").forEach((b) => (b.onclick = () => startTest(game, b.dataset.sf)));
+    document.querySelectorAll("#modal-body [data-sf-review]").forEach((b) => (b.onclick = () => review(game, b.dataset.sfReview, () => openBoard(game))));
+  }
+
+  /* A passed test, laid out for study: every question with its picture and the correct answer, then the tips. */
+  function review(game, id, back) {
+    const t = byId(id), r = rec(game, id); if (!t) return;
+    const rows = t.q.map((q, i) => `<div class="sfr-row"><canvas class="sfr-art" data-q="${i}"></canvas><div><p class="sfr-q">${i + 1}. ${esc(q[0])}</p>
+      <span class="sfr-ans ${q[1] ? "yes" : "no"}">${q[1] ? "✓ Yes" : "✗ No"}</span>${q[2] && !ACM.SAFETY_GRADE_UNCONFIRMED ? ' <span class="item-meta">(your teacher will confirm this one)</span>' : ""}</div></div>`).join("");
+    game.openModal(`${t.icon} ${t.name}: Review`, `
+      <div class="sfr-head">${badgeHtml(id, true, 64)}<div><div class="item-title">${esc(t.name)} permit</div>
+        <p class="item-meta">Best score ${r.best}% · ${r.att} attempt${r.att === 1 ? "" : "s"}${t.need.length ? " · Unlocks: " + esc(t.need.map((n) => ((ACM.TOOLS || []).find((x) => x.id === n) || { name: n }).name).join(", ")) : ""}</p></div></div>
+      <div class="item-card" style="margin:8px 0;"><div class="item-title">Remember</div><ul style="margin-left:18px;">${t.tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+      <div class="sfr-list">${rows}</div>
+      <div class="dialog-actions"><button class="btn-brass btn-sm" id="sfr-back" data-space>${back ? "← Back" : "Done"}</button></div>`);
+    drawBadges();
+    document.querySelectorAll("#modal-body .sfr-art").forEach((cv) => { if (ACM.SafetyArt) { try { ACM.SafetyArt.render(cv, t.id, t.q[Number(cv.dataset.q)][0]); } catch (e) { cv.remove(); } } else cv.remove(); });
+    document.getElementById("sfr-back").onclick = () => (back ? back() : game.closeModal());
+  }
+
+  /* ---------------- badges: a cute scalloped medal with ribbon tails for each permit, drawn in pixels ---------------- */
+  const BADGE_COLS = ["#e8a33a", "#d9603b", "#4a9bd6", "#5cb85c", "#9b6bd6", "#e05a8a", "#3bb3a8", "#d6b13b", "#6b8bd6",
+    "#c46a3a", "#8ac43b", "#d64a4a", "#3a8ac4", "#b06bc4", "#c4a43a", "#4ac48a", "#d6803b"];
+  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), q = (v) => Math.max(0, Math.min(255, Math.round(v * f))); return "rgb(" + q(n >> 16 & 255) + "," + q(n >> 8 & 255) + "," + q(n & 255) + ")"; };
+  function paintBadge(cv, idx, earned) {
+    const S = 32, c = cv.getContext("2d"); cv.width = S; cv.height = S + 8; c.imageSmoothingEnabled = false;
+    const col = earned ? BADGE_COLS[idx % BADGE_COLS.length] : "#3a2c22";
+    const px = (x, y, w, h, f) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
+    const disc = (cx, cy, r, f) => { for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); px(cx - w, cy + y, w * 2 + 1, 1, f); } };
+    // ribbon tails
+    if (earned) { px(9, 22, 5, 14, shade(col, 0.75)); px(18, 22, 5, 14, shade(col, 0.6)); px(9, 35, 2, 2, "rgba(0,0,0,0)"); c.clearRect(9, 34, 2, 2); c.clearRect(21, 34, 2, 2); }
+    else { px(9, 22, 5, 13, "rgba(58,44,34,0.5)"); px(18, 22, 5, 13, "rgba(58,44,34,0.5)"); }
+    // scalloped edge: a ring of little bumps
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; disc(16 + Math.round(Math.cos(a) * 12), 15 + Math.round(Math.sin(a) * 12), 3, earned ? shade(col, 0.7) : "rgba(58,44,34,0.75)"); }
+    disc(16, 15, 13, earned ? shade(col, 0.7) : "rgba(58,44,34,0.75)");
+    disc(16, 15, 11, earned ? col : "rgba(74,58,44,0.8)");
+    disc(16, 15, 8, earned ? shade(col, 1.25) : "rgba(90,72,56,0.8)");
+    if (earned) { px(9, 8, 3, 2, "rgba(255,255,255,0.7)"); px(8, 10, 2, 3, "rgba(255,255,255,0.5)"); px(22, 20, 2, 1, "rgba(0,0,0,0.15)"); }
+  }
+  function badgeHtml(id, earned, size) {
+    const t = byId(id), idx = ACM.SAFETY.indexOf(t);
+    return `<span class="badge-medal ${earned ? "earned" : "locked"}" style="width:${size}px;height:${Math.round(size * 1.25)}px"><canvas data-badge="${idx}" data-earned="${earned ? 1 : 0}"></canvas><span class="badge-ico" style="font-size:${Math.round(size * 0.34)}px">${earned ? t.icon : "?"}</span></span>`;
+  }
+  function drawBadges() { document.querySelectorAll("canvas[data-badge]").forEach((cv) => paintBadge(cv, Number(cv.dataset.badge), cv.dataset.earned === "1")); }
+
+  /* the badge case (the Badges tab in the backpack): every permit as a medal, filled in once it's earned */
+  function badgeCase(game) {
+    const done = passedCount(game);
+    return `<p class="item-meta">Earn a badge for every safety permit at the Safety Permit Board in the schoolhouse. Tap an earned badge to review its test and the correct answers.</p>
+      <p><strong>${done} of ${ACM.SAFETY.length} badges</strong>${done === ACM.SAFETY.length ? " · 🏅 Lab Ready!" : ""}</p>
+      <div class="badge-grid">${ACM.SAFETY.map((t) => { const e = has(game, t.id); return `<button type="button" class="badge-cell ${e ? "earned" : "locked"}" data-badge-open="${t.id}" title="${esc(t.name)}${e ? "" : " (not earned yet)"}">${badgeHtml(t.id, e, 56)}<span class="badge-name">${esc(t.name)}</span></button>`; }).join("")}</div>`;
+  }
+  function bindBadgeCase(game, back) {
+    drawBadges();
+    document.querySelectorAll("#modal-body [data-badge-open]").forEach((b) => (b.onclick = () => {
+      const id = b.dataset.badgeOpen;
+      if (has(game, id)) review(game, id, back);
+      else game.toast(`Pass the ${byId(id).name} test at the Safety Permit Board in the schoolhouse to earn this badge.`, "");
+    }));
   }
 
   function startTest(game, id) {
@@ -130,7 +190,12 @@ ACM.Safety = (function () {
       ${rows}
       <div class="item-card" style="margin-top:8px;"><div class="item-title">Remember</div><ul style="margin-left:18px;">${t.tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`);
     const retry = document.getElementById("sf-retry"), back = document.getElementById("sf-back");
-    if (passed) { retry.onclick = () => openBoard(game); return; }
+    if (passed) {
+      retry.onclick = () => openBoard(game);
+      retry.insertAdjacentHTML("afterend", ` <button class="btn-wood btn-sm" id="sf-rev">Review the test</button>`);
+      document.getElementById("sf-rev").onclick = () => review(game, t.id, () => openBoard(game));
+      return;
+    }
     back.onclick = () => openBoard(game);
     retry.onclick = () => startTest(game, t.id);
     const tick = () => {
@@ -148,5 +213,5 @@ ACM.Safety = (function () {
     return ACM.SAFETY.map((t) => { const r = S[t.id] || {}; return { id: t.id, name: t.name, att: r.att || 0, best: r.best || 0, passed: !!r.passed }; });
   }
 
-  return { openBoard, has, gate, missingFor, passedCount, summary };
+  return { openBoard, has, gate, missingFor, passedCount, summary, review, badgeCase, bindBadgeCase };
 })();

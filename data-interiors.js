@@ -8,7 +8,7 @@ window.ACM = window.ACM || {};
  */
 ACM.INTERIORS = {
   hardware: {
-    name: "Seymour's Hardware", w: 14, h: 10, exit: 7, floor: "plank", wall: "#7a4a3a", wallTrim: "#e2b04a", open: [450, 1080], owner: "seymour",
+    name: "Seymour's Hardware", w: 14, h: 10, exit: 7, floor: "plank", wall: "#7a4a3a", wallTrim: "#e2b04a", open: [450, 1020], owner: "seymour",
     windows: [3, 10],
     objs: [
       { t: "rug", x: 4, y: 5, w: 6, h: 3, c: "#8a2f2f" },
@@ -24,7 +24,7 @@ ACM.INTERIORS = {
     stations: [{ id: "tool_shop", label: "Browse tools", prompt: "Seymour's counter: buy tools and PPE, sharpen blades", sx: 7, sy: 5, hit: { x: 4, y: 4, w: 6, h: 1 } }]
   },
   sawmill: {
-    name: "Routledge's Sawmill", w: 18, h: 10, exit: 9, floor: "plank", wall: "#5a3d24", wallTrim: "#d9892b", open: [450, 1080], owner: "routledge",
+    name: "Routledge's Sawmill", w: 18, h: 10, exit: 9, floor: "plank", wall: "#5a3d24", wallTrim: "#d9892b", open: [450, 1020], owner: "routledge",
     windows: [4, 13],
     objs: [
       { t: "rug", x: 6, y: 5, w: 6, h: 3, c: "#35604a" },
@@ -40,7 +40,7 @@ ACM.INTERIORS = {
     stations: [{ id: "lumber_mill", label: "Lumber & saplings", prompt: "Routledge's counter: boards, saplings, sell or mill your logs", sx: 9, sy: 5, hit: { x: 6, y: 4, w: 6, h: 1 } }]
   },
   cafe: {
-    name: "Harbor Café", w: 16, h: 10, exit: 8, floor: "tile", wall: "#d9c7a0", wallTrim: "#2f7d6d", open: [450, 1290], owner: "clara",
+    name: "Harbor Café", w: 16, h: 10, exit: 8, floor: "tile", wall: "#d9c7a0", wallTrim: "#2f7d6d", open: [450, 1020], owner: "clara",
     windows: [3, 6, 11],
     objs: [
       { t: "rug", x: 3, y: 5, w: 4, h: 3, c: "#2f7d6d" },
@@ -71,7 +71,7 @@ ACM.INTERIORS = {
     stations: [{ id: "safety_board", label: "Safety Permit Board", prompt: "The Safety Board: take shop safety tests and earn your machine permits", sx: 6, sy: 3, hit: { x: 5, y: 0, w: 6, h: 2 } }]
   },
   council: {
-    name: "Blomidon Town Hall", w: 18, h: 10, exit: 9, floor: "tile", wall: "#c8c1ae", wallTrim: "#4a5568", open: [450, 1080], owner: null,
+    name: "Blomidon Town Hall", w: 18, h: 10, exit: 9, floor: "tile", wall: "#c8c1ae", wallTrim: "#4a5568", open: [450, 1020], owner: null,
     windows: [3, 14],
     objs: [
       { t: "rug", x: 5, y: 4, w: 8, h: 4, c: "#6b2f3a" },
@@ -88,7 +88,7 @@ ACM.INTERIORS = {
     ]
   },
   ranger: {
-    name: "Parks & Trails Office", w: 12, h: 9, exit: 6, floor: "plank", wall: "#6b4a2b", wallTrim: "#d9b36a", open: [450, 1080], owner: "macleod",
+    name: "Parks & Trails Office", w: 12, h: 9, exit: 6, floor: "plank", wall: "#6b4a2b", wallTrim: "#d9b36a", open: [450, 1020], owner: "macleod",
     windows: [2, 8],
     objs: [
       { t: "rug", x: 3, y: 4, w: 5, h: 3, c: "#35604a" },
@@ -111,7 +111,7 @@ ACM.INTERIORS = {
       { t: "logs", x: 7, y: 5, w: 2, h: 2, solid: true }
     ],
     npc: null,
-    stations: [{ id: "woodlot", label: "Woodlot bench", prompt: "The woodlot bench: review your trees, learn planting, rest until morning", sx: 5, sy: 4, hit: { x: 3, y: 3, w: 4, h: 1 } }]
+    stations: [{ id: "woodlot", label: "Woodlot bench", prompt: "The woodlot bench: review your trees and learn planting", sx: 5, sy: 4, hit: { x: 3, y: 3, w: 4, h: 1 } }]
   },
   home: {
     name: "Your Homestead", w: 14, h: 10, exit: 7, floor: "plank", wall: "#9c7a52", wallTrim: "#f1e3c4", open: [0, 1440], owner: null, needsStage: 3,

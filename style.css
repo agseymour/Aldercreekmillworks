@@ -1013,3 +1013,32 @@ body.fs #game-canvas { max-height: none; width: 100%; }
 .tw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
 .tw-card { display: flex; gap: 8px; align-items: flex-start; background: #fff8e6; border: 2px solid #d9b98a; border-radius: 6px; padding: 6px 8px; }
 .tw-card canvas { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
+
+/* ---- safety badges and test review ---- */
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 6px; }
+.badge-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; background: #fff8e6; border: 2px solid #e2cfa6; border-radius: 8px; padding: 6px 4px; cursor: pointer; font: inherit; color: inherit; }
+.badge-cell.locked { background: #efe6d2; }
+.badge-cell.earned:hover { border-color: #d49b35; transform: translateY(-1px); }
+.badge-name { font-size: 0.72rem; text-align: center; line-height: 1.15; }
+.badge-cell.locked .badge-name { opacity: 0.55; }
+.badge-medal { position: relative; display: inline-block; flex: none; }
+.badge-medal canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.badge-medal .badge-ico { position: absolute; left: 0; right: 0; top: 0; height: 76%; display: flex; align-items: center; justify-content: center; line-height: 1; }
+.badge-medal.locked .badge-ico { color: #8a7a62; font-weight: bold; font-family: monospace; }
+.badge-medal.earned .badge-ico { filter: drop-shadow(0 1px 0 rgba(0,0,0,0.35)); }
+.sfr-head { display: flex; gap: 12px; align-items: center; }
+.sfr-list { display: flex; flex-direction: column; gap: 6px; }
+.sfr-row { display: flex; gap: 10px; align-items: center; background: #fff8e6; border: 1px solid #e2cfa6; border-radius: 6px; padding: 6px 8px; }
+.sfr-art { width: 120px; height: auto; flex: none; image-rendering: pixelated; border: 2px solid #2a1d12; border-radius: 4px; }
+.sfr-q { margin: 0 0 4px; font-weight: bold; font-size: 0.92rem; }
+.sfr-ans { display: inline-block; padding: 1px 8px; border-radius: 10px; font-weight: bold; font-size: 0.82rem; }
+.sfr-ans.yes { background: #d1f2d9; color: #15803d; } .sfr-ans.no { background: #fbd5d0; color: #b91c1c; }
+@media (max-width: 600px) { .sfr-art { width: 84px; } }
+
+/* homestead layout practice */
+.hp-box { background: #fff8e6; border: 2px solid #e2cfa6; border-radius: 6px; padding: 8px 10px; margin: 6px 0 10px; }
+.hp-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 0.9rem; }
+.hp-row > span:first-child { flex: 1; }
+.hp-pips { display: inline-flex; gap: 4px; }
+.hp-pip { width: 14px; height: 14px; border-radius: 3px; background: #e2d6bc; border: 2px solid #b9a27a; }
+.hp-pip.on { background: #2e9b6a; border-color: #1f6e4b; }

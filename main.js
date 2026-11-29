@@ -585,7 +585,16 @@ ACM.Game = (function () {
     return false;
   }
 
-  function sleepNow(passedOut) {
+  /* Where you sleep: until your house has walls and a roof (homestead Stage 3, when the bed goes in) you sleep on
+     Dr. Alverez's couch, and every night costs 5% of your cash. Once the house is built you sleep in your own bed,
+     for free, and that's the only place to sleep. */
+  const houseBuilt = () => (state.homeStage || 0) >= 3;
+  const couchFee = () => Math.max(0, Math.round((state.cash || 0) * 0.05));
+  const sleepLabel = () => `Sleep on Dr. Alverez's couch (−$${couchFee()})`;
+  function sleepNow(passedOut, opts) {
+    opts = opts || {};
+    let fee = 0;
+    if (!houseBuilt() && !opts.free && !passedOut) { fee = couchFee(); state.cash -= fee; logEvent("couch", { fee }); }
     advanceDay("");
     spoilFood();
     state.timeMin = passedOut ? 480 : 360;
@@ -593,6 +602,7 @@ ACM.Game = (function () {
     state.energy = passedOut ? Math.round(state.maxEnergy * 0.7) : state.maxEnergy;
     if (ACM.Audio) ACM.Audio.sfx("sleep");
     toast(passedOut ? `You woke at 8:00. (${state.season}, Day ${state.dayCount} — ${state.weather})` : `You slept well. A new day dawns: ${state.season}, Day ${state.dayCount} — ${state.weather}.`, "good");
+    if (fee) setTimeout(() => toast(`You paid Dr. Alverez $${fee} (5% of your cash) for a night on the couch. Build your house's walls and roof to sleep for free.`, ""), 900);
     logEvent("sleep", { passedOut: !!passedOut });
     updateHUD();
     ACM.CloudSync.saveToCloud(state);
@@ -997,6 +1007,8 @@ ACM.Game = (function () {
 
   function rackAction(el) {
     const act = el.dataset.act, type = el.dataset.type;
+    // selling logs and boards, or paying for milling, goes through Routledge, who only trades in business hours
+    if (["log-sell", "board-sell", "log-mill-paid"].includes(act) && !businessOpen("routledge")) { toast("Routledge's sawmill is closed for the day. He buys logs and boards from 7:30 AM to 5 PM.", "bad"); return; }
     const L = type ? ACM.LOGS[type] : null;
     if (act === "log-sell") {
       const n = Math.min(Number(el.dataset.n) || 1, state.logs[type] || 0);
@@ -1136,7 +1148,7 @@ ACM.Game = (function () {
       <div class="npc-banner"><div><strong>Village Commission Board</strong>
         <p class="item-meta">Take on up to ${MAX_JOBS} commissions at once. You build one at a time: pick which one you're working on at the Layout Bench. Cash buys tools and wood. Rating (★) unlocks higher-tier, better-paid work.</p></div>
         <div style="display:flex;flex-direction:column;gap:6px;">
-          <button class="btn-wood btn-sm" data-act="sleep">Sleep until morning</button>
+          ${houseBuilt() ? `<span class="item-meta">Sleep in your bed at home.</span>` : `<button class="btn-wood btn-sm" data-act="sleep">${sleepLabel()}</button>`}
           <button class="btn-wood btn-sm" data-act="howto">How it works</button></div>
       </div>
       <h3>Your commissions (${mine.length}/${MAX_JOBS})</h3>
@@ -1161,11 +1173,31 @@ ACM.Game = (function () {
     return state.rel[id];
   }
   function npcById(id) { return (ACM.NPCS || []).find((n) => n.id === id); }
+  // neighbours who sell things only trade during business hours (7:30 AM to 5 PM)
+  const SELLERS = ["seymour", "routledge", "clara", "mateo"];
+  function businessOpen(id) {
+    const t = state.timeMin == null ? 480 : state.timeMin;
+    const def = ACM.INTERIORS && Object.values(ACM.INTERIORS).find((d) => d.owner === id);
+    return def && def.open ? t >= def.open[0] && t < def.open[1] : t >= 450 && t < 1020;
+  }
   function heartsHtml(h) { let s = ""; for (let i = 0; i < 10; i++) s += i < h ? "♥" : `<span class="empty">♥</span>`; return `<span class="hearts">${s}</span>`; }
 
+  /* Friendship grows a little each day: at most 100 points (one heart) per neighbour per game day,
+     however many chats and gifts. Lost points (a disliked gift) always count. */
+  const DAILY_FRIEND_CAP = 100;
   function addFriend(id, pts) {
     const r = relOf(id);
     const before = ACM.NPC_HELPERS.heartsFor(r.pts);
+    if (pts > 0) {
+      if (!r.today || r.today.d !== state.dayCount) r.today = { d: state.dayCount, n: 0, told: false };
+      const room = Math.max(0, DAILY_FRIEND_CAP - r.today.n);
+      if (pts > room) {
+        if (!r.today.told) { r.today.told = true; setTimeout(() => toast(`You and ${npcById(id).name} have had a good day. Friendships grow a little at a time: come back tomorrow.`, ""), 600); }
+        pts = room;
+      }
+      r.today.n += pts;
+      if (!pts) return;
+    }
     r.pts = Math.max(0, Math.min(1000, r.pts + pts));
     const after = ACM.NPC_HELPERS.heartsFor(r.pts);
     if (after > before) { if (ACM.Audio) ACM.Audio.sfx("heart"); toast(`${npcById(id).name} is warming up to you! (${after}♥)`, "good");
@@ -1341,7 +1373,8 @@ ACM.Game = (function () {
         (jobs.length ? jobs.map((p) => `<div class="item-card"><div class="item-title">${p.title}</div><div class="item-meta">Pays $${p.basePay} · +${p.starGain}★</div><p class="item-meta">${p.desc}</p><button class="btn-brass btn-sm" data-act="job-accept-npc" data-pid="${p.id}" data-npc="${id}">Accept commission</button></div>`).join("") : "<span class='item-meta'>Nothing right now. Check back as your rating grows.</span>") +
         `</div><div class="dialog-actions"><button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">Back</button></div>`;
     } else {
-      const meal = MEALS[id];
+      const open = businessOpen(id);
+      const meal = open ? MEALS[id] : null;
       const jobs = npcJobs(npc);
       const ho = handOverButtons(id);
       if (ho) body += `<div class="dialog-actions" style="flex-wrap:wrap;">${ho}</div>`;
@@ -1349,11 +1382,12 @@ ACM.Game = (function () {
         <button class="btn-green btn-sm" data-act="chat" data-npc="${id}"${ho ? "" : " data-space"}>${r.talkDay === state.dayCount ? "Chat again" : "Chat (+friendship)"}</button>
         <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="gift">Give a gift</button>
         ${jobs.length ? `<button class="btn-brass btn-sm" data-act="npc" data-npc="${id}" data-view="jobs">Ask about work (${jobs.length})</button>` : ""}
-        ${id === "clara" ? `<button class="btn-brass btn-sm" data-act="provisions">Pantry food that keeps</button>` : ""}
+        ${id === "clara" && open ? `<button class="btn-brass btn-sm" data-act="provisions">Pantry food that keeps</button>` : ""}
         ${meal ? `<button class="btn-green btn-sm" data-act="meal" data-npc="${id}">${meal.name} ($${meal.cost}, +${meal.energy}⚡)</button>` : ""}
-        ${id === "seymour" ? `<button class="btn-wood btn-sm" data-act="shop-tools">Browse tools</button>` : ""}
-        ${id === "routledge" ? `<button class="btn-wood btn-sm" data-act="shop-mill">Saplings & lumber</button><button class="btn-wood btn-sm" data-act="rack">Sell / mill logs</button>` : ""}
-        <button class="btn-wood btn-sm" data-act="close">Goodbye</button></div>`;
+        ${id === "seymour" && open ? `<button class="btn-wood btn-sm" data-act="shop-tools">Browse tools</button>` : ""}
+        ${id === "routledge" && open ? `<button class="btn-wood btn-sm" data-act="shop-mill">Saplings & lumber</button><button class="btn-wood btn-sm" data-act="rack">Sell / mill logs</button>` : ""}
+        <button class="btn-wood btn-sm" data-act="close">Goodbye</button></div>
+        ${!open && SELLERS.includes(id) ? `<p class="item-meta" style="margin-top:4px;">🌙 ${id === "clara" ? "The café's" : id === "mateo" ? "The market's" : "The shop's"} closed for the day. ${id === "mateo" || id === "clara" ? "Come by" : "Come and see me"} for anything you need after 7:30 tomorrow morning.</p>` : ""}`;
     }
     const perks = (ACM.PERKS[id] || []).map((p) => `<div class="item-meta" style="margin-top:3px;${h >= p.h ? "" : "opacity:.6;"}">${h >= p.h ? "✅" : "🔒 " + p.h + "♥"} <strong>${p.name}</strong>: ${p.desc}</div>`).join("");
     if (!view) body += `<div class="tut-box" style="margin-top:10px;"><strong>Friendship rewards</strong>${perks}</div>`;
@@ -1397,6 +1431,12 @@ ACM.Game = (function () {
       const npc = npcById(id), r = relOf(id), key = el.dataset.item;
       if (r.giftDay === state.dayCount) { openNpcDialog(id, "You've already been generous today. Thank you!", ""); return; }
       if (neededForJob(key)) { openNpcDialog(id, "Keep those boards for your commission! I'll be fine.", ""); return; }
+      if (!ACM.NPC_HELPERS.suits(npc, key)) {
+        const want = { food: "something good to eat", wood: "good wood", sapling: "a young tree for the orchard" };
+        const kinds = (ACM.NPC_HELPERS.GIFT_KINDS[id] || []).map((k) => want[k]).filter(Boolean);
+        openNpcDialog(id, `That's kind of you, but I wouldn't know what to do with it. Keep it for someone who'll use it.${kinds.length ? ` Now, ${kinds.join(" or ")}... that I'd appreciate.` : ""}`, "gift");
+        return;
+      }
       takeItem(key);
       r.giftDay = state.dayCount;
       const lvl = ACM.NPC_HELPERS.likeLevel(npc, key);
@@ -1408,6 +1448,7 @@ ACM.Game = (function () {
       openNpcDialog(id, say, "");
     } else if (act === "meal") {
       const m = MEALS[id];
+      if (!businessOpen(id)) { openNpcDialog(id, "Sorry, I'm off for the night. Come by tomorrow!", ""); return; }
       if (eat(m.cost, m.energy, m.name)) openNpcDialog(id, "Enjoy! Eat well, work well.", "");
     } else if (act === "job-accept-npc") {
       const ok = acceptJob(el.dataset.pid);
@@ -1427,7 +1468,7 @@ ACM.Game = (function () {
   //  TUTORIAL / OBJECTIVES
   // =====================================================================
   const TUT = [
-    { id: "meet_seymour", npc: "seymour", text: "Meet <strong>Seymour</strong>: walk up to the Hardware Shop door (it is open 7:30 AM to 6 PM) and press E to go inside. Then talk to him." },
+    { id: "meet_seymour", npc: "seymour", text: "Meet <strong>Seymour</strong>: walk up to the Hardware Shop door (it is open 7:30 AM to 5 PM) and press E to go inside. Then talk to him." },
     { id: "first_delivery", text: "Build your first commission in your workshop: <strong>Layout Bench → Assembly Table</strong>. Then take the finished piece to the person who asked for it and hand it over for cash and ★. (The Blueprint Desk is for trade questions that earn extra cash.)" },
     { id: "fell", text: "<strong>Equip your felling axe</strong> (select it in the hotbar), then face a tree and <strong>hold E</strong> (or click it again and again) to <strong>fell</strong> it. It takes several chops. Mind your energy (⚡ bar, bottom right)." },
     { id: "rack", text: "Sell or mill a log at the <strong>Lumber Rack</strong> beside your workshop." },
@@ -1486,6 +1527,14 @@ ACM.Game = (function () {
   }
 
   /** Where should the player go next? Mirrors the objective bar. Returns { npc | station | bld | tree } or null. */
+  // everyone waiting on a finished piece: always marked with an arrow and a mini-map ping
+  function deliveryTargets() {
+    return (state.products || []).map((p) => {
+      const pj = projectById(p.pid), t = pj && deliveryTarget(pj);
+      if (!t) return null;
+      return t.type === "npc" ? { npc: t.id } : t.type === "gate" ? { bld: "legacy" } : t.type === "dock" ? { station: "dock" } : { station: "town_board" };
+    }).filter(Boolean);
+  }
   function goalTarget() {
     if (state.guide === false || !state.tut) return null;
     const done = state.tut.done || [];
@@ -1680,8 +1729,9 @@ ACM.Game = (function () {
     if (tab) invTab = tab;
     const items = reconcileSlots();
     if (invTab === "stats") return openStatsTab();
+    if (invTab === "badges") return openBadgesTab();
     const rows = Math.ceil(state.slots.length / 12);
-    const tabs = `<div class="inv-tabs"><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>`;
+    const tabs = `<div class="inv-tabs"><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>`;
     openModal(`${state.shopName}: Backpack`, `${tabs}<div class="inv-grid" id="inv-grid"></div><div class="inv-info" id="inv-info"></div>
       <p class="item-meta" style="margin-top:6px;">Arrow keys move the cursor · Enter picks up / puts down an item to rearrange · E equips a tool or eats one food item · the top row is your hotbar · Esc closes.</p>`);
     drawInvGrid(items);
@@ -1734,12 +1784,20 @@ ACM.Game = (function () {
     drawInvGrid();
   }
 
+  function openBadgesTab() {
+    if (!ACM.Safety || !ACM.Safety.badgeCase) return openStatsTab();
+    openModal(`${state.shopName}: Safety badges`, `<div class="inv-tabs"><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>
+      ${ACM.Safety.badgeCase(ACM.Game)}`);
+    ACM.Safety.bindBadgeCase(ACM.Game, () => openInventoryModal("badges"));
+  }
+
   function openStatsTab() {
     const perks = Object.entries(ACM.PERKS).flatMap(([id, list]) => list.filter((p) => ACM.NPC_HELPERS.heartsFor((state.rel[id] || {}).pts) >= p.h).map((p) => `<li><strong>${p.name}</strong> (${npcById(id).name}): ${p.desc}</li>`)).join("");
     openModal(`${state.shopName}: Skills & stats`, `
-      <div class="inv-tabs"><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>
+      <div class="inv-tabs"><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="items">Backpack</button><button class="btn-wood btn-sm" data-act="inv-tab" data-tab="badges">🏅 Badges</button><button class="btn-brass btn-sm active" data-act="inv-tab" data-tab="stats">Skills &amp; stats</button><button class="btn-wood btn-sm" data-act="controls">Controls [H]</button></div>
       <p><strong>Title:</strong> ${escapeHtml(state.legacyTitle)} | <strong>Certified:</strong> Tier ${state.certifiedTier}★ | <strong>Homestead:</strong> Stage ${state.homeStage || 0}/5</p>
       <p><strong>Energy:</strong> ${Math.round(state.energy)}/${state.maxEnergy} | Rating ★ ${state.stars.toFixed(2)} | Cash $${Math.round(state.cash)}</p>
+      <p><strong>Layout level:</strong> ${(state.homeStage || 0) + 1}${(state.homeStage || 0) < 5 ? ` · practice toward the next homestead stage: 📏 ${Math.min(ACM.HOME_PRACTICE, (state.homePractice || {}).tape || 0)}/${ACM.HOME_PRACTICE} measurements, 📐 ${Math.min(ACM.HOME_PRACTICE, (state.homePractice || {}).square || 0)}/${ACM.HOME_PRACTICE} squaring checks` : " · master builder"}</p>
       <h3 style="margin-top:10px;">Friendship rewards earned</h3>
       <ul style="margin-left:18px;margin-top:4px;">${perks || "<li>None yet. Chat and give gifts to earn hearts.</li>"}</ul>
       <div class="dialog-actions"><button class="btn-brass btn-sm" data-act="report">My progress report</button><button class="btn-wood btn-sm" data-act="howto">How it works</button></div>`);
@@ -1818,7 +1876,7 @@ ACM.Game = (function () {
           <strong>Blomidon Woodlot</strong>
           <p class="item-meta">Trees can be planted on <em>any</em> open grass in town — not just here. Pick a sapling in the green bar under the map, then click a grass tile (or stand next to it and press E). Mature trees sparkle; click one or face it and press E to fell it into logs.</p>
         </div>
-        <button class="btn-wood btn-sm" id="btn-woodlot-rest">Sleep Until Morning (restores energy, trees grow)</button>
+        ${houseBuilt() ? "" : `<button class="btn-wood btn-sm" id="btn-woodlot-rest">${sleepLabel()}</button>`}
       </div>
       <p><strong>${trees.length}</strong> tree(s) planted — <strong>${ready.length}</strong> ready, <strong>${growing.length}</strong> still growing.</p>
       <h3 style="margin-top:10px;">Saplings in your bag</h3>
@@ -1827,13 +1885,14 @@ ACM.Game = (function () {
       <p class="item-meta" style="margin-top:10px;">Rules of the woodlot: no planting in water, on roads, or in front of doors. Rabbits are welcome.</p>
     `
     );
-    document.getElementById("btn-woodlot-rest").onclick = () => {
-      sleepNow(false);
-      openWoodlotModal();
-    };
+    const wr = document.getElementById("btn-woodlot-rest");
+    if (wr) wr.onclick = () => { sleepNow(false); openWoodlotModal(); };
   }
 
   // --- BUILD YOUR OWN HOME (HOMESTEAD PLOT) ---
+  ACM.HOME_PRACTICE = 3;   // correct tape readings and squaring checks needed before each homestead stage
+  // raising a stage of a house is a long, hard day: 80 energy for Stage 1, up to 140 for Stage 5, and 4 hours
+  const homeEnergy = (stage) => 65 + 15 * stage;
   function openHomesteadModal() {
     const currentStage = state.homeStage || 0;
     const nextSpec = ACM.HOME_STAGES.find((s) => s.stage === currentStage + 1);
@@ -1844,7 +1903,7 @@ ACM.Game = (function () {
           <strong>Your Homestead Plot: Stage ${currentStage} / 5</strong>
           <p class="item-meta">Use your woodworking skills and milled lumber to build your own timber-frame home in Blomidon.</p>
         </div>
-        <button class="btn-wood btn-sm" id="btn-home-sleep">Rest Until Morning (+1 Day)</button>
+        ${houseBuilt() ? `<span class="item-meta">Your bed is inside: go in and sleep there.</span>` : `<button class="btn-wood btn-sm" id="btn-home-sleep">${sleepLabel()}</button>`}
       </div>`;
 
     let nextHtml;
@@ -1860,6 +1919,10 @@ ACM.Game = (function () {
       const haveLumber = (state.lumberStock[nextSpec.lumberId] || 0) >= nextSpec.lumberUnits;
       const haveCash = state.cash >= nextSpec.cashCost;
       const haveTool = state.ownedTools.includes(nextSpec.requiredTool);
+      const need = ACM.HOME_PRACTICE, hp = state.homePractice || { tape: 0, square: 0 };
+      const tapeN = Math.min(need, hp.tape || 0), sqN = Math.min(need, hp.square || 0), havePractice = tapeN >= need && sqN >= need;
+      const energyNeed = homeEnergy(nextSpec.stage), haveEnergy = (state.energy || 0) >= energyNeed;
+      const pips = (n) => Array.from({ length: need }, (_, i) => `<span class="hp-pip ${i < n ? "on" : ""}"></span>`).join("");
       nextHtml = `
         <div class="item-card">
           <div class="item-title">Next Build Stage: ${nextSpec.name}</div>
@@ -1868,8 +1931,16 @@ ACM.Game = (function () {
             <li>Materials: <strong>${nextSpec.lumberUnits} ${lumberObj.name}</strong> (You have: ${state.lumberStock[nextSpec.lumberId] || 0}) ${haveLumber ? "✓" : "✗"}</li>
             <li>Supplies & Hardware Cost: <strong>$${nextSpec.cashCost}</strong> (You have: $${Math.round(state.cash)}) ${haveCash ? "✓" : "✗"}</li>
             <li>Required Tool: <strong>${toolObj.name}</strong> ${haveTool ? "✓" : "(Buy at Seymour's Hardware)"}</li>
+            <li>Energy: <strong>${energyNeed}⚡</strong>, a long, hard day of building (about 4 hours) (You have: ${Math.floor(state.energy || 0)}) ${haveEnergy ? "✓" : "✗ Rest and eat well first"}</li>
           </ul>
-          <button class="btn-brass" id="btn-build-home" ${haveLumber && haveCash && haveTool ? "" : "disabled"}>
+          <div class="hp-box">
+            <div class="item-title" style="font-size:0.9rem">Layout practice · Level ${currentStage + 1}</div>
+            <p class="item-meta">A house is only as good as its layout. Before each stage, practise around the village: hold your tape measure or framing square and face things you could measure (fences, benches, doors, crates...).</p>
+            <div class="hp-row"><span>📏 Tape measurements</span><span class="hp-pips">${pips(tapeN)}</span><strong>${tapeN}/${need}</strong></div>
+            <div class="hp-row"><span>📐 Squaring checks</span><span class="hp-pips">${pips(sqN)}</span><strong>${sqN}/${need}</strong></div>
+            ${havePractice ? `<p class="item-meta" style="color:#15803d;margin-top:4px;">✓ Layout practice done for this stage.</p>` : `<p class="item-meta" style="margin-top:4px;">Only correct readings count. Each spot can be measured once a day.</p>`}
+          </div>
+          <button class="btn-brass" id="btn-build-home" ${haveLumber && haveCash && haveTool && havePractice && haveEnergy ? "" : "disabled"}>
             Construct Stage ${nextSpec.stage}: ${nextSpec.name}
           </button>
         </div>`;
@@ -1890,17 +1961,20 @@ ACM.Game = (function () {
 
     openModal("Your Homestead & Home Builder", html);
 
-    document.getElementById("btn-home-sleep").onclick = () => {
-      closeModal();
-      sleepNow(false);
-    };
+    const hs = document.getElementById("btn-home-sleep");
+    if (hs) hs.onclick = () => { closeModal(); sleepNow(false); };
 
     const buildBtn = document.getElementById("btn-build-home");
     if (buildBtn && nextSpec) {
       buildBtn.onclick = () => {
+        const e = homeEnergy(nextSpec.stage);
+        if ((state.energy || 0) < e) { toast(`Building a stage of the house takes ${e}⚡. Rest and eat well first.`, "bad"); return; }
+        spendTime(240, e);
         state.cash -= nextSpec.cashCost;
         state.lumberStock[nextSpec.lumberId] -= nextSpec.lumberUnits;
         state.homeStage = nextSpec.stage;
+        state.homePractice = { tape: 0, square: 0 };       // the next stage needs its own practice
+        logEvent("home_stage", { stage: nextSpec.stage });
         state.stars = Math.min(5.0, state.stars + 0.15);
         playTone(680, 0.25);
         updateHUD();
@@ -2479,7 +2553,7 @@ ACM.Game = (function () {
       else if (act === "buy-food") { const f = ACM.FOODS[el.dataset.id]; if (state.cash < f.price) toast("Not enough cash.", "bad"); else { state.cash -= f.price; addFood(el.dataset.id, 1); if (ACM.Audio) ACM.Audio.sfx("coin"); updateHUD(); openProvisions(`Bought ${f.name}.`); } }
       else if (act === "csv") downloadCsv();
       else if (act === "handover") { closeModal(); handOver(el.dataset.prod); }
-      else if (act === "sleep") { sleepNow(false); closeModal(); }
+      else if (act === "sleep") { if (houseBuilt()) { toast("Sleep in your bed at home.", ""); return; } sleepNow(false); closeModal(); }
       else if (act === "rack") openLumberRack();
       else if (act === "shop-tools") openToolShop();
       else if (act === "shop-mill") openLumberMill();
@@ -2715,6 +2789,7 @@ ACM.Game = (function () {
     heldTool,
     requireHeld,
     goalTarget,
+    deliveryTargets,
     mission,
     stripTags,
     testAuto() {                       // used by the hidden teacher panel: finish whatever the next task is
