@@ -9,6 +9,12 @@ ACM.Dock = (function () {
 
   function open(game) {
     const S = game.state;
+    if (S.season === "Winter") {                    // the river ices over: no launching, building or rowing until spring
+      game.openModal("River Dock", `<p>The river has frozen over. Snow lies on the ice right up to the pier, and the boats are pulled up on the bank for the winter.</p>
+        <p class="item-meta">${S.boat ? "Your row boat waits, upturned under a tarp. Come back in the spring." : "Nobody builds or launches a boat this time of year. Captain Doucet says to wait for the spring thaw."}</p>
+        <div class="dialog-actions"><button class="btn-wood btn-sm" data-act="close">OK</button></div>`);
+      return;
+    }
     const pend = game.productsFor ? game.productsFor("dock") : [];
     if (pend.length) {
       game.openModal("River Dock", `<p>Your new row boat is ready to go in the water.</p>
