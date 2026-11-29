@@ -111,7 +111,7 @@ ACM.INTERIORS = {
       { t: "logs", x: 7, y: 5, w: 2, h: 2, solid: true }
     ],
     npc: null,
-    stations: [{ id: "woodlot", label: "Woodlot bench", prompt: "The woodlot bench: review your trees, learn planting, rest until morning", sx: 5, sy: 4, hit: { x: 3, y: 3, w: 4, h: 1 } }]
+    stations: [{ id: "woodlot", label: "Woodlot bench", prompt: "The woodlot bench: review your trees and learn planting", sx: 5, sy: 4, hit: { x: 3, y: 3, w: 4, h: 1 } }]
   },
   home: {
     name: "Your Homestead", w: 14, h: 10, exit: 7, floor: "plank", wall: "#9c7a52", wallTrim: "#f1e3c4", open: [0, 1440], owner: null, needsStage: 3,

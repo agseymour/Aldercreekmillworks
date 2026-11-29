@@ -62,7 +62,7 @@ ACM.Dock = (function () {
     if (ACM.World.inBuilding && ACM.World.inBuilding()) ACM.World.exitBuilding();
     const sp = ACM.Map.spawn || { tx: 16, ty: 15 };
     if (ACM.World.debug && ACM.World.debug.teleportTile) ACM.World.debug.teleportTile(sp.tx != null ? sp.tx : Math.floor(sp.x / 32), sp.ty != null ? sp.ty : Math.floor(sp.y / 32));
-    if (game._t && game._t.sleepNow) game._t.sleepNow(false);
+    if (game._t && game._t.sleepNow) game._t.sleepNow(false, { free: true });
     S.voyage = { n: ((S.voyage && S.voyage.n) || 0) + 1, day: S.dayCount };
     S.saltwater = S.dayCount;                       // today the player's clothes are damp and salty
     if (game.updateHUD) game.updateHUD();

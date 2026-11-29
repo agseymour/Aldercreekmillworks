@@ -585,7 +585,16 @@ ACM.Game = (function () {
     return false;
   }
 
-  function sleepNow(passedOut) {
+  /* Where you sleep: until your house has walls and a roof (homestead Stage 3, when the bed goes in) you sleep on
+     Dr. Alverez's couch, and every night costs 5% of your cash. Once the house is built you sleep in your own bed,
+     for free, and that's the only place to sleep. */
+  const houseBuilt = () => (state.homeStage || 0) >= 3;
+  const couchFee = () => Math.max(0, Math.round((state.cash || 0) * 0.05));
+  const sleepLabel = () => `Sleep on Dr. Alverez's couch (−$${couchFee()})`;
+  function sleepNow(passedOut, opts) {
+    opts = opts || {};
+    let fee = 0;
+    if (!houseBuilt() && !opts.free && !passedOut) { fee = couchFee(); state.cash -= fee; logEvent("couch", { fee }); }
     advanceDay("");
     spoilFood();
     state.timeMin = passedOut ? 480 : 360;
@@ -593,6 +602,7 @@ ACM.Game = (function () {
     state.energy = passedOut ? Math.round(state.maxEnergy * 0.7) : state.maxEnergy;
     if (ACM.Audio) ACM.Audio.sfx("sleep");
     toast(passedOut ? `You woke at 8:00. (${state.season}, Day ${state.dayCount} — ${state.weather})` : `You slept well. A new day dawns: ${state.season}, Day ${state.dayCount} — ${state.weather}.`, "good");
+    if (fee) setTimeout(() => toast(`You paid Dr. Alverez $${fee} (5% of your cash) for a night on the couch. Build your house's walls and roof to sleep for free.`, ""), 900);
     logEvent("sleep", { passedOut: !!passedOut });
     updateHUD();
     ACM.CloudSync.saveToCloud(state);
@@ -1138,7 +1148,7 @@ ACM.Game = (function () {
       <div class="npc-banner"><div><strong>Village Commission Board</strong>
         <p class="item-meta">Take on up to ${MAX_JOBS} commissions at once. You build one at a time: pick which one you're working on at the Layout Bench. Cash buys tools and wood. Rating (★) unlocks higher-tier, better-paid work.</p></div>
         <div style="display:flex;flex-direction:column;gap:6px;">
-          <button class="btn-wood btn-sm" data-act="sleep">Sleep until morning</button>
+          ${houseBuilt() ? `<span class="item-meta">Sleep in your bed at home.</span>` : `<button class="btn-wood btn-sm" data-act="sleep">${sleepLabel()}</button>`}
           <button class="btn-wood btn-sm" data-act="howto">How it works</button></div>
       </div>
       <h3>Your commissions (${mine.length}/${MAX_JOBS})</h3>
@@ -1866,7 +1876,7 @@ ACM.Game = (function () {
           <strong>Blomidon Woodlot</strong>
           <p class="item-meta">Trees can be planted on <em>any</em> open grass in town — not just here. Pick a sapling in the green bar under the map, then click a grass tile (or stand next to it and press E). Mature trees sparkle; click one or face it and press E to fell it into logs.</p>
         </div>
-        <button class="btn-wood btn-sm" id="btn-woodlot-rest">Sleep Until Morning (restores energy, trees grow)</button>
+        ${houseBuilt() ? "" : `<button class="btn-wood btn-sm" id="btn-woodlot-rest">${sleepLabel()}</button>`}
       </div>
       <p><strong>${trees.length}</strong> tree(s) planted — <strong>${ready.length}</strong> ready, <strong>${growing.length}</strong> still growing.</p>
       <h3 style="margin-top:10px;">Saplings in your bag</h3>
@@ -1875,10 +1885,8 @@ ACM.Game = (function () {
       <p class="item-meta" style="margin-top:10px;">Rules of the woodlot: no planting in water, on roads, or in front of doors. Rabbits are welcome.</p>
     `
     );
-    document.getElementById("btn-woodlot-rest").onclick = () => {
-      sleepNow(false);
-      openWoodlotModal();
-    };
+    const wr = document.getElementById("btn-woodlot-rest");
+    if (wr) wr.onclick = () => { sleepNow(false); openWoodlotModal(); };
   }
 
   // --- BUILD YOUR OWN HOME (HOMESTEAD PLOT) ---
@@ -1895,7 +1903,7 @@ ACM.Game = (function () {
           <strong>Your Homestead Plot: Stage ${currentStage} / 5</strong>
           <p class="item-meta">Use your woodworking skills and milled lumber to build your own timber-frame home in Blomidon.</p>
         </div>
-        <button class="btn-wood btn-sm" id="btn-home-sleep">Rest Until Morning (+1 Day)</button>
+        ${houseBuilt() ? `<span class="item-meta">Your bed is inside: go in and sleep there.</span>` : `<button class="btn-wood btn-sm" id="btn-home-sleep">${sleepLabel()}</button>`}
       </div>`;
 
     let nextHtml;
@@ -1953,10 +1961,8 @@ ACM.Game = (function () {
 
     openModal("Your Homestead & Home Builder", html);
 
-    document.getElementById("btn-home-sleep").onclick = () => {
-      closeModal();
-      sleepNow(false);
-    };
+    const hs = document.getElementById("btn-home-sleep");
+    if (hs) hs.onclick = () => { closeModal(); sleepNow(false); };
 
     const buildBtn = document.getElementById("btn-build-home");
     if (buildBtn && nextSpec) {
@@ -2547,7 +2553,7 @@ ACM.Game = (function () {
       else if (act === "buy-food") { const f = ACM.FOODS[el.dataset.id]; if (state.cash < f.price) toast("Not enough cash.", "bad"); else { state.cash -= f.price; addFood(el.dataset.id, 1); if (ACM.Audio) ACM.Audio.sfx("coin"); updateHUD(); openProvisions(`Bought ${f.name}.`); } }
       else if (act === "csv") downloadCsv();
       else if (act === "handover") { closeModal(); handOver(el.dataset.prod); }
-      else if (act === "sleep") { sleepNow(false); closeModal(); }
+      else if (act === "sleep") { if (houseBuilt()) { toast("Sleep in your bed at home.", ""); return; } sleepNow(false); closeModal(); }
       else if (act === "rack") openLumberRack();
       else if (act === "shop-tools") openToolShop();
       else if (act === "shop-mill") openLumberMill();
