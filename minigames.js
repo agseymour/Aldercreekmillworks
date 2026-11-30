@@ -606,7 +606,7 @@ ACM.Minigames = (function () {
             <ul class="glue-list">
               <li class="good">✔ Glue reaches full strength: tight, clean joints</li>
               <li class="good">✔ <strong>+10% pay</strong> (about <strong>+$${glueGain}</strong> on this job)</li>
-              <li>⏳ Ready ${when}: unclamp it at this table, then deliver</li>
+              <li>⏳ Ready after a night's sleep (or ${when}): unclamp it at this table, then deliver</li>
               <li class="bad">⚠ Leave it 3+ class days and the clamps dent the wood (sanding, no bonus)</li>
             </ul>
             <button class="btn-brass" id="btn-clamp-job">Glue &amp; clamp it · ${game.fabricateEnergy(job)}⚡</button>
@@ -688,16 +688,23 @@ ACM.Minigames = (function () {
     if (clampBtn) clampBtn.onclick = () => finish(true);
     const finish = (clamp) => {
         const job = game.getActiveProject();
-        if (job) {
-          // the build itself takes energy too: 8 for a Tier 1 piece, up to 24 for Tier 5
-          const need = game.fabricateEnergy(job);
-          if (!game.canWork(need, "finish the build", true)) return;
-          game.spendTime(0, need);
-          game.updateHUD();
-          game.tiredSlip("finishing");
-        }
-        if (ACM.ShopFX && job) ACM.ShopFX.fabricate(job, () => game.completeActiveProject({ clamp }));
-        else game.completeActiveProject({ clamp });
+        // the build itself takes energy too: 8 for a Tier 1 piece, up to 24 for Tier 5
+        const need = job ? game.fabricateEnergy(job) : 0;
+        if (job && !game.canWork(need, "finish the build", true)) return;
+        const build = () => {
+          if (job) { game.spendTime(0, need); game.updateHUD(); game.tiredSlip("finishing"); }
+          if (ACM.ShopFX && job) ACM.ShopFX.fabricate(job, () => game.completeActiveProject({ clamp }));
+          else game.completeActiveProject({ clamp });
+        };
+        if (!job || !ACM.FinishGames) return build();
+        // hands-on finishing: half of the finishing steps, picked at random, are played as quick minigames
+        ACM.FinishGames.run(game, { glue: clamp }, (faults) => {
+          const sloppy = faults.filter((f) => f.n >= 2).length, rough = faults.filter((f) => f.n === 1).length;
+          prog.mistakes += sloppy;
+          game.logEvent("finish_games", { pid: job.id, steps: faults.map((f) => f.step + ":" + f.n).join(",") });
+          game.toast(!sloppy && !rough ? "Clean finishing work. It shows." : sloppy ? `Sloppy ${faults.filter((f) => f.n >= 2).map((f) => f.name.toLowerCase()).join(" and ")}: that will cost you some quality.` : "A few small slips in the finishing, nothing the client will mind.", !sloppy && !rough ? "good" : sloppy ? "bad" : "");
+          build();
+        });
     };
     // skipping an available glue-up asks first, so the missed bonus is a choice, not an accident
     if (deliverBtn) deliverBtn.onclick = () => {

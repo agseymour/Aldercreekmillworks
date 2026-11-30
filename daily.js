@@ -6,8 +6,8 @@ window.ACM = window.ACM || {};
  *   Drying stack   Sticker boards beside the workshop and check them once a day with the moisture meter.
  *                  Three checks on three different days bring them to kiln-dry (furniture) grade, which pays
  *                  +10% on a commission. Left alone for 3+ class days, a board cups or splits and is lost.
- *   Glue-up        At the Assembly Table you can glue and clamp a finished piece overnight. Unclamp it on the
- *                  next class day or the one after for +10% pay. Leave it 3+ class days and the clamps leave
+ *   Glue-up        At the Assembly Table you can glue and clamp a finished piece overnight. Unclamp it after a night's
+ *                  sleep in the game or on the next class day (or the one after) for +10% pay. Leave it 3+ class days and the clamps leave
  *                  dents that must be sanded out (time and energy), and the bonus is gone.
  *   Sawdust        Fine dust settles out of the air every class day (+12% on the meter). Sweep with the broom
  *                  on the workshop wall. At 75% Dr. Alverez tags out the machines until the floor is swept.
@@ -46,8 +46,11 @@ ACM.Daily = (function () {
   }
   /** now, on the server's clock when known; never earlier than a time this save has already seen */
   function now() {
-    const t = Date.now() + offset, s = S();
-    return s && s.daily && s.daily.seen && t < s.daily.seen ? s.daily.seen : t;
+    const t = Date.now() + offset, s = S(), seen = s && s.daily && s.daily.seen;
+    // A "seen" time more than half a day ahead is stale (left by the teacher panel's day skip, or a computer clock
+    // that was wrong): trusting it would freeze the clock there, and glue-ups would say "tomorrow" forever.
+    if (seen && seen > t + 12 * 3600e3) { s.daily.seen = t; return t; }
+    return seen && t < seen ? seen : t;
   }
   const today = () => keyOf(now());
   function isClassDay(key) {
@@ -326,12 +329,17 @@ ACM.Daily = (function () {
   const prodTitle = (p) => ((ACM.PROJECTS || []).find((x) => p && x.id === p.pid) || { title: "piece" }).title;
   const canClamp = (job) => !!job && !job.heritage && !job.boat && D().clamps.length === 0;
   function clamp(prod) {
-    D().clamps.push({ prod, at: now() });
+    D().clamps.push({ prod, at: now(), day: S().dayCount });
     G().logEvent("clamp", { pid: prod.pid });
-    G().toast(`Glued and clamped. Leave it overnight and take the clamps off ${nextClassDayName()} for +10% pay.`, "good");
+    G().toast(`Glued and clamped. Leave it overnight (sleep, or come back ${nextClassDayName()}) and take the clamps off for +10% pay.`, "good");
+  }
+  /* how long it has sat in the clamps: real class days, or nights slept in the game, whichever is more */
+  function clampAge(c) {
+    const games = c.day != null ? Math.max(0, (S().dayCount || 0) - c.day) : 0;
+    return Math.max(classDaysBetween(c.at, now()), games);
   }
   function clampState(c) {
-    const w = classDaysBetween(c.at, now());
+    const w = clampAge(c);
     return w === 0 ? "curing" : w <= GRACE ? "ready" : "dented";
   }
   /** the clamp section at the top of the Assembly Table */
@@ -339,8 +347,8 @@ ACM.Daily = (function () {
     const d = D();
     if (!d.clamps.length) return "";
     const c = d.clamps[0], stt = clampState(c), title = esc(prodTitle(c.prod));
-    const txt = stt === "curing" ? `The glue is still curing. Take it out <strong>${nextClassDayName()}</strong> for a clean, strong joint (+10% pay).`
-      : stt === "ready" ? `The glue has set. Take it out of the clamps now: <strong>+10% pay</strong>${classDaysBetween(c.at, now()) === GRACE ? ". <strong>Today is the last day before the clamps dent it!</strong>" : "."}`
+    const txt = stt === "curing" ? `The glue is still curing. Leave it overnight: <strong>sleep</strong>, or come back <strong>${nextClassDayName()}</strong>, then take it out for a clean, strong joint (+10% pay).`
+      : stt === "ready" ? `The glue has set. Take it out of the clamps now: <strong>+10% pay</strong>${clampAge(c) === GRACE ? ". <strong>Today is the last day before the clamps dent it!</strong>" : "."}`
       : `It sat in the clamps too long and the jaws <strong>dented</strong> the wood. Unclamp it and sand the dents out.`;
     return `<div class="item-card dl-clamp"><canvas class="dl-pic" data-pic="${stt === "dented" ? "dented" : "clamped"}"></canvas><div>
       <div class="item-title">In the clamps: ${title}</div><p class="item-meta">${txt}</p>
@@ -408,7 +416,7 @@ ACM.Daily = (function () {
     const s = S(); if (!s || !s.daily) return null;
     const d = D(), tk = today(), pick = [];
     const c = d.clamps[0];
-    if (c) { const stt = clampState(c); if (stt === "ready") pick.push({ key: "d_clamp", from: "seymour", text: `Seymour here. That glue-up of yours should be set by now. Get it out of the clamps${classDaysBetween(c.at, now()) === GRACE ? " today, before the jaws dent the wood" : ""}!` }); }
+    if (c) { const stt = clampState(c); if (stt === "ready") pick.push({ key: "d_clamp", from: "seymour", text: `Seymour here. That glue-up of yours should be set by now. Get it out of the clamps${clampAge(c) === GRACE ? " today, before the jaws dent the wood" : ""}!` }); }
     if ((s.sawdustHazard || 0) >= DUST_TAG) pick.push({ key: "d_dust", from: "alverez", text: "Dr. Alverez. I've tagged out your machines: the sawdust in your shop is past safe levels. Sweep up with the broom on the north wall and I'll take the tags off." });
     else if ((s.sawdustHazard || 0) >= 50) pick.push({ key: "d_dust", from: "alverez", text: `Dr. Alverez here. Your shop floor is getting dusty (${s.sawdustHazard}%). Please sweep before it reaches ${DUST_TAG}%, or I'll have to tag out the machines.` });
     if (d.stack && canCheck(d.stack)) pick.push({ key: "d_stack", from: "routledge", text: `Routledge. Don't forget your drying stack today! A quick check with the moisture meter and re-stickering keeps the boards flat. They're at ${d.stack.mc}%.` });

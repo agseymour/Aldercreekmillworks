@@ -88,7 +88,7 @@ ACM.World = (function () {
       if (!(state.ownedTools || []).includes(m.tool)) return;
       for (let y = m.y; y < m.y + m.h; y++) for (let x = m.x; x < m.x + m.w; x++) dyn[y * W + x] = 1;
     });
-    if ((state.homeStage || 0) >= 1) {
+    if ((state.homeStage || 0) >= 3) {                       // a plot, foundation or open frame can be walked across; walls can't
       const h = M.home;
       for (let y = h.y; y < h.y + h.h; y++) for (let x = h.x; x < h.x + h.w; x++) dyn[y * W + x] = 1;
     }
@@ -159,14 +159,26 @@ ACM.World = (function () {
     if (ACM.Audio) ACM.Audio.sfx("door");
   }
 
+  // a few snowmen around the village in winter (they block their tile, like any other prop)
+  const SNOWMEN = [[30, 19, 0], [54, 18, 1], [57, 36, 2]];
+  const SNOWMAN_KEYS = new Set(SNOWMEN.map(([x, y]) => y * W + x));
+  // summer evenings: patio lights over the town square (spring and summer, from 5 PM, not in the rain)
+  const PLAZA_FX = { x0: 58 * T + 2, x1: 69 * T - 2, y0: 24 * T + 10, y1: 33 * T - 2 };
+  function festive(state) {
+    const hr = (state.timeMin / 60) % 24;
+    if (!(state.season === "Spring" || state.season === "Summer") || state.weather === "Rain") return 0;
+    if (hr >= 17) return Math.min(1, (hr - 17) * 2 + 0.25);
+    return hr < 1 ? 1 : 0;
+  }
   let hypoBlock = -1;            // a tile pretended to be blocked while we test whether planting there would trap someone
   function blockedTile(tx, ty) {
     if (scene) return sceneBlocked(tx, ty);
     if (!M.inb(tx, ty)) return true;
     const k = ty * W + tx;
     if (k === hypoBlock) return true;
-    if (M.tiles[k] === M.TYPE.WATER) return true;
+    if (M.tiles[k] === M.TYPE.WATER && !(curState && curState.season === "Winter")) return true;   // in winter the river is frozen: walk across anywhere
     if (M.blocked[k] === 1 && !(felled[k] != null && M.natureIndex.has(k))) return true;
+    if (SNOWMAN_KEYS.has(k) && curState && curState.season === "Winter" && !treeAt.has(k)) return true;
     return dyn[k] === 1 || treeAt.has(k);
   }
 
@@ -504,7 +516,10 @@ ACM.World = (function () {
 
   function updateNpcs(state) {
     if (!npcsReady) setupNpcs();
-    const phase = ACM.NPC_HELPERS.phaseAt(state.timeMin == null ? 480 : state.timeMin);
+    const rain = state.weather === "Rain", winter = state.season === "Winter";
+    let phase = ACM.NPC_HELPERS.phaseAt(state.timeMin == null ? 480 : state.timeMin);
+    // nobody gathers in the square on a rainy or winter evening: at 5 PM they head straight home
+    if (phase === "evening" && (rain || winter)) phase = "night";
     npcs.forEach((n) => {
       if (n.phase === null) {
         n.phase = phase;
@@ -541,7 +556,7 @@ ACM.World = (function () {
       if (!n.mode) { n.mode = "idle"; n.timer = 60 + Math.floor(Math.random() * 200); }
       // shop owners slip inside while the shop is open, then come back out
       if (n.mode === "inside") {
-        if (!open || --n.timer <= 0) { n.inside = false; placeNpc(n, base); n.mode = "idle"; n.timer = 90 + Math.floor(Math.random() * 160); }
+        if ((!open && !rain) || --n.timer <= 0) { n.inside = false; placeNpc(n, base); n.mode = "idle"; n.timer = 90 + Math.floor(Math.random() * 160); }
         return;
       }
       if (n.hidden) placeNpc(n, base);
@@ -550,7 +565,7 @@ ACM.World = (function () {
         if (!n.path.length && n.mode !== "route") {
           if (--n.timer <= 0) {
             const w = nearestWalkable(base.tx + Math.round(Math.random() * 2 - 1), base.ty + Math.round(Math.random() * 2 - 1), 1);
-            n.legs = w ? [w, { tx: base.tx, ty: base.ty }] : []; n.mode = "route"; n.timer = 400 + Math.floor(Math.random() * 600);
+            n.legs = w && !inLegacyYard(w.tx, w.ty) ? [w, { tx: base.tx, ty: base.ty }] : []; n.mode = "route"; n.timer = 400 + Math.floor(Math.random() * 600);
           } else {
             let best = null, bd = 1e9;
             npcs.forEach((o) => { if (o !== n && !o.hidden) { const d = Math.hypot(o.px - n.px, o.py - n.py); if (d < bd) { bd = d; best = o; } } });
@@ -566,8 +581,9 @@ ACM.World = (function () {
           const g = n.legs.shift(), path = findPath(n.tx, n.ty, g.tx, g.ty);
           if (path) n.path = path;
         } else if (phase === "evening") { n.mode = "idle"; }
-        else if (open && wi && Math.random() < 0.7) {
-          n.mode = "inside"; n.inside = true; n.hidden = true; n.timer = 900 + Math.floor(Math.random() * 1500);
+        else if (rain || (open && wi && Math.random() < 0.7)) {
+          // in the rain everyone ducks indoors (home or shop) for a long while after a short errand
+          n.mode = "inside"; n.inside = true; n.hidden = true; n.timer = rain ? 2400 + Math.floor(Math.random() * 2400) : 900 + Math.floor(Math.random() * 1500);
           return;
         } else { n.mode = "idle"; n.timer = 160 + Math.floor(Math.random() * 360); }
       }
@@ -576,6 +592,8 @@ ACM.World = (function () {
   }
 
   // A villager's routine: a loop of 3 or 4 stops on walkable ground within their radius of home (their shop or house), then back.
+  // villagers keep out of the burned house's fenced yard (it's unsafe, and it's Nell's)
+  const inLegacyYard = (tx, ty) => tx >= 72 && tx <= 90 && ty >= 36 && ty <= 50;
   function planRoute(n, base) {
     const R = n.def.radius || 14;
     const tries = [];
@@ -583,11 +601,12 @@ ACM.World = (function () {
       const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * (R - 4);
       const tx = Math.round(base.tx + Math.cos(a) * r), ty = Math.round(base.ty + Math.sin(a) * r * 0.75);
       const w = M.inb(tx, ty) ? nearestWalkable(tx, ty, 2) : null;
-      if (w && M.tiles[w.ty * W + w.tx] !== M.TYPE.WATER) tries.push({ tx: w.tx, ty: w.ty, a });
+      if (w && M.tiles[w.ty * W + w.tx] !== M.TYPE.WATER && !inLegacyYard(w.tx, w.ty)) tries.push({ tx: w.tx, ty: w.ty, a });
     }
     if (!tries.length) { n.mode = "idle"; n.timer = 200; return; }
     tries.sort((p, q) => p.a - q.a);                       // go round in a loop instead of zig-zagging
-    n.legs = tries.concat([{ tx: base.tx, ty: base.ty }]);
+    const rainy = curState && curState.weather === "Rain";
+    n.legs = (rainy ? tries.slice(0, 1) : tries).concat([{ tx: base.tx, ty: base.ty }]);   // in the rain, one quick errand and back
     n.mode = "route";
   }
 
@@ -1265,6 +1284,28 @@ ACM.World = (function () {
     return AW.getTree(type, season, variant, Math.max(0, Math.min(2, t.stage || 0)));
   }
 
+  /* Winter outdoors: villagers bundle up (a knit toque, scarf and mittens in their own colour) and their breath
+     fogs in the cold. */
+  const KNITS = ["#c0392b", "#2f6f9f", "#3f8a4a", "#d98a1f", "#7a4a9a", "#a8324a", "#2a7a7a", "#c45a8a"];
+  const outdoorWinter = (state) => !scene && state.season === "Winter";
+  function npcGear(n, state) {
+    const g = n.def.gear || {};
+    if (!outdoorWinter(state)) return g;
+    return Object.assign({}, g, { winter: KNITS[Math.max(0, NPC_DEFS.indexOf(n.def)) % KNITS.length] });
+  }
+  function drawBreath(ctx, x, y, face, seed) {
+    const cyc = (tick + seed * 61) % 170;
+    if (cyc > 70 || face === "up") return;
+    const dir = face === "left" ? -1 : face === "right" ? 1 : 0;
+    for (let k = 0; k < 3; k++) {
+      const ph = cyc / 70 - k * 0.18; if (ph < 0 || ph > 1) continue;
+      const r = 1 + ph * 3, a = 0.55 * (1 - ph);
+      ctx.fillStyle = `rgba(240,246,252,${a.toFixed(2)})`;
+      const bx = x + dir * (4 + ph * 10) + (dir === 0 ? (k - 1) * 2 : 0), by = y + (dir === 0 ? 2 + ph * 4 : -ph * 5);
+      ctx.fillRect(Math.round(bx - r), Math.round(by - r * 0.7), Math.round(r * 2), Math.max(1, Math.round(r * 1.4)));
+    }
+  }
+
   /* the sprite canvas an entity is drawn from, and where (world px); used for shadows, reflections, edge light */
   function spriteOf(e, state, season) {
     switch (e.k) {
@@ -1289,7 +1330,7 @@ ACM.World = (function () {
         if (!ACM.ArtSprites.sprite) return null;
         const n = e.n, isP = e.k === "player";
         const sp = isP ? ACM.ArtSprites.sprite(state.appearance, player.frame, player.facing, {})
-          : ACM.ArtSprites.sprite(n.def.appearance, n.walking ? n.frame || 1 : 0, n.face, n.def.gear || {});
+          : ACM.ArtSprites.sprite(n.def.appearance, n.walking ? n.frame || 1 : 0, n.face, npcGear(n, state));
         const px = isP ? player.x : n.px, py = isP ? player.y - 19 : n.py - 18;
         return { cv: sp.cv, x: px - sp.ox * 1.3, y: py - sp.oy * 1.3, w: sp.cv.width * 1.3, h: sp.cv.height * 1.3, base: py + 14 * 1.3 };
       }
@@ -1351,7 +1392,8 @@ ACM.World = (function () {
       case "npc": {
         const n = e.n;
         const fr = n.walking ? n.frame || 1 : 0;
-        ACM.ArtSprites.drawCharacter(ctx, n.px, n.py - 18, n.def.appearance, 1.3, fr, n.face, n.def.gear || {});
+        ACM.ArtSprites.drawCharacter(ctx, n.px, n.py - 18, n.def.appearance, 1.3, fr, n.face, npcGear(n, state));
+        if (outdoorWinter(state)) drawBreath(ctx, n.px + (n.face === "left" ? -4 : n.face === "right" ? 4 : 0), n.py - 32, n.face, NPC_DEFS.indexOf(n.def) + 1);
         const b = !n.goingHome && handlers.npcBubble && handlers.npcBubble(n.id);
         if (b) AW.drawNpcBubble(ctx, n.px, n.py - 52, tick, b);
         // evening chatter in the square: neighbours take turns talking (little puffs beside their heads)
@@ -1374,6 +1416,7 @@ ACM.World = (function () {
         if (held && player.facing === "up") ctx.drawImage(held, Math.round(player.x + 4), Math.round(player.y - 32), 20, 20);
         const wet = state.saltwater != null && state.saltwater === state.dayCount;
         ACM.ArtSprites.drawCharacter(ctx, player.x, player.y - 19, wet ? wetLook(state.appearance) : state.appearance, 1.3, player.frame, player.facing, gear);
+        if (outdoorWinter(state)) drawBreath(ctx, player.x + (player.facing === "left" ? -4 : player.facing === "right" ? 4 : 0), player.y - 33, player.facing, 0);
         if (wet) {
           // the odd drop of sea water falling from the hem
           for (let k = 0; k < 2; k++) {
@@ -1580,7 +1623,7 @@ ACM.World = (function () {
       if (t.tx * T + 48 < vx0 || t.tx * T - 16 > vx1 || t.ty * T + 34 < vy0 || t.ty * T - 62 > vy1) return;
       list.push({ k: "ptree", by: t.ty * T + 30, t });
     });
-    list.push({ k: "home", by: (M.home.y + M.home.h) * T });
+    list.push({ k: "home", by: (state.homeStage || 0) >= 3 ? (M.home.y + M.home.h) * T : (M.home.y + 1) * T });   // an unbuilt plot lies flat: you walk over it
     M.machines.forEach((m) => {
       if ((state.ownedTools || []).includes(m.tool)) list.push({ k: "mach", by: (m.y + m.h) * T, m });
     });
@@ -1593,6 +1636,11 @@ ACM.World = (function () {
       if (g) list.push({ k: "ghost", by: g.y, x: g.x, y: g.y, fade: g.fade });
       if (atGate && !(g && g.ruins)) list.push({ k: "ghost", by: 1e6, x: 76.5 * T, y: 47.5 * T });
     }
+    if (state.season === "Winter") SNOWMEN.forEach(([tx, ty, v]) => {
+      const x = tx * T + 16, y = ty * T + 26;
+      if (!treeAt.has(ty * W + tx) && x > vx0 - 40 && x < vx1 + 40 && y > vy0 - 10 && y < vy1 + 70) list.push({ k: "custom", by: y, draw: (c) => AW.drawSnowman(c, x, y, v) });
+    });
+    { const f = festive(state), P = PLAZA_FX; if (f > 0 && P.x1 > vx0 - 40 && P.x0 < vx1 + 40 && P.y1 > vy0 - 20 && P.y0 - 90 < vy1) list.push({ k: "custom", by: 1e6 - 2, draw: (c) => AW.drawFestoon(c, tick, P.x0, P.y0, P.x1, P.y1, f) }); }
     list.push({ k: "player", by: player.y });
     list.sort((a, b) => a.by - b.by);
     if (atm) {
@@ -1638,6 +1686,10 @@ ACM.World = (function () {
       const panes = [];
       const inView = (x, y, r) => x > vx0 - r && x < vx1 + r && y > vy0 - r && y < vy1 + r;
       LAMPS.forEach((l) => { const x = l.tx * T + 16, y = l.ty * T - 14; if (inView(x, y, 150)) lights.push({ x, y, r: 130, k: 1, warm: true }); });
+      if (festive(state) > 0) {                                                       // the patio lights glow over the square
+        const P = PLAZA_FX, cx = (P.x0 + P.x1) / 2, cy = (P.y0 + P.y1) / 2 - 40;
+        [[cx, cy, 120], [P.x0 + 60, P.y0 - 30, 80], [P.x1 - 60, P.y0 - 30, 80], [P.x0 + 60, P.y1 - 50, 80], [P.x1 - 60, P.y1 - 50, 80]].forEach(([x, y, r]) => { if (inView(x, y, r)) lights.push({ x, y, r, k: 0.85, warm: true }); });
+      }
       // the workshop is open to the sky: light it warmly like a lamplit shop floor
       [[10, 9], [21, 9], [8, 8], [16, 13], [24, 8], [14, 6]].forEach(([tx, ty]) => {
         const x = tx * T + 16, y = ty * T + 16;
@@ -1660,6 +1712,13 @@ ACM.World = (function () {
         ctx.save(); ctx.scale(WZ, WZ);
         AW.drawLighting(ctx, state, camera.x, camera.y, VW, VH, lights, panes);
         ctx.restore();
+        // the patio bulbs and lanterns shine through the dark (drawn again on top, glow only)
+        const f = festive(state), P = PLAZA_FX;
+        if (f > 0 && P.x1 > vx0 - 40 && P.x0 < vx1 + 40 && P.y1 > vy0 - 20 && P.y0 - 90 < vy1) {
+          ctx.save(); ctx.scale(WZ, WZ); ctx.translate(-camera.x, -camera.y);
+          AW.drawFestoon(ctx, tick, P.x0, P.y0, P.x1, P.y1, f * Math.min(1, sky.a * 2.2), true);
+          ctx.restore();
+        }
       }
     }
     drawWorkshopLight(ctx, state);
