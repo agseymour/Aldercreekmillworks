@@ -48,9 +48,12 @@ ACM.STORY_ENDING = [
     const src = ACM.PROJECTS.find((p) => p.id === ch.from);
     if (!src) return;
     const p = JSON.parse(JSON.stringify(src));
+    delete p.client;
     p.id = "heritage_" + ch.k;
     p.title = ch.piece;
-    p.client = "Nell (Family Kitchen)";
+    // she only becomes "Nell" once she tells you her name (chapter 3); until then she's a mystery
+    Object.defineProperty(p, "client", { enumerable: true, configurable: true,
+      get: () => (ACM.Story && ACM.Game && ACM.Story.ghostKnown(ACM.Game) ? "Nell" : "A Mysterious Ghost") + " (Family Kitchen)" });
     p.heritage = true;
     p.chapter = ch.k;
     p.desc = "A heritage piece for the grandparents' kitchen. Build it with love, and the old house will remember.";

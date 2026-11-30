@@ -47,6 +47,9 @@ ACM.ShopFX = (function () {
     }
   }
   const sweep = (t, period) => (Math.sin(t * Math.PI * 2 / period) + 1) / 2;
+  /* 0 -> 1 -> 0, starting at rest. While working (prog = 0..1 over the few seconds the window is open) it runs
+     exactly `cycles` full strokes, so the saw always goes down AND comes back up; when just looking, it repeats every `period` s. */
+  const swing = (t, period, prog, cycles) => (1 - Math.cos((prog != null ? prog * cycles : t / period) * Math.PI * 2)) / 2;
 
   /* ---------------------------------------------------------------- scenes: (c, t, working) */
   const SCENES = {
@@ -60,10 +63,10 @@ ACM.ShopFX = (function () {
       R(c, "#2a6aa8", 140, 56, 30, 10); R(c, "#4a8ac8", 140, 56, 30, 2);         // fence
       if (w) { const bx = 10 + sweep(t, 2.4) * 70; board(c, bx, 60, 70, 6, [100, 6]); dust(c, t, 92, 62, -1.2, 0.2, 18); }
     },
-    mitre_saw(c, t, w) {
+    mitre_saw(c, t, w, p) {
       backdrop(c);
       R(c, STEELDD, 30, 86, 140, 10); R(c, STEEL, 30, 80, 140, 7); R(c, "#dfe6ec", 30, 80, 140, 1); R(c, STEELD, 30, 66, 140, 4);  // base, table, fence
-      const drop = w ? sweep(t, 1.8) * 14 : 0, cx = 100, cy = 54 + drop;
+      const drop = w ? swing(t, 1.8, p, 2) * 14 : 0, cx = 100, cy = 54 + drop;
       R(c, STEELDD, 150, 30, 8, 52);                                              // post
       c.strokeStyle = STEELD; c.lineWidth = 6; c.beginPath(); c.moveTo(154, 34); c.lineTo(cx, cy); c.stroke();
       blade(c, cx, cy, 20, t * 16, 20);
@@ -211,20 +214,20 @@ ACM.ShopFX = (function () {
       R(c, STEEL, 92, 76, 70, 5); R(c, "#dfe6ec", 92, 76, 70, 1);
       if (w) { const bx = 112 + Math.sin(t * 2) * 6; R(c, "#e6bf86", bx - 18, 60, 22, 16); dust(c, t, 128, 76, -0.2, 0.8, 16, "#c89a6a"); }
     },
-    circular_saw(c, t, w) {
+    circular_saw(c, t, w, p) {
       backdrop(c); R(c, "#5a3a22", 30, 80, 8, 26); R(c, "#5a3a22", 162, 80, 8, 26);
-      const x = w ? 30 + sweep(t, 3) * 100 : 80;
+      const x = w ? 30 + swing(t, 3, p, 1) * 100 : 80;                         // across the board and back
       board(c, 20, 66, 160, 10, [x + 30, 10]);
       blade(c, x + 30, 72, 18, t * 18, 18);
       c.fillStyle = YEL; c.beginPath(); c.arc(x + 30, 66, 22, Math.PI, Math.PI * 2); c.fill(); R(c, "#d8a020", x + 8, 62, 44, 4);
       R(c, STEELD, x + 4, 62, 54, 4); R(c, "#3a3a3a", x + 40, 34, 26, 8); R(c, "#3a3a3a", x + 58, 34, 8, 20); R(c, RED, x + 54, 42, 4, 6);
       dust(c, t, x + 12, 70, -1.2, -0.2, 16);
     },
-    recip_saw(c, t, w) {
+    recip_saw(c, t, w, p) {
       backdrop(c);
       R(c, "#8a6a48", 110, 10, 16, 100); R(c, "#6a4a30", 110, 10, 2, 100);         // an old stud in the wall
       for (let y = 30; y < 100; y += 22) R(c, "#5a3a20", 112, y, 12, 2);
-      const st = Math.sin(t * 30) * 5, y0 = w ? 30 + sweep(t, 4) * 50 : 55;
+      const st = Math.sin(t * 30) * 5, y0 = w ? 30 + swing(t, 4, p, 1) * 50 : 55;                  // down through the stud and back up
       R(c, "#d9732b", 30, y0 - 8, 54, 16); R(c, "#f08a40", 30, y0 - 8, 54, 2); R(c, "#3a3a3a", 14, y0 - 10, 18, 22); R(c, RED, 26, y0 + 4, 4, 6);
       R(c, STEELD, 84, y0 - 6, 6, 12); R(c, STEEL, 90 + st, y0 - 2, 40, 4);
       for (let i = 0; i < 40; i += 3) R(c, STEELD, 90 + st + i, y0 + 2, 2, 1);
@@ -426,13 +429,18 @@ ACM.ShopFX = (function () {
   }
 
   /* ---------------------------------------------------------------- animation in a window */
+  /* The scenes are drawn in a 200 x 112 space but onto a canvas 4x that size, so the blocky art stays crisp and
+     the small labels (the fire triangle, the moisture meter) are sharp instead of stretched and blurry. */
+  const SS = 4;
   function animate(cv, scene, opts) {
+    if (cv.width === W) { cv.width = W * SS; cv.height = H * SS; }
     const c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
     const t0 = performance.now();
     const frame = () => {
       const ov = document.getElementById("modal-overlay");
       if (!document.body.contains(cv) || (ov && ov.classList.contains("hidden"))) { if (opts && opts.onGone) opts.onGone(); return; }
       const t = (performance.now() - t0) / 1000;
+      c.setTransform(SS, 0, 0, SS, 0, 0);
       if (scene.indexOf("icon:") === 0) iconScene(c, t, scene.slice(5));
       else SCENES[scene](c, t, opts ? opts.working : false, opts && opts.progress ? opts.progress(t) : null);
       if (opts && opts.onFrame && opts.onFrame(t) === false) return;

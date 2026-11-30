@@ -7,6 +7,9 @@ ACM.Story = (function () {
   const stage = (game) => st(game).stage;
   const hearts = (game, id) => ACM.NPC_HELPERS.heartsFor(((game.state.rel || {})[id] || { pts: 0 }).pts);
   const chapter = (game) => ACM.STORY_CHAPTERS.find((c) => c.k === stage(game) + 1) || null;
+  // Nell tells you her name in chapter 3's opening; before that she's just a ghost at the old house
+  const ghostKnown = (game) => { const s = st(game); return !!s.named || s.stage >= 3; };
+  const ghostName = (game, lower) => (ghostKnown(game) ? "Nell" : lower ? "the ghost" : "The ghost");
   const npcName = (id) => ((ACM.NPCS || []).find((n) => n.id === id) || {}).name || id;
 
   function checks(game, ch) {
@@ -33,14 +36,14 @@ ACM.Story = (function () {
     if (!ch) return null;
     const S = game.state;
     const pend = (S.products || []).find((p) => p.pid === "heritage_" + ch.k);
-    if (pend) return `<strong>Hand over ${esc(ch.piece)}</strong> to Nell at the old family house gate (south-east of the plaza).`;
-    if (S.accepted.includes("heritage_" + ch.k)) return `Nell's request: build <strong>${esc(ch.piece)}</strong> (Layout Bench → Assembly Table).`;
-    if (ready(game, ch)) return `<strong>Nell is waiting</strong> at the old family house (south-east of the plaza, along the road past your homestead). Visit the gate.`;
+    if (pend) return `<strong>Hand over ${esc(ch.piece)}</strong> to ${ghostName(game, true)} at the old family house gate (south-east of the plaza).`;
+    if (S.accepted.includes("heritage_" + ch.k)) return `${ghostKnown(game) ? "Nell's" : "The ghost's"} request: build <strong>${esc(ch.piece)}</strong> (Layout Bench → Assembly Table).`;
+    if (ready(game, ch)) return `<strong>${ghostName(game)} is waiting</strong> at the old family house (south-east of the plaza, along the road past your homestead). Visit the gate.`;
     return null;
   }
 
   // Nell's little portrait beside the chapter heading
-  const ghostImg = (size) => { const src = ACM.ArtWorld && ACM.ArtWorld.ghostThumbnail ? ACM.ArtWorld.ghostThumbnail() : ""; return src ? `<img src="${src}" alt="Nell, a friendly ghost" width="${size}" height="${Math.round(size * 7 / 6)}" style="image-rendering:pixelated;border-radius:6px;border:2px solid #6b4a2c;flex:none;margin-right:10px;">` : ""; };
+  const ghostImg = (size) => { const src = ACM.ArtWorld && ACM.ArtWorld.ghostThumbnail ? ACM.ArtWorld.ghostThumbnail() : ""; return src ? `<img src="${src}" alt="A friendly ghost" width="${size}" height="${Math.round(size * 7 / 6)}" style="image-rendering:pixelated;border-radius:6px;border:2px solid #6b4a2c;flex:none;margin-right:10px;">` : ""; };
 
   function dialogue(lines) { return lines.map((l) => `<p style="margin-top:8px;${/^\(/.test(l) ? "font-style:italic;color:#6b5a45;" : ""}">${esc(l)}</p>`).join(""); }
 
@@ -53,12 +56,13 @@ ACM.Story = (function () {
     const cl = checks(game, ch);
     const tierLine = [`Rating tier ${ch.k} (★ ${(ch.k - 0.35).toFixed(2)}+)`, tierOK(game, ch)];
     const list = [tierLine].concat(cl).map((c) => `<li style="list-style:none;">${c[1] ? "✔" : "✘"} ${esc(c[0])}</li>`).join("");
-    const intro = (ready(game, ch) || accepted) ? dialogue(ch.intro) : `<p style="margin-top:8px;">The iron gate creaks open an inch. Behind it, the burned house stands in the light. ${s.stage === 0 ? "A hum drifts from the kitchen and fades." : "You feel Nell listening."}</p><p class="item-meta" style="margin-top:8px;">${esc(ch.hint)}</p>`;
+    if ((ready(game, ch) || accepted) && ch.k >= 3) s.named = true;                // she introduces herself in chapter 3
+    const intro = (ready(game, ch) || accepted) ? dialogue(ch.intro) : `<p style="margin-top:8px;">The iron gate creaks open an inch. Behind it, the burned house stands in the light. ${s.stage === 0 ? "A hum drifts from the kitchen and fades." : `You feel ${ghostName(game, true)} listening.`}</p><p class="item-meta" style="margin-top:8px;">${esc(ch.hint)}</p>`;
     const done = s.stage > 0 ? `<p class="item-meta">Pieces restored: <strong>${s.stage}/5</strong></p>` : "";
     game.openModal(`The Old Family House: ${ch.title}`, `
       <div class="npc-banner" style="background:#fff2e0;display:flex;align-items:center;justify-content:flex-start;">${ghostImg(64)}<div style="text-align:left;"><strong>Chapter ${ch.k} of 5: ${esc(ch.piece)}</strong>${done}</div></div>
       ${intro}
-      <div class="item-card" style="margin-top:10px;"><div class="item-title">Before Nell can ask this of you</div><ul style="margin-left:6px;">${list}</ul></div>
+      <div class="item-card" style="margin-top:10px;"><div class="item-title">Before ${ghostName(game)} can ask this of you</div><ul style="margin-left:6px;">${list}</ul></div>
       <div class="dialog-actions">${pend ? game.handOverButtons("gate") : accepted ? `<span class="tag" style="background:#bbf7d0;">Accepted: find it in your commissions</span>` : ready(game, ch) ? `<button class="btn-brass" id="st-accept">Take on "${esc(ch.piece)}"</button>` : ""}<button class="btn-wood btn-sm" data-act="close">Leave</button></div>`);
     const b = document.getElementById("st-accept");
     if (b) b.onclick = () => {
@@ -100,5 +104,5 @@ ACM.Story = (function () {
     game.openModal("Nell's Kitchen", `<p>${esc(line)}</p><p style="margin-top:8px;color:#15803d;font-weight:bold;">A warm cup of tea. +40 energy.</p><div class="dialog-actions"><button class="btn-wood btn-sm" data-act="close">Close</button></div>`);
   }
 
-  return { openHouse, onDelivered, tea, objective, stage, chapter };
+  return { openHouse, onDelivered, tea, objective, stage, chapter, ghostKnown, ghostName };
 })();

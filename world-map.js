@@ -244,7 +244,7 @@ ACM.Map = (function () {
   fenceRect(52, 38, 65, 52, [[58, 52, 59, 52], [58, 38, 59, 38], [65, 49, 65, 50]]); // homestead plot
   for (let x = 59; x <= 65; x += 2) { addProp('pots', x, 9, false); addProp('pots', x, 11, false); }
   [20, 28, 34, 48, 54, 60, 66, 70, 78, 84].forEach((x) => addProp('lamp', x, 20));
-  [[56, 23], [70, 23], [60, 33], [66, 33]].forEach(([x, y]) => addProp('lamp', x, y));
+  [[56, 23], [70, 23], [60, 35], [65, 35]].forEach(([x, y]) => addProp('lamp', x, y));   // the plaza pair stand on the grass south of the road, not in it
   [[60, 30], [66, 30]].forEach(([x, y]) => addProp('bench', x, y, true, { fix: 'anchor_3_square' }));
   addProp('planter', 56, 31, true, { fix: 'side_1_planter' });
   addProp('kiosk', 83, 15, true, { fix: 'anchor_1_kiosk' });

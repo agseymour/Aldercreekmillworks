@@ -150,8 +150,9 @@ ACM.Nature = (function () {
     // smoke wisps
     for (let i = 0; i < 4; i++) { const ph = (t * 0.3 + i * 0.25) % 1; ell(c, `rgba(160,160,160,${0.25 * (1 - ph)})`, 60 + i * 30 + Math.sin(t + i) * 6, 40 - ph * 36, 4 + ph * 8, 3 + ph * 4); }
     // the fire triangle
-    c.strokeStyle = "#e2b04a"; c.lineWidth = 2; c.beginPath(); c.moveTo(160, 6); c.lineTo(190, 36); c.lineTo(130, 36); c.closePath(); c.stroke();
-    c.fillStyle = "#f0e6c8"; c.font = "5px monospace"; c.fillText("HEAT", 152, 18); c.fillText("FUEL", 126, 42); c.fillText("OXYGEN", 170, 42);
+    c.strokeStyle = "#e2b04a"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(163, 8); c.lineTo(187, 32); c.lineTo(139, 32); c.closePath(); c.stroke();
+    c.fillStyle = "#f0e6c8"; c.font = "bold 5px monospace"; c.textAlign = "right"; c.fillText("HEAT", 148, 20);
+    c.textAlign = "left"; c.fillText("OXYGEN", 178, 20); c.textAlign = "center"; c.fillText("FUEL", 163, 39); c.textAlign = "left";
   }
   function fenceScene(c, t) {
     outdoors(c, t);
