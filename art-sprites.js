@@ -148,7 +148,9 @@ ACM.ArtSprites = (function () {
       for (let yy = y0 + 1; yy < y0 + h - 2; yy += 2) P(D.d1, inner === "r" ? x + 1 : x + 4, yy); // stitched seam
       R(D.l1, x, 8 - lift + dy, 6, 1); R(D.d1, x, 9 - lift + dy, 6, 1);         // rolled cuff
     };
+    const WN = gear.winter ? ramp(gear.winter) : null;                       // winter: a knit colour for toque, scarf and mittens
     const hand = (x, y, thumbDx) => {
+      if (WN) { R(WN.b, x, y, 3, 3); P(WN.l1, x, y); R(WN.d1, x, y + 2, 3, 1); if (thumbDx) P(WN.d1, x + thumbDx, y); return; }
       R(S.b, x, y, 3, 3); P(S.l1, x, y); R(S.d1, x, y + 2, 3, 1); P(S.d2, x + 2, y + 2);
       if (thumbDx) P(S.d1, x + thumbDx, y);
     };
@@ -160,7 +162,7 @@ ACM.ArtSprites = (function () {
     };
     /* hats sit on top of the hair: a ranger's campaign hat, a captain's cap, a hard hat, a flat cap or a straw sun hat */
     const hat = (view) => {
-      if (!O.hat) return;
+      if (!O.hat || (WN && O.hat === "sunhat")) return;                  // no straw hat in the snow
       const C = ramp(O.hatCol || "#6b5a44"), side = view === "right";
       const cx = side ? -1 : 0;
       if (O.hat === "ranger") {
@@ -185,6 +187,28 @@ ACM.ArtSprites = (function () {
         R(C.d1, cx - 12, -21 + b, 24, 2); R(C.b, cx - 12, -21 + b, 24, 1);                          // broad straw brim
         R(C.b, cx - 6, -26 + b, 12, 5); R(C.l1, cx - 6, -26 + b, 3, 5); for (let x = cx - 5; x < cx + 6; x += 2) P(C.d1, x, -24 + b);
         R("#c0506a", cx - 6, -22 + b, 12, 1); if (view !== "up") { P("#e07a92", cx + 4, -23 + b); P("#e07a92", cx + 5, -22 + b); }   // ribbon and a flower
+      }
+    };
+    /* winter: a striped knit toque with a pom-pom (unless they wear a proper hat) and a scarf with a hanging tail */
+    const winterWear = (view) => {
+      if (!WN) return;
+      const side = view === "right", cx = side ? -1 : 0;
+      if (!O.hat || O.hat === "sunhat") {
+        R(WN.b, cx - 4, -27 + b, 8, 1); R(WN.b, cx - 6, -26 + b, 12, 1); R(WN.b, cx - 7, -25 + b, 14, 3);
+        for (let x = cx - 6; x < cx + 7; x += 3) R(WN.d1, x, -26 + b, 1, 3);                          // knit ribs
+        R(WN.l1, cx - 5, -26 + b, 3, 1);
+        R("#f4f1ea", cx - 7, -22 + b, 14, 2); R("#d8d4ca", cx - 7, -21 + b, 14, 1);                   // turned-up cuff
+        R("#ffffff", cx - 1, -30 + b, 3, 3); P("#d8d4ca", cx + 1, -28 + b);                            // pom-pom
+      }
+      if (side) {
+        R(WN.b, -4, -10 + b, 8, 3); R(WN.d1, -4, -8 + b, 8, 1); R("#f4f1ea", -1, -10 + b, 1, 3);
+        R(WN.b, -7, -8 + b, 3, 6); R(WN.d1, -7, -3 + b, 3, 1); P("#f4f1ea", -7, -5 + b);               // tail streaming back
+      } else {
+        R(WN.b, -6, -10 + b, 12, 3); R(WN.l1, -6, -10 + b, 12, 1); R(WN.d1, -6, -8 + b, 12, 1);
+        R("#f4f1ea", -3, -10 + b, 1, 3); R("#f4f1ea", 2, -10 + b, 1, 3);                               // stripes
+        const tx = view === "up" ? -4 : 2;
+        R(WN.b, tx, -7 + b, 3, 7); R(WN.d1, tx + 2, -7 + b, 1, 7); R("#f4f1ea", tx, -3 + b, 3, 1);
+        for (let x = tx; x < tx + 3; x++) P(WN.d1, x, 0 + b);                                         // fringe
       }
     };
     const hammer = (x, y) => {
@@ -246,7 +270,7 @@ ACM.ArtSprites = (function () {
       R(S.b, -2, -16 + b, 2, 3); P(S.d2, -2, -15 + b); P(S.d1, -1, -14 + b); P(S.l1, -1, -16 + b);
       if (O.beard) { const BD = ramp("#e8e4dc"); R(BD.b, 0, -13 + b, 6, 4); R(BD.d1, 0, -10 + b, 5, 1); R(BD.b, -1, -15 + b, 2, 3); P(LIP, 4, -12 + b); }
       if (O.glasses) { R("#5a4636", 1, -16 + b, 4, 1); R("#5a4636", 1, -12 + b, 4, 1); P("#5a4636", 1, -15 + b); P("#5a4636", 1, -14 + b); P("#5a4636", 1, -13 + b); P("#5a4636", 4, -14 + b); R("#5a4636", -2, -15 + b, 3, 1); }
-      hat("right");
+      hat("right"); winterWear("right");
       // near arm, swinging opposite to the near leg
       const a = -Math.round(2 * G.sep);
       sleeveArm(-2 + a, -7 + b, null, 0);
@@ -373,7 +397,7 @@ ACM.ArtSprites = (function () {
       // thin frames drawn around the eyes (not over them)
       [-4, 1].forEach((x) => { R("#5a4636", x - 1, -16 + b, 5, 1); R("#5a4636", x - 1, -12 + b, 5, 1); R("#5a4636", x - 1, -15 + b, 1, 3); R("#5a4636", x + 3, -15 + b, 1, 3); P("rgba(220,240,255,0.5)", x + 2, -15 + b); });
     }
-    hat(back ? "up" : "down");
+    hat(back ? "up" : "down"); winterWear(back ? "up" : "down");
     if (gear.safety_glasses && !back) {
       R(LENS, -5, -16 + b, 4, 3); R(LENS, 1, -16 + b, 4, 3);
       R(FRAME, -6, -16 + b, 12, 1); R(FRAME, -1, -15 + b, 2, 1);
@@ -391,7 +415,7 @@ ACM.ArtSprites = (function () {
 
   /* cached sprite + 1px outline tinted from the neighbouring colour (selective outlining) */
   function getCharacterSprite(app, frame, facing, gear) {
-    const key = [app.skin, app.hair, app.shirt, app.apron, app.outfit || "", frame % (STEPS + 1), facing, gear.safety_glasses ? 1 : 0, gear.ear_muffs ? 1 : 0].join("|");
+    const key = [app.skin, app.hair, app.shirt, app.apron, app.outfit || "", frame % (STEPS + 1), facing, gear.safety_glasses ? 1 : 0, gear.ear_muffs ? 1 : 0, gear.winter || ""].join("|");
     if (spriteCache[key]) return spriteCache[key];
     const W = 40, H = 54, OX = 20, OY = 36;
     const raw = document.createElement("canvas"); raw.width = W; raw.height = H;

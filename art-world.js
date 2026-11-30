@@ -1806,7 +1806,7 @@ ACM.ArtWorld = (function () {
      right); the wavy hem and the waving hand are drawn live each frame, with a soft blue glow behind. */
   const GHOST_HALF = [
     "........oooo", ".......obbbb", ".......obbbb", "......oowwww", ".....owwwwww", "....owwwwwww",
-    "...owwwwwwww", "...owwweewww", "...owwweewww", "...owwcwwwmw", "...owwwwwwwm", "..ohhhhhhhhh",
+    "...owwwwwwww", "...owwweewww", "...owwweewww", "...owwcwwwww", "...owwwwwwwm", "..ohhhhhhhhh",
     "..owhhhhhhhh", "..owwwhhhhhh", "..owwwwwhhhh", "..owwwwwwwhH", "..owwwwwwwwH", "..owwwwwwwww",
     "..owwwwwwwww", ".owwwwwwwwww", ".owwwwwwwwww", ".owwwwwwwwww", "owwwwwwwwwww", "owwwwwwwwwww"
   ];
@@ -1867,6 +1867,84 @@ ACM.ArtWorld = (function () {
     return ghostThumb;
   }
 
+  /* a snowman someone built: three packed snowballs, coal eyes and buttons, a carrot nose, stick arms,
+     and a scarf (and on one, an old hat). (x, y) is where it stands. */
+  function drawSnowman(ctx, x, y, v) {
+    const X = Math.round(x), Y = Math.round(y);
+    const R = (col, a, b, w, h) => { ctx.fillStyle = col; ctx.fillRect(X + a, Y + b, w, h); };
+    const ball = (cy, r) => {
+      ctx.fillStyle = "#c9d6e2"; ctx.beginPath(); ctx.arc(X, Y + cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f7fafc"; ctx.beginPath(); ctx.arc(X - 1, Y + cy - 1, r - 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(X - Math.round(r * 0.5), Y + cy - Math.round(r * 0.6), 3, 2);
+    };
+    R("rgba(90,110,140,0.25)", -11, -2, 22, 4);                                              // shadow on the snow
+    ball(-9, 10); ball(-24, 7.5); ball(-36, 6);
+    // stick arms
+    ctx.strokeStyle = "#5a3a1e"; ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.moveTo(X - 6, Y - 25); ctx.lineTo(X - 16, Y - 31 - (v % 2) * 3); ctx.moveTo(X - 13, Y - 29 - (v % 2) * 2); ctx.lineTo(X - 15, Y - 34);
+    ctx.moveTo(X + 6, Y - 25); ctx.lineTo(X + 16, Y - 30 + (v % 2) * 2); ctx.stroke();
+    [-27, -23, -19].forEach((b) => R("#2a2a30", -1, b, 2, 2));                              // coal buttons
+    R("#2a2a30", -3, -39, 2, 2); R("#2a2a30", 2, -39, 2, 2);                                 // eyes
+    R("#e8782a", 0, -36, 5, 2); R("#c85a1a", 4, -36, 2, 1);                                  // carrot nose
+    [-4, -2, 0, 2].forEach((k, i) => R("#2a2a30", k, -33 + (i === 0 || i === 3 ? 0 : 1), 1, 1));   // a coal smile
+    const SC = ["#c0392b", "#2f6f9f", "#3f8a4a"][v % 3];
+    R(SC, -6, -31, 12, 3); R(SC, 3, -29, 3, 7); R("#f4f1ea", 3, -24, 3, 1);                   // scarf
+    if (v === 1) { R("#2a2a30", -6, -43, 12, 2); R("#2a2a30", -4, -51, 8, 8); R("#8a2a2a", -4, -45, 8, 1); }   // an old top hat
+    else { R("#2f6f9f", -5, -45, 10, 4); R("#f4f1ea", -5, -42, 10, 1); R("#ffffff", -1, -48, 3, 3); }          // a toque
+  }
+
+  /* Summer evenings in the square: strings of patio lights looped between four poles, paper lanterns on the
+     crossing strings and pennant bunting along the sides. x0..x1, y0..y1 are the corners (world px). */
+  function drawFestoon(ctx, tick, x0, y0, x1, y1, alpha, glowOnly) {
+    ctx.save(); ctx.globalAlpha = alpha;
+    if (glowOnly) ctx.globalCompositeOperation = "lighter";                // second pass after nightfall: only the lights, added on
+    const POLE = 64, poles = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const top = (p) => [p[0], p[1] - POLE];
+    if (!glowOnly) poles.forEach(([x, y]) => { ctx.fillStyle = "#5a3a22"; ctx.fillRect(x - 2, y - POLE, 4, POLE); ctx.fillStyle = "#7a5232"; ctx.fillRect(x - 2, y - POLE, 1, POLE); ctx.fillStyle = "#3a2414"; ctx.fillRect(x - 4, y - 2, 8, 3); });
+    const sagPt = (a, b, k, sag) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + Math.sin(k * Math.PI) * sag];
+    const BULB = ["#ffd36a", "#ffb84d", "#fff0b0", "#ffcf7a"];
+    const strand = (a, b, sag, bulbs, lanterns, bunting) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (!glowOnly) {
+        ctx.strokeStyle = "rgba(40,30,24,0.8)"; ctx.lineWidth = 1; ctx.beginPath();
+        for (let k = 0; k <= 1.0001; k += 0.05) { const p = sagPt(a, b, k, sag); k === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]); }
+        ctx.stroke();
+      }
+      if (bunting && !glowOnly) {
+        const n = Math.floor(len / 14), FL = ["#c0392b", "#f2c14e", "#2f8a8a", "#ffffff", "#3f6fb0"];
+        for (let i = 1; i < n; i++) { const p = sagPt(a, b, i / n, sag), sw = Math.sin(tick / 30 + i) * 1.2; ctx.fillStyle = FL[i % FL.length]; ctx.beginPath(); ctx.moveTo(p[0] - 4, p[1]); ctx.lineTo(p[0] + 4, p[1]); ctx.lineTo(p[0] + sw, p[1] + 8); ctx.closePath(); ctx.fill(); }
+      }
+      if (bulbs) {
+        const n = Math.floor(len / 11);
+        for (let i = 1; i < n; i++) {
+          const p = sagPt(a, b, i / n, sag), tw = 0.75 + 0.25 * Math.sin(tick / 20 + i * 1.7);
+          ctx.fillStyle = `rgba(255,220,140,${(0.28 * tw).toFixed(2)})`; ctx.fillRect(Math.round(p[0]) - 3, Math.round(p[1]) - 1, 7, 7);
+          ctx.fillStyle = BULB[i % BULB.length]; ctx.fillRect(Math.round(p[0]) - 1, Math.round(p[1]) + 1, 3, 3);
+          ctx.fillStyle = "#fffbe6"; ctx.fillRect(Math.round(p[0]), Math.round(p[1]) + 1, 1, 1);
+        }
+      }
+      if (lanterns) {
+        const LC = [["#e0503a", "#ff8a6a"], ["#f2a93b", "#ffd27a"], ["#2f9a8a", "#7ad8c8"], ["#c84a8a", "#f08ac0"]];
+        for (let i = 1; i <= lanterns; i++) {
+          const p = sagPt(a, b, i / (lanterns + 1), sag), sw = Math.round(Math.sin(tick / 40 + i * 2) * 1.5), [d, l] = LC[i % LC.length];
+          const lx = Math.round(p[0]) + sw, ly = Math.round(p[1]) + 4;
+          if (glowOnly) { ctx.fillStyle = "rgba(255,190,110,0.30)"; ctx.beginPath(); ctx.arc(lx, ly + 6, 12, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = l; ctx.globalAlpha = alpha * 0.8; ctx.beginPath(); ctx.ellipse(lx, ly + 6, 5, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = alpha; continue; }
+          ctx.fillStyle = "rgba(40,30,24,0.8)"; ctx.fillRect(lx, Math.round(p[1]), 1, 4);
+          ctx.fillStyle = `rgba(255,200,120,0.22)`; ctx.beginPath(); ctx.arc(lx, ly + 6, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = d; ctx.beginPath(); ctx.ellipse(lx, ly + 6, 6, 7, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = l; ctx.beginPath(); ctx.ellipse(lx - 1, ly + 5, 3, 5, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "rgba(0,0,0,0.18)"; for (let r = -3; r <= 3; r += 3) ctx.fillRect(lx - 6, ly + 6 + r, 12, 1);   // paper ribs
+          ctx.fillStyle = "#2a2018"; ctx.fillRect(lx - 3, ly - 1, 6, 1); ctx.fillRect(lx - 3, ly + 13, 6, 1);
+        }
+      }
+    };
+    const [a, b2, c, d] = poles.map(top);
+    strand(a, b2, 14, true, 0, true); strand(d, c, 14, true, 0, true);      // front and back: lights and bunting
+    strand(a, d, 12, true, 0, false); strand(b2, c, 12, true, 0, false);     // the sides
+    strand(a, c, 22, true, 3, false); strand(b2, d, 22, true, 3, false);    // crossing over the middle, with lanterns
+    ctx.restore();
+  }
+
   /* a small speech puff beside a neighbour's head while they chat with friends (three dots, growing) */
   function drawChatPuff(ctx, x, y, tick, dir) {
     const n = 1 + Math.floor(tick / 18) % 3;
@@ -1897,6 +1975,8 @@ ACM.ArtWorld = (function () {
     drawNpcBubble,
     drawChatPuff,
     drawGhost,
+    drawSnowman,
+    drawFestoon,
     ghostThumbnail,
     drawClockAndEnergy,
     SPECIES,
