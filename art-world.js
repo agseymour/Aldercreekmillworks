@@ -1801,20 +1801,54 @@ ACM.ArtWorld = (function () {
     ctx.fillText(Math.round(ratio * max), bx + bw / 2, by + bh + 15);
   }
 
-  /* friendly ghost (Nell): a soft, translucent figure with a scarf */
+  /* friendly ghost (Nell): a little grandmotherly spirit in a pixel sheet: silver hair in a bun, a shawl knotted at
+     the chest, rosy cheeks and a smile. The body is a cached sprite (left half drawn, mirrored, then shaded on the
+     right); the wavy hem and the waving hand are drawn live each frame, with a soft blue glow behind. */
+  const GHOST_HALF = [
+    "........oooo", ".......obbbb", ".......obbbb", "......oowwww", ".....owwwwww", "....owwwwwww",
+    "...owwwwwwww", "...owwweewww", "...owwweewww", "...owwcwwwmw", "...owwwwwwwm", "..ohhhhhhhhh",
+    "..owhhhhhhhh", "..owwwhhhhhh", "..owwwwwhhhh", "..owwwwwwwhH", "..owwwwwwwwH", "..owwwwwwwww",
+    "..owwwwwwwww", ".owwwwwwwwww", ".owwwwwwwwww", ".owwwwwwwwww", "owwwwwwwwwww", "owwwwwwwwwww"
+  ];
+  const GHOST_COL = { o: "#7f93b8", w: "#f2f8ff", s: "#cad9ef", b: "#d6dbe6", e: "#2f3a55", c: "#f4a7b9", m: "#b86e82", h: "#a8749c", H: "#7f527a" };
+  let ghostSprite = null;
+  function ghostBody() {
+    if (ghostSprite) return ghostSprite;
+    const g = GHOST_HALF.map((r) => (r + r.split("").reverse().join("")).split(""));
+    const out = (y, x) => !g[y] || g[y][x] == null || g[y][x] === "." || g[y][x] === "o";
+    for (let y = 0; y < g.length; y++) for (let x = 12; x < 24; x++) if (g[y][x] === "w" && (out(y, x + 1) || out(y, x + 2))) g[y][x] = "s";
+    const cv = document.createElement("canvas"); cv.width = 24; cv.height = g.length;
+    const c = cv.getContext("2d");
+    g.forEach((row, y) => row.forEach((ch, x) => { if (GHOST_COL[ch]) { c.fillStyle = GHOST_COL[ch]; c.fillRect(x, y, 1, 1); } }));
+    c.fillStyle = "#ffffff"; c.fillRect(7, 7, 1, 1); c.fillRect(15, 7, 1, 1);           // a glint in each eye
+    return (ghostSprite = cv);
+  }
   function drawGhost(ctx, x, y, tick, fade) {
-    const bob = Math.sin(tick / 22) * 3, al = (0.5 + Math.sin(tick / 37) * 0.12) * (fade == null ? 1 : fade);
+    const bob = Math.sin(tick / 22) * 2.5, al = Math.min(1, (0.72 + Math.sin(tick / 37) * 0.1) * (fade == null ? 1 : fade));
     if (al < 0.01) return;
+    const body = ghostBody(), X = Math.round(x) - 12, Y = Math.round(y + bob) - body.height - 8;
     ctx.save();
+    // soft glow
+    ctx.globalAlpha = al * 0.55;
+    const gl = ctx.createRadialGradient(X + 12, Y + 16, 2, X + 12, Y + 16, 26);
+    gl.addColorStop(0, "rgba(190,225,255,0.55)"); gl.addColorStop(1, "rgba(190,225,255,0)");
+    ctx.fillStyle = gl; ctx.fillRect(X - 16, Y - 12, 56, 56);
     ctx.globalAlpha = al;
-    const X = Math.round(x), Y = Math.round(y + bob);
-    ctx.fillStyle = "rgba(180,220,255,0.35)"; ctx.fillRect(X - 14, Y - 40, 28, 40);
-    ctx.fillStyle = "#e9f4ff";
-    ctx.fillRect(X - 8, Y - 38, 16, 8); ctx.fillRect(X - 10, Y - 32, 20, 22); ctx.fillRect(X - 12, Y - 22, 24, 14);
-    for (let i = -12; i < 12; i += 8) ctx.fillRect(X + i, Y - 8, 6, 6 + ((i + tick / 10) % 3 > 1 ? 3 : 0));
-    ctx.fillStyle = "#c98f8f"; ctx.fillRect(X - 10, Y - 29, 20, 3);
-    ctx.fillStyle = "#3a4560"; ctx.fillRect(X - 5, Y - 34, 2, 3); ctx.fillRect(X + 3, Y - 34, 2, 3); ctx.fillRect(X - 3, Y - 28, 6, 1);
-    ctx.globalAlpha = al * 0.6; ctx.fillStyle = "#fff"; ctx.fillRect(X - 3, Y - 50 + Math.sin(tick / 15) * 2, 2, 2); ctx.fillRect(X + 6, Y - 56 + Math.sin(tick / 12) * 2, 2, 2);
+    ctx.drawImage(body, X, Y);
+    // wavy hem: scallops drift sideways as she floats
+    const hy = Y + body.height, ph = tick / 9;
+    for (let i = 0; i < 24; i++) {
+      const d = 2 + Math.round(Math.sin(i * 0.9 + ph) * 2 + 1.2);
+      ctx.fillStyle = i >= 16 ? GHOST_COL.s : GHOST_COL.w; ctx.fillRect(X + i, hy, 1, d);
+      ctx.fillStyle = GHOST_COL.o; ctx.fillRect(X + i, hy + d, 1, 1);
+    }
+    // little hands: the left one rests, the right one waves now and then
+    const wave = (tick % 300) < 90 ? Math.round(Math.abs(Math.sin(tick / 6)) * 3) : 0;
+    ctx.fillStyle = GHOST_COL.o; ctx.fillRect(X - 1, Y + 17, 4, 4); ctx.fillRect(X + 21, Y + 15 - wave, 4, 4);
+    ctx.fillStyle = GHOST_COL.w; ctx.fillRect(X, Y + 18, 3, 2); ctx.fillStyle = GHOST_COL.s; ctx.fillRect(X + 21, Y + 16 - wave, 3, 2);
+    // drifting motes
+    ctx.globalAlpha = al * 0.7; ctx.fillStyle = "#ffffff";
+    ctx.fillRect(X + 2, Y - 4 + Math.round(Math.sin(tick / 15) * 2), 1, 1); ctx.fillRect(X + 21, Y - 9 + Math.round(Math.sin(tick / 12) * 2), 1, 1); ctx.fillRect(X + 26, Y + 4 + Math.round(Math.sin(tick / 18) * 2), 1, 1);
     ctx.restore();
   }
 
@@ -1828,7 +1862,7 @@ ACM.ArtWorld = (function () {
     c.fillStyle = g; c.fillRect(0, 0, 48, 56);
     c.fillStyle = "rgba(255,255,255,0.7)"; [[6, 8], [38, 6], [42, 20], [8, 30]].forEach(([x, y]) => c.fillRect(x, y, 1, 1));
     c.fillStyle = "rgba(180,220,255,0.25)"; c.beginPath(); c.arc(24, 30, 20, 0, Math.PI * 2); c.fill();
-    drawGhost(c, 24, 50, 0, 1.6);
+    c.save(); c.scale(1.4, 1.4); drawGhost(c, 17, 40, 0, 1.4); c.restore();
     ghostThumb = cv.toDataURL();
     return ghostThumb;
   }

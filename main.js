@@ -2290,7 +2290,7 @@ ACM.Game = (function () {
 
   // ---- who receives a finished piece? ----
   function deliveryTarget(job) {
-    if (job.heritage) return { type: "gate", label: "Nell, at the old family house" };
+    if (job.heritage) return { type: "gate", label: `${ACM.Story ? ACM.Story.ghostName(ACM.Game) : "The ghost"}, at the old family house` };
     if (job.boat) return { type: "dock", label: "the River Dock" };
     const c = job.client || "";
     const map = [["Gable", "gable"], ["Mateo", "mateo"], ["Clara", "clara"], ["Harbor Bistro", "clara"], ["MacLeod", "macleod"], ["Alverez", "alverez"], ["Seymour", "seymour"], ["Doucet", "doucet"], ["Routledge", "routledge"]];
@@ -2502,7 +2502,13 @@ ACM.Game = (function () {
     else if (id === "leaderboard") openLeaderboardModal();
     else if (id === "safety_board") ACM.Safety.openBoard(ACM.Game);
     else if (id === "ranger_map") openForestReport();
-    else if (id === "bed") { sleepNow(false); }
+    else if (id === "bed") {                       // ask first: walking into the bed shouldn't end the day by accident
+      const t = state.timeMin || 0, hh = Math.floor(t / 60) % 24, mm = String(Math.floor(t % 60)).padStart(2, "0");
+      openModal("Your Bed", `<p>It's ${((hh + 11) % 12) + 1}:${mm} ${hh < 12 ? "AM" : "PM"}. Go to sleep and start a new day?</p>
+        <p class="item-meta">You'll wake at 6:00 AM with full energy.</p>
+        <div class="dialog-actions"><button class="btn-brass" id="bed-sleep" data-space>Sleep</button><button class="btn-wood btn-sm" data-act="close">Not yet</button></div>`);
+      document.getElementById("bed-sleep").onclick = () => { closeModal(); sleepNow(false); };
+    }
     else if (id === "lumber_rack") openLumberRack();
     else if (id === "drying_stack" && ACM.Daily) ACM.Daily.openStack();
     else if (id === "broom" && ACM.Daily) ACM.Daily.openBroom();
