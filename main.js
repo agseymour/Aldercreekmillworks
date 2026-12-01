@@ -2796,7 +2796,7 @@ ACM.Game = (function () {
 
     const canvas = document.getElementById("game-canvas");
     if (!canvas || !ACM.World) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: false });   // the world always fills the canvas: opaque is cheaper to composite
 
     ACM.World.init(canvas, (sid) => handleStationInteract.call(ACM.Game, sid), {
       onTileAction: handleTileAction,
