@@ -327,22 +327,29 @@ ACM.Map = (function () {
     else if (r < 0.025) { scenery.push({ kind: 'stump', tx: x, ty: y, v: 0 }); blocked[i] = 1; occ[i] = 1; }
     else if (r < 0.033) { scenery.push({ kind: 'mushroom', tx: x, ty: y, v: Math.floor(hash(x, y, 9) * 2) }); }
   }
-  // Buried money: two spots deep in the southern woods, each on a tree whose eight neighbours are trees too.
-  // Nothing shows until the tree on the spot is felled; then a mushroom with a twinkle marks it (see world.js).
+  // Buried money: two spots in the thick southern woods, each on a tree whose eight neighbours are trees too.
+  // Kept at least two rows off the bottom edge (row 62 left only one row of trees below and no room to stand),
+  // so they can be reached by felling a tree or two from the north. Nothing shows until the tree on the spot is
+  // felled; then the stumps around it clear and the mushrooms sparkle (see world.js).
   const treasure = [];
   {
-    const thick = [];
-    natureTrees.forEach((t) => {
-      if (t.ty < 55 || t.tx < 6 || t.tx > W - 6) return;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !natureIndex.has(idx(t.tx + dx, t.ty + dy))) return;
-      thick.push(t);
+    const around = (t) => { let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && natureIndex.has(idx(t.tx + dx, t.ty + dy))) n++; return n; };
+    const pickFrom = (need) => {
+      const thick = natureTrees.filter((t) => t.ty >= 55 && t.ty <= H - 3 && t.tx >= 6 && t.tx <= W - 6 && around(t) >= need);
+      thick.sort((a, b) => hash(a.tx, a.ty, 777) - hash(b.tx, b.ty, 777));
+      for (const t of thick) {
+        if (treasure.length >= 2) break;
+        if (treasure.some((q) => Math.abs(q.tx - t.tx) < 12)) continue;      // well apart from each other
+        treasure.push({ id: 'cache' + treasure.length, tx: t.tx, ty: t.ty, i: idx(t.tx, t.ty) });
+      }
+    };
+    pickFrom(8);
+    if (treasure.length < 2) pickFrom(7);
+    // the clearing each one opens up once found: every tile within 2 of it
+    treasure.forEach((q) => {
+      q.zone = [];
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (inb(q.tx + dx, q.ty + dy)) q.zone.push(idx(q.tx + dx, q.ty + dy));
     });
-    thick.sort((a, b) => hash(a.tx, a.ty, 777) - hash(b.tx, b.ty, 777));
-    for (const t of thick) {
-      if (treasure.length >= 2) break;
-      if (treasure.some((q) => Math.abs(q.tx - t.tx) < 12)) continue;      // well apart from each other
-      treasure.push({ id: 'cache' + treasure.length, tx: t.tx, ty: t.ty, i: idx(t.tx, t.ty) });
-    }
   }
   // regrow tiles = candidates that are still either a natural tree or completely free (no bush / rock)
   const regrowTiles = regrowCandidates.filter((i) => natureIndex.has(i) || (!blocked[i] && !bushAt.has(i)));

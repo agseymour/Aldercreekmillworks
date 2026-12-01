@@ -1139,3 +1139,20 @@ body.fs #game-canvas { max-width: none; }
 .bind-btn.listening { background: #ffd84a; color: #3b2416; animation: bindPulse 0.8s ease-in-out infinite alternate; }
 @keyframes bindPulse { from { opacity: 1; } to { opacity: 0.6; } }
 @media (max-width: 640px) { .gfx-opts, .bind-grid { grid-template-columns: 1fr; } }
+
+/* readable books on the schoolhouse shelf (easter-eggs.js): the Safety Test Answer Key and the Credits */
+.spine-read { border: none; padding: 0; cursor: pointer; font: inherit; outline: 2px solid #f2c94c; outline-offset: -4px; }
+.spine-read:hover, .spine-read:focus-visible { filter: brightness(1.18); transform: translateY(-8px) !important; transition: transform 0.12s; }
+.spine-read span { color: #fff6d8; font-weight: 700; }
+.shelf-hint { text-align: center; color: #f6efdc !important; margin: 8px 0 0; }
+.ak { display: flex; flex-direction: column; gap: 6px; max-height: 62vh; overflow-y: auto; padding-right: 4px; }
+.ak-test { background: #fbf5e6; border: 2px solid #c9a46a; border-radius: 6px; padding: 6px 10px; }
+.ak-test summary { cursor: pointer; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ak-test[open] summary { margin-bottom: 6px; border-bottom: 1px dashed #c9a46a; padding-bottom: 6px; }
+.ak-list { margin: 0 0 6px 22px; padding: 0; }
+.ak-list li { margin: 4px 0; line-height: 1.35; }
+.ak-tips { font-size: 0.9em; background: #fff3c4; border-radius: 4px; padding: 5px 8px; }
+.credits-book { background: #fbf5e6; border: 2px solid #c9a46a; border-radius: 6px; padding: 18px 22px; font: 17px/1.55 Georgia, "Times New Roman", serif; color: #3b2416; }
+.credits-book p { margin: 0 0 14px; }
+.credits-book blockquote { margin: 10px 0 0; text-align: center; font-style: italic; font-size: 1.1em; }
+.credits-book cite { display: block; margin-top: 4px; font-style: normal; font-size: 0.9em; }

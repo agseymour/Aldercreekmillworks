@@ -2,7 +2,8 @@ window.ACM = window.ACM || {};
 
 /**
  * ACM.Safety: the Safety Permit board (Alverez's schoolhouse). Each of the 17 shop safety tests is a permit.
- * Pass the written test to earn the permit. A failed attempt has a 60 s cooldown with a review of the missed questions.
+ * Pass the written test (every graded question right) to earn the permit. One wrong answer fails it: a 60 s
+ * cooldown with a review of the missed questions, then the whole test again.
  * Machines in the game (jointer, planer, table saw, mitre saw, band saw, cordless drill) need the Orientation permit + their own.
  */
 ACM.Safety = (function () {
@@ -15,7 +16,7 @@ ACM.Safety = (function () {
     if (!S.safety[id]) S.safety[id] = { att: 0, best: 0, passed: false, lockUntil: 0, missed: [] };
     return S.safety[id];
   }
-  const allowedMisses = (n) => (n >= 10 ? 1 : 0);
+  const allowedMisses = () => 0;   // one wrong answer and the whole test is taken again
   const graded = (t) => t.q.map((q, i) => ({ q, i })).filter((x) => !x.q[2] || ACM.SAFETY_GRADE_UNCONFIRMED);
   const has = (game, id) => !!(game.state.safety && game.state.safety[id] && game.state.safety[id].passed);
   const passedCount = (game) => ACM.SAFETY.filter((t) => has(game, t.id)).length;
@@ -50,7 +51,7 @@ ACM.Safety = (function () {
         <p class="item-meta">${t.q.length} questions · ${status}${uses ? `<br>Unlocks in-game: ${esc(uses)}` : ""}</p>
         <div class="dialog-actions">${r.passed
           ? `<button class="btn-brass btn-sm" data-sf-review="${t.id}">Review</button>${r.best < 100 ? `<button class="btn-wood btn-sm" data-sf="${t.id}">Retake for 100%</button>` : ""}`
-          : `<button class="btn-brass btn-sm" data-sf="${t.id}">${r.missed && r.missed.length ? "Retry " + r.missed.length + " missed" : "Take test"}</button>`}</div></div>`;
+          : `<button class="btn-brass btn-sm" data-sf="${t.id}">${r.att ? "Retake test" : "Take test"}</button>`}</div></div>`;
     }).join("");
     game.openModal("Safety Permit Board", `
       <p class="item-meta">Posted by Dr. Alverez. Every machine in the shop needs a permit: pass the written test, and the rules become habits. Start with <strong>Safety Orientation</strong>, which unlocks the rest. In the real lab your teacher still signs your permit after a demonstration.</p>
@@ -121,16 +122,15 @@ ACM.Safety = (function () {
     const t = byId(id), r = rec(game, id);
     if (id !== "orientation" && !has(game, "orientation")) { game.toast("Take the Safety Orientation first.", "bad"); return; }
     if (r.lockUntil > Date.now()) { showReview(game, t, r.missed, false); return; }
-    // after a failed try, only the questions you got wrong come back; the ones you got right stay right
-    const retry = !r.passed && r.missed && r.missed.length > 0;
-    const order = (retry ? r.missed.slice() : t.q.map((_, i) => i)).sort(() => Math.random() - 0.5);
+    // every try is the whole test, in a new order
+    const order = t.q.map((_, i) => i).sort(() => Math.random() - 0.5);
     const missed = [];
     let pos = 0;
     const step = () => {
       if (pos >= order.length) return finish(game, t, missed, order.length);
       const i = order[pos], q = t.q[i];
       game.openModal(`${t.name} Safety Test`, `
-        <p class="item-meta">${retry ? "Retry: only the questions you missed. " : ""}Question ${pos + 1} of ${order.length}. Answers are checked at the end.</p>
+        <p class="item-meta">Question ${pos + 1} of ${order.length}. Answers are checked at the end.</p>
         <div class="item-card"><canvas id="sf-art" style="max-width:100%;image-rendering:pixelated;border:2px solid #2a1d12;border-radius:6px;display:block;margin:0 auto 6px;"></canvas><p id="sf-cap" class="item-meta" style="text-align:center;margin:0 0 8px;"></p><p style="font-weight:bold;font-size:1.05em;">${esc(q[0])}</p>
           <div class="dialog-actions"><button class="btn-brass" data-ans="1">Yes</button><button class="btn-wood" data-ans="0">No</button></div></div>`);
       const cv = document.getElementById("sf-art");
@@ -183,10 +183,10 @@ ACM.Safety = (function () {
     }).join("");
     const head = passed
       ? `<h3>Permit earned! ${score != null ? `${score}/${total} (${pct}%)` : ""}</h3><p>${missed.length ? "Look over what you missed so it sticks:" : "Perfect. That is how a safe shop runs."}</p>`
-      : `<h3>${score != null ? `Score ${score}/${total}` : "Take a minute to review"}</h3><p>${total && total < 10 ? "This test needs a perfect score." : "You can miss at most one question."} You can try again in <strong id="sf-cd">0</strong> s.</p>`;
+      : `<h3>${score != null ? `Score ${score}/${total}` : "Take a minute to review"}</h3><p>A permit needs every answer right, so you'll take the whole test again. Stuck? The <strong>Safety Test Answer Key</strong> is on the schoolhouse bookshelf. You can try again in <strong id="sf-cd">0</strong> s.</p>`;
     game.openModal(`${t.name} Safety Test`, `
       <div class="item-card">${head}</div>
-      <div class="dialog-actions"><button class="btn-brass btn-sm" id="sf-retry" ${!passed ? "disabled" : ""}>${passed ? "Back to the board" : "Retry"}</button>${!passed ? `<button class="btn-wood btn-sm" id="sf-back">Safety board</button>` : ""}</div>
+      <div class="dialog-actions"><button class="btn-brass btn-sm" id="sf-retry" ${!passed ? "disabled" : ""}>${passed ? "Back to the board" : "Retake the test"}</button>${!passed ? `<button class="btn-wood btn-sm" id="sf-back">Safety board</button>` : ""}</div>
       ${rows}
       <div class="item-card" style="margin-top:8px;"><div class="item-title">Remember</div><ul style="margin-left:18px;">${t.tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`);
     const retry = document.getElementById("sf-retry"), back = document.getElementById("sf-back");
