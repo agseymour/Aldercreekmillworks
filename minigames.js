@@ -361,7 +361,7 @@ ACM.Minigames = (function () {
           <div class="item-title">${tool.name}</div>
           <div class="item-meta">${owned ? `Sharpness: ${game.state.toolDurability[tid] ?? tool.maxDurability}/${tool.maxDurability}` : "Not owned — visit Seymour's Hardware"}</div>
           <button class="btn-wood btn-sm run-tool-btn" data-tid="${tid}" ${!owned || done ? "disabled" : ""} ${owned && !done && millingTools.find((x) => game.state.ownedTools.includes(x) && !prog.completedTools.includes(x)) === tid ? "data-space" : ""}>
-            ${done ? "Completed" : owned ? `Run Operation (${game.workEnergyCost(3)}⚡)` : "Locked"}
+            ${done ? "Completed" : owned ? `Run Operation (${game.toolEnergy()}⚡)` : "Locked"}
           </button>
         </div>
       `;
@@ -411,7 +411,8 @@ ACM.Minigames = (function () {
           return;
         }
         if (ACM.Daily && !ACM.Daily.machinesOk()) { game.toast(ACM.Daily.tagOutMessage(), "bad"); return; }
-        if (!game.canWork(3, "run the " + toolObj.name)) return;
+        const tEnergy = game.toolEnergy();
+        if (!game.canWork(tEnergy, "run the " + toolObj.name, true)) return;
 
         if (game.state.toolDurability[tid] !== undefined && game.state.toolDurability[tid] < 500) {
           game.state.toolDurability[tid] = Math.max(0, game.state.toolDurability[tid] - 1);
@@ -426,7 +427,7 @@ ACM.Minigames = (function () {
         game.checkShopHazards();
 
         prog.completedTools.push(tid);
-        game.spendWork(25, 3, toolObj.name.toLowerCase() + " step");
+        game.spendWork(25, tEnergy, toolObj.name.toLowerCase() + " step", true);
         ACM.Game.playTone(440, 0.12);
         game.updateHUD();
         if (ACM.ShopFX) ACM.ShopFX.use(tid, () => openLayoutBench(game)); else openLayoutBench(game);

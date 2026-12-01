@@ -319,11 +319,61 @@ ACM.Eggs = (function () {
   const inspectable = (building, kind) => !!(ACM.ShopFX && building in INSPECT && (INSPECT[building] ? INSPECT[building][kind] : ACM.ShopFX.has(kind)));
   function isSecret(building, kind) { return inspectable(building, kind) || !!(SECRETS[building] && SECRETS[building][kind]); }
 
+  /* ================================================================ your handiwork
+     Examining something you repaired (a delivered commission): what you made, who it's for, what it means to the
+     village, and a reminder that you made it with your own hands. */
+  const HANDS = [
+    "You measured it, cut it and put it together yourself. Not bought, not printed: made.",
+    "Every cut you measured twice and every nail you set straight is still in there, doing its job.",
+    "Plenty of people can buy things. Fewer can make them. You're one of the ones who can.",
+    "It started as a rough board and an idea. Your hands did the rest.",
+    "Somewhere in there are your pencil marks. That's your signature.",
+    "Good work gets used every day and nobody has to think about it. This is good work."
+  ];
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+  function prideInfo(fix) {
+    const R = ACM.REPAIRS && ACM.REPAIRS[fix];
+    if (!R) return null;
+    const pj = (ACM.PROJECTS || []).find((x) => x.id === fix) || {};
+    const age = ACM.Repairs.age(fix);
+    const when = age == null || age >= 99 ? "a while back" : age === 0 ? "today" : age === 1 ? "yesterday" : plural(age, "day") + " ago";
+    const [done, total] = ACM.Repairs.count();
+    const client = String(pj.client || "").replace(/\s*\(.*\)\s*$/, "");
+    return { R, pj, when, done, total, client };
+  }
+  function prideCard(info) {
+    const d = prideInfo(info.fix); if (!d) return "";
+    const r = rng((info.index + 1) * 977 + (S().dayCount || 1) * 131);
+    return `<div class="pride">
+        <div class="pride-burst" aria-hidden="true">${"<i></i>".repeat(8)}</div>
+        <div class="pride-badge">🔨</div>
+        <div class="pride-kicker">Your handiwork</div>
+        <h3 class="pride-title">${esc(d.R.label)}</h3>
+        <p class="pride-made">You built ${d.pj.title ? `the <strong>${esc(d.pj.title)}</strong>` : "this"}${d.client ? ` for ${esc(d.client)}` : ""}, ${esc(d.when)}.</p>
+        <p class="pride-community">${esc(d.R.pride || d.R.fixed)}</p>
+        <p class="pride-hands">${esc(pick(r, HANDS))}</p>
+        <div class="pride-foot"><span>Village repairs: <strong>${d.done} of ${d.total}</strong></span><span class="pm-bar"><b style="width:${Math.round(100 * d.done / Math.max(1, d.total))}%"></b></span></div>
+        <div class="dialog-actions" style="justify-content:center"><button class="btn-brass" data-act="close" data-space>Admire it a moment</button></div>
+      </div>`;
+  }
+  // a short ribbon over things that already open something of their own (the bookcase, the rocker, the archive table)
+  function prideRibbon(info) {
+    const d = prideInfo(info.fix); if (!d) return "";
+    return `<div class="pride-ribbon">🔨 <strong>Your handiwork.</strong> ${esc(d.R.pride || d.R.fixed)}</div>`;
+  }
+
   function open(info, game) {
     if (info && game && inspectable(info.building, info.kind)) { ACM.ShopFX.inspect(info.kind, game); if (ACM.Audio) ACM.Audio.sfx("click"); return; }
+    if (info && game && info.kind === "repair") {
+      game.openModal("Your Handiwork", prideCard(info));
+      const box = document.getElementById("modal-box");
+      if (box) box.classList.add("pride-mode");
+      if (ACM.Audio) ACM.Audio.sfx("good");
+      return;
+    }
     const def = info && SECRETS[info.building] && SECRETS[info.building][info.kind];
     if (!def || !game) return;
-    game.openModal(def[0], def[1](info));
+    game.openModal(def[0], (info.fix ? prideRibbon(info) : "") + def[1](info));
     const box = document.getElementById("modal-box");
     if (box) box.classList.add("egg-mode", def[2]);
     document.querySelectorAll("#modal-body [data-book]").forEach((b) => (b.onclick = () => openBook(b.dataset.book, info, game)));

@@ -252,7 +252,7 @@ ACM.Game = (function () {
 
   function openModal(title, bodyHtml) {
     if (ACM.World && ACM.World.clearKeys) ACM.World.clearKeys();
-    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "rumble", "rumble-hard");
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard");
     document.getElementById("modal-title").textContent = title;
     document.getElementById("modal-body").innerHTML = bodyHtml;
     document.getElementById("modal-overlay").classList.remove("hidden");
@@ -262,7 +262,7 @@ ACM.Game = (function () {
   function closeModal() {
     if (ACM.ShopFX && ACM.ShopFX.locked) return;   // a tool or build is still running: it closes itself when done
     document.getElementById("modal-overlay").classList.add("hidden");
-    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "rumble", "rumble-hard", "fx-locked");
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard", "fx-locked");
     if (ACM.Calculator) ACM.Calculator.hide();
     if (ACM.World) {
       if (ACM.World.clearKeys) ACM.World.clearKeys();
@@ -592,6 +592,9 @@ ACM.Game = (function () {
     const job = getActiveProject(), tier = job ? job.tier || 1 : 1;
     return Math.max(1, Math.round(energy * (0.5 + 0.15 * tier) * perkFx().workEnergy));
   }
+  // running a tool or machine on a project: a flat 10⚡ each (7 with Seymour's jig), so a full build may need a snack
+  const TOOL_ENERGY = 10;
+  function toolEnergy() { return Math.max(1, Math.round(TOOL_ENERGY * perkFx().workEnergy)); }
   function fabricateEnergy(job) { return Math.max(1, Math.round((4 + 4 * ((job && job.tier) || 1)) * perkFx().workEnergy)); }
   function canWork(energy, what, exact) {
     const need = exact ? energy : workEnergyCost(energy);
@@ -607,9 +610,9 @@ ACM.Game = (function () {
     setTimeout(() => toast(`Tired hands: ${what ? "the " + what : "that step"} wasn't quite right (+1 mistake). Rest or eat soon.`, "bad"), 500);
     return true;
   }
-  function spendWork(min, energy, what) {
+  function spendWork(min, energy, what, exact) {
     const fx = perkFx();
-    spendTime(Math.round(min * fx.workTime), workEnergyCost(energy));
+    spendTime(Math.round(min * fx.workTime), exact ? energy : workEnergyCost(energy));
     tiredSlip(what);
   }
   function money(n) { return Math.max(1, Math.round(n * perkFx().shopMult)); }
@@ -3124,6 +3127,7 @@ ACM.Game = (function () {
     spendTime,
     spendWork,
     workEnergyCost,
+    toolEnergy,
     fabricateEnergy,
     canWork,
     tiredSlip,
