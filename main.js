@@ -1081,6 +1081,7 @@ ACM.Game = (function () {
       const i = M.regrowTiles[Math.floor(Math.random() * M.regrowTiles.length)];
       const tx = i % W, ty = Math.floor(i / W);
       if (state.felled[i] != null && state.dayCount - state.felled[i] < 3) continue;
+      if ((M.treasure || []).some((q) => !(state.treasure && state.treasure[q.id]) && (q.zone || [q.i]).includes(i))) continue;   // never over the money mushrooms
       if (ACM.World.isBlockedTile(tx, ty) || wildAt.has(i)) continue;
       if (Math.abs(tx - pt.tx) <= 1 && Math.abs(ty - pt.ty) <= 1) continue;
       let near = null;

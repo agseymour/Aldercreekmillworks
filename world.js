@@ -70,6 +70,37 @@ ACM.World = (function () {
   const dyn = new Uint8Array(W * H);
   let dynKey = "";
   let felled = {};               // natural trees that have been cut: { tileIndex: dayFelled }
+  /* Money-mushroom clearings: once the tree over a cache is felled, every stump within 2 tiles of it is cleared away
+     (not drawn, not in the way, not inspected), so the sparkling mushrooms stand alone and are easy to reach. */
+  const SCEN_STUMP = new Set((M.scenery || []).filter((s) => s.kind === "stump").map((s) => s.ty * W + s.tx));
+  let clearSet = new Set(), clearKey = "";
+  const cacheUncovered = (state, q) => felled[q.i] != null || !!(state.treasure && state.treasure[q.id]);
+  function updateClearings(state) {
+    const open = (M.treasure || []).filter((q) => cacheUncovered(state, q));
+    const key = open.map((q) => q.id).join(",");
+    if (key === clearKey) return;
+    clearKey = key;
+    clearSet = new Set();
+    open.forEach((q) => (q.zone || [q.i]).forEach((k) => clearSet.add(k)));
+    // While its mushrooms are still waiting, the woods trees right around a cache fall away too: the 8 around it and
+    // the two rows in front (tree sprites stand almost two tiles tall, so the trees south of it hide the spot
+    // completely). Young trees that sprang up in the clearing go as well.
+    const waiting = new Set();
+    open.forEach((q) => {
+      if (state.treasure && state.treasure[q.id]) return;
+      (q.zone || [q.i]).forEach((k) => waiting.add(k));
+      if (!state.felled) state.felled = {};
+      for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const k = (q.ty + dy) * W + (q.tx + dx);
+        if (M.natureIndex.has(k) && state.felled[k] == null) state.felled[k] = state.dayCount || 1;
+      }
+    });
+    felled = state.felled || felled;
+    const before = (state.wild || []).length;
+    if (before && waiting.size) state.wild = state.wild.filter((t) => !waiting.has(t.ty * W + t.tx));
+    if ((state.wild || []).length !== before) refreshDynamic(state);
+  }
+  const clearedStump = (k) => clearSet.has(k);
 
   function refreshDynamic(state) {
     treeAt.clear();
@@ -180,7 +211,7 @@ ACM.World = (function () {
     const k = ty * W + tx;
     if (k === hypoBlock) return true;
     if (M.tiles[k] === M.TYPE.WATER && !(curState && curState.season === "Winter")) return true;   // in winter the river is frozen: walk across anywhere
-    if (M.blocked[k] === 1 && !(felled[k] != null && M.natureIndex.has(k))) return true;
+    if (M.blocked[k] === 1 && !(felled[k] != null && M.natureIndex.has(k)) && !(SCEN_STUMP.has(k) && clearedStump(k))) return true;
     if (SNOWMAN_KEYS.has(k) && curState && curState.season === "Winter" && !treeAt.has(k)) return true;
     return dyn[k] === 1 || treeAt.has(k);
   }
@@ -814,8 +845,8 @@ ACM.World = (function () {
     const tr = treeInfoAt(tx, ty);
     if (tr && !busy) return nat("tree_" + tr.type, tr.obj, k);
     if (!tr) {
-      if (felled[k] != null && !treeAt.has(k)) return nat("stump", null, k);
-      const sc = (M.scenery || []).find((s) => s.tx === tx && s.ty === ty && (s.kind === "stump" || s.kind === "rock"));
+      if (felled[k] != null && !treeAt.has(k) && !clearedStump(k)) return nat("stump", null, k);
+      const sc = (M.scenery || []).find((s) => s.tx === tx && s.ty === ty && (s.kind === "rock" || (s.kind === "stump" && !clearedStump(k))));
       if (sc) return nat(sc.kind, sc, k);
     }
     for (let i = 0; i < M.props.length; i++) {
@@ -966,6 +997,13 @@ ACM.World = (function () {
       }
 
       if (scene) { cancelWalk(); if (!walkTo(tx, ty) && handlers.onBlockedClick) handlers.onBlockedClick(tx, ty); return; }
+      const cache = (M.treasure || []).find((q) => q.tx === tx && q.ty === ty && treasureShown(curState, q));
+      if (cache) {
+        const id = "treasure:" + cache.id;
+        if (Math.hypot(player.x - (tx * T + 16), player.y - (ty * T + 20)) < 56) { cancelWalk(); clearKeys(); handlers.onInteract(id); return; }
+        if (!walkTo(tx, ty, { stationId: id }) && handlers.onBlockedClick) handlers.onBlockedClick(tx, ty);
+        return;
+      }
       const planting = handlers.getPlantSapling && handlers.getPlantSapling();
       const fg = M.forageIndex.get(ty * W + tx);
       const fgItem = fg && ACM.Forage.available(curState, fg) && !treeAt.has(fg.i);
@@ -1055,6 +1093,7 @@ ACM.World = (function () {
   }
 
   function update(state) {
+    if (!scene) updateClearings(state);
     tick++;
     curState = state;
     refreshDynamic(state);
@@ -1623,12 +1662,13 @@ ACM.World = (function () {
       const e = statics[i];
       if (e.x1 < vx0 || e.x0 > vx1 || e.y1 < vy0 || e.y0 > vy1) continue;
       if (e.k === "ntree" && felled[e.t.ty * W + e.t.tx] != null) continue;
+      if (e.k === "scen" && e.s.kind === "stump" && clearedStump(e.s.ty * W + e.s.tx)) continue;
       list.push(e);
     }
     Object.keys(felled).forEach((ks) => {
       const k = Number(ks), tx = k % W, ty = (k / W) | 0;
       if (tx * T + 32 < vx0 || tx * T > vx1 || ty * T + 34 < vy0 || ty * T > vy1) return;
-      if (!treeAt.has(k)) list.push({ k: "stump", by: ty * T + 24, tx, ty });
+      if (!treeAt.has(k) && !clearedStump(k)) list.push({ k: "stump", by: ty * T + 24, tx, ty });
     });
     (state.wild || []).forEach((t) => {
       if (t.tx * T + 48 < vx0 || t.tx * T - 16 > vx1 || t.ty * T + 34 < vy0 || t.ty * T - 62 > vy1) return;
@@ -1664,7 +1704,14 @@ ACM.World = (function () {
     (M.treasure || []).forEach((q) => {
       const x = q.tx * T, y = q.ty * T;
       if (x < vx0 - 40 || x > vx1 + 40 || y < vy0 - 40 || y > vy1 + 40 || !treasureShown(state, q)) return;
-      list.push({ k: "custom", by: y + 26, draw: (c) => { AW.drawForage(c, { kind: "mushroom", tx: q.tx, ty: q.ty, v: 1 }, "chanterelle", tick); drawSparkles(c, x + 4, y + 4, 24, 22, 11 + q.tx, false); } });
+      list.push({ k: "custom", by: y + 26, draw: (c) => {
+        // a soft golden glow on the ground that breathes, the mushrooms, then a shower of sparkles around them
+        const pulse = 0.5 + 0.5 * Math.sin(tick * 0.06 + q.tx);
+        c.fillStyle = `rgba(255,214,90,${(0.16 + 0.12 * pulse).toFixed(3)})`;
+        c.beginPath(); c.ellipse(x + 16, y + 24, 22 + pulse * 3, 9 + pulse, 0, 0, Math.PI * 2); c.fill();
+        AW.drawForage(c, { kind: "mushroom", tx: q.tx, ty: q.ty, v: 1 }, "chanterelle", tick);
+        drawSparkles(c, x - 6, y - 8, 44, 36, 11 + q.tx, true);
+      } });
     });
     if (state.season === "Winter") SNOWMEN.forEach(([tx, ty, v]) => {
       const x = tx * T + 16, y = ty * T + 26;
