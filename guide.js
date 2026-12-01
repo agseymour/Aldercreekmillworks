@@ -146,6 +146,18 @@ ACM.Guide = (function () {
       sendText({ from: "unknown", text: ACM.Eggs.wrongNumber(s.dayCount * 131 + p.n) }, "wrong");
       return;
     }
+    // the rumour of money buried in the south woods, every week or so until both hiding places are found
+    const T_ALL = (ACM.Map && ACM.Map.treasure || []).length, T_FOUND = Object.keys(s.treasure || {}).length;
+    if (T_ALL && T_FOUND < T_ALL && s.dayCount >= 3 && Math.random() < 0.25 && (p.last.rumour == null || s.dayCount - p.last.rumour >= 6)) {
+      const R = [
+        { from: "mateo", text: "Did you hear? Someone at the market swore there's money buried out in the south woods. Probably nonsense. Probably." },
+        { from: "macleod", text: "Ranger MacLeod. Kids keep asking me about 'the treasure in the south woods'. If you go looking, mind the deep stand of trees down there. Nobody's ever found anything." },
+        { from: "gable", text: "Mrs. Gable here. That silly story about money in the south woods is going round again. Mushrooms grow thick under those old trees, I'll say that much." },
+        { from: "doucet", text: "Ahoy. Old sailors' tale: buried coin under the thickest trees at the south edge of town. Never met anyone who found it, mind." }
+      ];
+      sendText(R[(s.dayCount + T_FOUND) % R.length], "rumour");
+      return;
+    }
     // daily chores (drying stack, glue-up, sawdust, thirsty saplings): at most one reminder per chore per real day
     if (ACM.Daily) { const dm = ACM.Daily.reminder(); if (dm) { sendText({ from: dm.from, text: dm.text }, dm.key); return; } }
     // now and then (never more than one every 3 days), a neighbour texts a clue about something worth a closer look;

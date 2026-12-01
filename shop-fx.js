@@ -49,11 +49,14 @@ ACM.ShopFX = (function () {
   const sweep = (t, period) => (Math.sin(t * Math.PI * 2 / period) + 1) / 2;
   /* 0 -> 1 -> 0, starting at rest. While working (prog = 0..1 over the few seconds the window is open) it runs
      exactly `cycles` full strokes, so the saw always goes down AND comes back up; when just looking, it repeats every `period` s. */
+  /* 0 -> 1 and start again: stock fed through a machine one way only (it never backs out through the cutter).
+     While working it runs `passes` full passes over the few seconds; when just looking, one pass every `period` s. */
+  const feed = (t, period, prog, passes) => (prog != null ? (prog * passes) % 1 : (t % period) / period);
   const swing = (t, period, prog, cycles) => (1 - Math.cos((prog != null ? prog * cycles : t / period) * Math.PI * 2)) / 2;
 
   /* ---------------------------------------------------------------- scenes: (c, t, working) */
   const SCENES = {
-    table_saw(c, t, w) {
+    table_saw(c, t, w, p) {
       backdrop(c);
       R(c, "#4a4f57", 40, 72, 120, 30); R(c, "#5a6068", 40, 72, 120, 3); R(c, STEELDD, 46, 100, 8, 8); R(c, STEELDD, 146, 100, 8, 8);
       c.save(); c.beginPath(); c.rect(0, 0, W, 66); c.clip(); blade(c, 100, 80, 30, t * 14, 28); c.restore();
@@ -61,7 +64,7 @@ ACM.ShopFX = (function () {
       R(c, STEELDD, 112, 52, 4, 15);                                              // riving knife
       c.fillStyle = "rgba(190,230,250,0.22)"; c.fillRect(80, 30, 40, 14); R(c, STEELD, 80, 28, 40, 2); R(c, STEELD, 99, 20, 2, 8);   // guard (raised to show the blade)
       R(c, "#2a6aa8", 140, 56, 30, 10); R(c, "#4a8ac8", 140, 56, 30, 2);         // fence
-      if (w) { const bx = 10 + sweep(t, 2.4) * 70; board(c, bx, 60, 70, 6, [100, 6]); dust(c, t, 92, 62, -1.2, 0.2, 18); }
+      if (w) { const bx = -70 + feed(t, 2.4, p, 1) * 280, on = bx < 100 && bx + 70 > 100; board(c, bx, 60, 70, 6, on ? [100, 6] : null); if (on) dust(c, t, 92, 62, -1.2, 0.2, 18); }   // left to right past the blade
     },
     mitre_saw(c, t, w, p) {
       backdrop(c);
@@ -74,22 +77,22 @@ ACM.ShopFX = (function () {
       R(c, RED, cx + 14, cy - 30, 18, 8); R(c, "#e05a4a", cx + 14, cy - 30, 18, 2);   // handle
       if (w) { board(c, 40, 74, 120, 6, [100, drop > 10 ? 6 : 0]); if (drop > 10) dust(c, t, 100, 78, 1, -0.3, 16); }
     },
-    jointer(c, t, w) {
+    jointer(c, t, w, p) {
       backdrop(c);
       R(c, "#2f4f3d", 50, 76, 100, 28); R(c, STEEL, 20, 70, 76, 6); R(c, STEEL, 104, 68, 76, 6); R(c, "#dfe6ec", 20, 70, 76, 1); R(c, "#dfe6ec", 104, 68, 76, 1);
       R(c, STEELD, 20, 40, 160, 6);                                               // fence
       disc(c, STEELDD, 100, 74, 7);
       for (let i = 0; i < 3; i++) { const a = t * 20 + i * 2.094; R(c, "#e4eaf0", 100 + Math.cos(a) * 6 - 1, 74 + Math.sin(a) * 6 - 1, 2, 2); }
       c.fillStyle = YEL; c.beginPath(); c.moveTo(96, 62); c.lineTo(130, 62); c.lineTo(126, 68); c.lineTo(96, 68); c.fill();   // pork-chop guard
-      if (w) { const bx = 10 + sweep(t, 2.6) * 90; board(c, bx, 62, 80, 6); dust(c, t, 100, 70, 0.4, 1, 12); R(c, "#e8d070", bx + 10, 54, 14, 8); R(c, "#e8d070", bx + 54, 54, 14, 8); }   // push blocks
+      if (w) { const bx = -80 + feed(t, 2.6, p, 1) * 290; board(c, bx, 62, 80, 6); if (bx < 100 && bx + 80 > 100) dust(c, t, 100, 70, 0.4, 1, 12); R(c, "#e8d070", bx + 10, 54, 14, 8); R(c, "#e8d070", bx + 54, 54, 14, 8); }   // push blocks, left to right over the cutterhead
     },
-    planer(c, t, w) {
+    planer(c, t, w, p) {
       backdrop(c);
       R(c, "#2a5a8a", 50, 36, 100, 40); R(c, "#4a8ac8", 50, 36, 100, 4); R(c, STEELDD, 56, 76, 88, 26); R(c, STEEL, 20, 74, 160, 4);
       [70, 130].forEach((rx) => { disc(c, STEELDD, rx, 72, 5); const a = t * 10; R(c, "#9aa4ae", rx + Math.cos(a) * 3 - 1, 72 + Math.sin(a) * 3 - 1, 2, 2); });
       R(c, STEELDD, 92, 24, 16, 12); R(c, "#7a6a5a", 94, 20, 12, 4);               // dust port
       disc(c, RED, 64, 50, 4);
-      if (w) { const bx = 170 - sweep(t, 3) * 160; board(c, bx, 68, 80, 5); dust(c, t, 100, 22, 0.2, -1.4, 14); }
+      if (w) { const bx = 200 - feed(t, 3, p, 1) * 290; board(c, bx, 68, 80, 5); if (bx < 150 && bx + 80 > 50) dust(c, t, 100, 22, 0.2, -1.4, 14); }   // the rollers carry it through one way
     },
     band_saw(c, t, w) {
       backdrop(c);

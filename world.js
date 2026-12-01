@@ -1184,6 +1184,10 @@ ACM.World = (function () {
         if (!item || treeAt.has(f.i)) continue;
         if (Math.hypot(fx - player.x, fy - player.y) < 40) { nearest = { id: "forage:" + f.i, shortLabel: "Forage", prompt: "Pick " + ACM.FOODS[item].name.toLowerCase() + " [E]", sx: fx, sy: fy + 6 }; break; }
       }
+      if (!nearest) (M.treasure || []).forEach((q) => {
+        const fx = q.tx * T + 16, fy = q.ty * T + 20;
+        if (!nearest && Math.hypot(fx - player.x, fy - player.y) < 40 && treasureShown(state, q)) nearest = { id: "treasure:" + q.id, shortLabel: "Forage", prompt: "Pick the mushrooms [E]", sx: fx, sy: fy + 6 };
+      });
     }
     activeStation = nearest;
 
@@ -1294,6 +1298,8 @@ ACM.World = (function () {
     if (!outdoorWinter(state)) return g;
     return Object.assign({}, g, { winter: KNITS[Math.max(0, NPC_DEFS.indexOf(n.def)) % KNITS.length] });
   }
+  // buried money in the southern woods: shown (as a twinkling mushroom) once the tree on the spot is felled
+  const treasureShown = (state, q) => state.season !== "Winter" && !(state.treasure && state.treasure[q.id]) && !treeAt.has(q.i) && !treeInfoAt(q.tx, q.ty);
   function drawBreath(ctx, x, y, face, seed) {
     const cyc = (tick + seed * 61) % 170;
     if (cyc > 70 || face === "up") return;
@@ -1637,6 +1643,11 @@ ACM.World = (function () {
       if (g) list.push({ k: "ghost", by: g.y, x: g.x, y: g.y, fade: g.fade });
       if (atGate && !(g && g.ruins)) list.push({ k: "ghost", by: 1e6, x: 76.5 * T, y: 47.5 * T });
     }
+    (M.treasure || []).forEach((q) => {
+      const x = q.tx * T, y = q.ty * T;
+      if (x < vx0 - 40 || x > vx1 + 40 || y < vy0 - 40 || y > vy1 + 40 || !treasureShown(state, q)) return;
+      list.push({ k: "custom", by: y + 26, draw: (c) => { AW.drawForage(c, { kind: "mushroom", tx: q.tx, ty: q.ty, v: 1 }, "chanterelle", tick); drawSparkles(c, x + 4, y + 4, 24, 22, 11 + q.tx, false); } });
+    });
     if (state.season === "Winter") SNOWMEN.forEach(([tx, ty, v]) => {
       const x = tx * T + 16, y = ty * T + 26;
       if (!treeAt.has(ty * W + tx) && x > vx0 - 40 && x < vx1 + 40 && y > vy0 - 10 && y < vy1 + 70) list.push({ k: "custom", by: y, draw: (c) => AW.drawSnowman(c, x, y, v) });

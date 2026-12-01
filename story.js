@@ -75,13 +75,13 @@ ACM.Story = (function () {
     if (!ch || s.stage >= ch.k) return;
     s.stage = ch.k;
     game.logEvent("story", { ev: "piece", k: ch.k });
-    game.state.stars = Math.min(5, game.state.stars + 0.05);
+    game.state.stars = Math.min(5, game.state.stars + (game.repGain ? game.repGain(0.05) : 0.05));
     game.updateHUD();
     if (ch.k < 5) {
       game.openModal(`${ch.title} restored`, `<div style="display:flex;align-items:center;">${ghostImg(64)}<strong>Chapter ${ch.k} of 5 complete</strong></div>${dialogue(ch.done)}<p class="item-meta" style="margin-top:10px;">Pieces restored: <strong>${s.stage}/5</strong>. Visit the gate again when you are ready for the next.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Continue</button></div>`);
     } else {
       game.state.legacyTitle = "Keeper of the Family Kitchen";
-      game.state.stars = Math.min(5, game.state.stars + 0.1);
+      game.state.stars = Math.min(5, game.state.stars + (game.repGain ? game.repGain(0.1) : 0.1));
       game.openModal("The Kitchen Is Home Again", `<div style="display:flex;align-items:center;">${ghostImg(64)}<strong>Chapter 5 of 5 complete</strong></div>${dialogue(ACM.STORY_ENDING)}<p class="item-meta" style="margin-top:10px;">The old house is now open to you. Nell's kettle gives you a cup of tea once a day, enough for a fresh start.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Thank you, Nell</button></div>`);
     }
     if (ACM.Audio) ACM.Audio.sfx("heart");
