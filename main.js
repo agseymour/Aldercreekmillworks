@@ -252,7 +252,7 @@ ACM.Game = (function () {
 
   function openModal(title, bodyHtml) {
     if (ACM.World && ACM.World.clearKeys) ACM.World.clearKeys();
-    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "rumble", "rumble-hard");
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard");
     document.getElementById("modal-title").textContent = title;
     document.getElementById("modal-body").innerHTML = bodyHtml;
     document.getElementById("modal-overlay").classList.remove("hidden");
@@ -262,7 +262,7 @@ ACM.Game = (function () {
   function closeModal() {
     if (ACM.ShopFX && ACM.ShopFX.locked) return;   // a tool or build is still running: it closes itself when done
     document.getElementById("modal-overlay").classList.add("hidden");
-    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "rumble", "rumble-hard", "fx-locked");
+    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard", "fx-locked");
     if (ACM.Calculator) ACM.Calculator.hide();
     if (ACM.World) {
       if (ACM.World.clearKeys) ACM.World.clearKeys();

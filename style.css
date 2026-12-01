@@ -1156,3 +1156,27 @@ body.fs #game-canvas { max-width: none; }
 .credits-book p { margin: 0 0 14px; }
 .credits-book blockquote { margin: 10px 0 0; text-align: center; font-style: italic; font-size: 1.1em; }
 .credits-book cite { display: block; margin-top: 4px; font-style: normal; font-size: 0.9em; }
+
+/* "Your handiwork": examining something you repaired (easter-eggs.js) */
+#modal-box.pride-mode { width: min(520px, 94vw); }
+.pride { position: relative; overflow: hidden; text-align: center; padding: 18px 18px 6px; border: 3px solid #d9a43a; border-radius: 10px;
+  background: radial-gradient(circle at 50% 0%, #fff6d6 0%, #fbeec8 45%, #f3dfb0 100%); color: #3b2416; }
+.pride-burst { position: absolute; left: 50%; top: 46px; width: 0; height: 0; pointer-events: none; }
+.pride-burst i { position: absolute; left: -3px; top: -90px; width: 6px; height: 90px; transform-origin: 3px 90px; border-radius: 3px;
+  background: linear-gradient(to top, rgba(255, 205, 80, 0.55), rgba(255, 205, 80, 0)); animation: prideRay 2.4s ease-in-out infinite alternate; }
+.pride-burst i:nth-child(1) { transform: rotate(0deg); } .pride-burst i:nth-child(2) { transform: rotate(45deg); animation-delay: -0.3s; }
+.pride-burst i:nth-child(3) { transform: rotate(90deg); animation-delay: -0.6s; } .pride-burst i:nth-child(4) { transform: rotate(135deg); animation-delay: -0.9s; }
+.pride-burst i:nth-child(5) { transform: rotate(180deg); animation-delay: -1.2s; } .pride-burst i:nth-child(6) { transform: rotate(225deg); animation-delay: -1.5s; }
+.pride-burst i:nth-child(7) { transform: rotate(270deg); animation-delay: -1.8s; } .pride-burst i:nth-child(8) { transform: rotate(315deg); animation-delay: -2.1s; }
+@keyframes prideRay { from { opacity: 0.35; } to { opacity: 1; } }
+.pride-badge { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 50%;
+  background: #e8a33a; border: 3px solid #fff3c4; box-shadow: 0 0 0 3px #b8792a, 0 6px 18px rgba(180, 110, 20, 0.45); font-size: 28px; animation: prideIn 0.6s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes prideIn { from { transform: scale(0.3) rotate(-25deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+.pride-kicker { position: relative; margin-top: 8px; font: bold 12px "Trebuchet MS", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: #a0601e; }
+.pride-title { position: relative; margin: 2px 0 8px; font-size: 21px; }
+.pride-made { margin: 0 0 10px; }
+.pride-community { margin: 0 0 10px; font: italic 16px/1.5 Georgia, "Times New Roman", serif; }
+.pride-hands { margin: 0 0 12px; padding: 8px 10px; background: rgba(255, 255, 255, 0.55); border-left: 4px solid #d9a43a; border-radius: 4px; text-align: left; }
+.pride-foot { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; margin-bottom: 4px; }
+.pride-foot .pm-bar { width: 120px; }
+.pride-ribbon { max-width: 640px; margin: 0 auto 10px; padding: 8px 12px; border: 2px solid #d9a43a; border-radius: 8px; background: #fbeec8; color: #3b2416; text-align: center; box-shadow: 0 6px 16px rgba(0,0,0,0.3); }

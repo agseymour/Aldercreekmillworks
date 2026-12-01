@@ -821,6 +821,8 @@ ACM.World = (function () {
 
   /* Hidden extras inside buildings (pupils' papers, bookshelves...). They never become the active station, so
      no marker or prompt gives them away: you find them by facing one and pressing E, or by clicking it. */
+  // something the player repaired (a delivered commission), so examining it shows what they made
+  const repairedFix = (o) => (o && o.fix && ACM.Repairs && ACM.Repairs.fixed(o.fix) ? o.fix : null);
   const inRect = (tx, ty, r) => r && tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h;
   function secretAt(tx, ty) {
     if (!handlers.onSecret || !handlers.isSecret) return null;
@@ -830,7 +832,10 @@ ACM.World = (function () {
       const objs = scene.def.objs;
       for (let i = 0; i < objs.length; i++) {
         const o = objs[i];
-        if (handlers.isSecret(scene.id, o.t) && inRect(tx, ty, o)) return { kind: o.t, obj: o, index: i, seed: scene.seed, building: scene.id };
+        if (!inRect(tx, ty, o)) continue;
+        const fix = repairedFix(o);
+        if (handlers.isSecret(scene.id, o.t)) return { kind: o.t, obj: o, index: i, seed: scene.seed, building: scene.id, fix };
+        if (fix) return { kind: "repair", obj: o, index: i, seed: scene.seed, building: scene.id, fix };
       }
       return null;
     }
@@ -859,7 +864,10 @@ ACM.World = (function () {
     }
     for (let i = 0; i < M.props.length; i++) {
       const p = M.props[i];
-      if (p.tx === tx && p.ty === ty && handlers.isSecret("outdoor", p.kind)) return { kind: p.kind, obj: p, index: i, seed: day, building: "outdoor" };
+      if (p.tx !== tx || p.ty !== ty) continue;
+      const fix = repairedFix(p);
+      if (handlers.isSecret("outdoor", p.kind)) return { kind: p.kind, obj: p, index: i, seed: day, building: "outdoor", fix };
+      if (fix) return { kind: "repair", obj: p, index: i, seed: day, building: "outdoor", fix };
     }
     for (let i = 0; i < M.furniture.length; i++) {
       const f = M.furniture[i];
@@ -1278,6 +1286,7 @@ ACM.World = (function () {
   /* Screen-space warm light over the shop floor, scaled by wsLight. Rather than washing a colour over the room
      (which flattens it into haze), the room's own pixels are brightened (the frame is added onto itself, so
      colours scale up and keep their contrast), then warmed, with brighter pools under the lamps. */
+  let LITE_POOL = 0.15, LITE_WASH = 0.3;   // tuned so Lite's workshop matches Full's brightness
   function drawWorkshopLight(ctx, state) {
     if (wsLight < 0.01) return;
     const gfx = GFX();
@@ -1296,7 +1305,7 @@ ACM.World = (function () {
     if (gfx !== "full") {
       // Lite / No Effects: one plain additive warm wash instead of the dodge + soft-light blend passes
       ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = `rgba(60,38,16,${(0.3 * wsLight).toFixed(3)})`; ctx.fillRect(sx, sy, sw, sh);
+      ctx.fillStyle = `rgba(60,38,16,${(LITE_WASH * wsLight).toFixed(3)})`; ctx.fillRect(sx, sy, sw, sh);
       if (gfx === "off") { ctx.restore(); return; }
     } else {
       const lift = 0.22 * wsLight, g = Math.round(255 * (lift / (1 + lift)));
@@ -1309,7 +1318,9 @@ ACM.World = (function () {
     workshopLamps(z).forEach((l) => {
       const lx = (l.x - camera.x) * WZ, ly = (l.y + 14 - camera.y) * WZ, r = 150 * WZ;
       const g = ctx.createRadialGradient(lx, ly, 4, lx, ly, r);
-      g.addColorStop(0, `rgba(255,228,170,${(0.46 * wsLight).toFixed(3)})`); g.addColorStop(1, "rgba(255,200,130,0)");
+      // (Lite draws these additively, so they need far less strength than Full's soft-light pools)
+      const pa = (gfx === "full" ? 0.46 : LITE_POOL) * wsLight;
+      g.addColorStop(0, `rgba(255,228,170,${pa.toFixed(3)})`); g.addColorStop(1, "rgba(255,200,130,0)");
       ctx.fillStyle = g; ctx.fillRect(lx - r, ly - r, r * 2, r * 2);
     });
     ctx.restore();
@@ -1843,6 +1854,7 @@ ACM.World = (function () {
       teleportTile(tx, ty) { player.x = tx * T + 16; player.y = ty * T + 16; cancelWalk(); },
       canStand,
       refresh: refreshDynamic,
+      liteLight(pool, wash) { LITE_POOL = pool; LITE_WASH = wash; },
       marks: () => marks,
       birds
     }
