@@ -601,10 +601,12 @@ ACM.ArtBuildings = (function () {
     R(c, WOODL, dc - 22, h - 78, 2, 60); R(c, WOODL, dc - 24, h - 82, 52, 2); R(c, WOODD, dc - 22, h - 20, 44, 3);
     // soft glow in the window holes
     R(c, "#5a4528", 52, 118, 24, 30); R(c, GLOW, 54, 120, 20, 26); R(c, "#7a5a30", 63, 120, 2, 26); R(c, "#7a5a30", 54, 132, 20, 2);
-    // 2: pantry shelves with jars on the left of the ruin
+    // 2: pantry shelves with jars, standing in the left room of the ruin under its window (clear of the doorway)
     if (stage >= 2) {
-      for (let i = 0; i < 3; i++) { const y = h - 86 + i * 20; R(c, WOOD, 140, y + 12, 56, 4); R(c, WOODD, 140, y + 15, 56, 1);
-        ["#c0392b", "#7d3c98", "#2e86c1", "#e67e22"].forEach((col, j) => { R(c, col, 144 + j * 13, y, 8, 12); R(c, "#f0e6d0", 144 + j * 13, y, 8, 2); }); }
+      const sx = 26, sw = 56;
+      R(c, WOODD, sx - 2, h - 90, 4, 70); R(c, WOODD, sx + sw - 2, h - 90, 4, 70);            // uprights
+      for (let i = 0; i < 3; i++) { const y = h - 86 + i * 20; R(c, WOOD, sx, y + 12, sw, 4); R(c, WOODD, sx, y + 15, sw, 1);
+        ["#c0392b", "#7d3c98", "#2e86c1", "#e67e22"].forEach((col, j) => { R(c, col, sx + 4 + j * 13, y, 8, 12); R(c, "#f0e6d0", sx + 4 + j * 13, y, 8, 2); }); }
     }
     // 3: new face frames on the cabinet, 4: doors
     if (stage >= 3) { R(c, WOOD, 246, h - 94, 56, 4); R(c, WOOD, 246, h - 24, 56, 4); R(c, WOOD, 246, h - 94, 4, 74); R(c, WOOD, 298, h - 94, 4, 74); R(c, WOOD, 272, h - 94, 4, 74); R(c, WOODL, 246, h - 94, 56, 1); }

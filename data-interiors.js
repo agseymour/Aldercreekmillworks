@@ -133,15 +133,19 @@ ACM.INTERIORS = {
 ACM.INTERIORS.legacy = {
   name: "The Family Kitchen", w: 14, h: 10, exit: 7, floor: "plank", wall: "#b08a5a", wallTrim: "#f1e3c4", open: [0, 1440], owner: null, needsLegacy: true,
   windows: [3, 10],
+  // Nell's kitchen, as the five heritage pieces left it: the pantry shelves of jars by the left wall, the counter
+  // and stove along the back with the family photos above, the kitchen table on the rug, the butcher block by the
+  // pantry and the jam cabinet on the right. The doorway (bottom middle) and the path in stay clear.
   objs: [
     { t: "rug", x: 4, y: 4, w: 6, h: 4, c: "#8a4a3a" },
+    { t: "frames", x: 5, y: 0, w: 3, h: 2, wall: true },
+    { t: "shelf", x: 1, y: 2, w: 2, h: 1, items: "jars", solid: true },
     { t: "kitchen", x: 3, y: 2, w: 7, h: 1, solid: true },
     { t: "stove", x: 11, y: 2, w: 2, h: 1, solid: true },
+    { t: "butcher", x: 1, y: 4, w: 1, h: 1, solid: true },
     { t: "table", x: 5, y: 5, w: 3, h: 2, solid: true },
-    { t: "shelf", x: 1, y: 2, w: 2, h: 1, items: "jars", solid: true, fix: "anchor_2_cafe" },
-      { t: "frames", x: 4, y: 0, w: 4, h: 2, wall: true, fix: "side_2_frames" },
-      { t: "butcher", x: 14, y: 2, w: 1, h: 1, solid: true, fix: "side_3_butcher" },
-    { t: "plant", x: 12, y: 7, w: 1, h: 1, solid: true }, { t: "lamp", x: 10, y: 4, w: 1, h: 1, solid: true }
+    { t: "shelf", x: 11, y: 5, w: 2, h: 1, items: "jars", solid: true },
+    { t: "lamp", x: 1, y: 7, w: 1, h: 1, solid: true }, { t: "plant", x: 12, y: 7, w: 1, h: 1, solid: true }
   ],
   npc: null,
   stations: [{ id: "nell_tea", label: "Nell's kettle", prompt: "Nell's kettle: sit a moment for a cup of tea (once a day)", sx: 6, sy: 4, hit: { x: 3, y: 2, w: 7, h: 1 } }]

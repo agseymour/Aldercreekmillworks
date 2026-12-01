@@ -1180,3 +1180,40 @@ body.fs #game-canvas { max-width: none; }
 .pride-foot { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; margin-bottom: 4px; }
 .pride-foot .pm-bar { width: 120px; }
 .pride-ribbon { max-width: 640px; margin: 0 auto 10px; padding: 8px 12px; border: 2px solid #d9a43a; border-radius: 8px; background: #fbeec8; color: #3b2416; text-align: center; box-shadow: 0 6px 16px rgba(0,0,0,0.3); }
+
+/* ---- phones and tablets ---- */
+/* the sign-in window scrolls when it's taller than the screen (on a phone the Start button was cut off) */
+.creator-panel { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+@media (max-width: 600px), (max-height: 560px) {
+  #creator-modal, #modal-overlay { padding: 6px; }
+  .creator-header { padding: 8px 12px; }
+  .creator-header h1 { font-size: 1.45rem; }
+  .subtitle { font-size: 0.75rem; }
+  .creator-grid { padding: 10px; gap: 10px; }
+  .creator-preview-col { flex-direction: row; gap: 10px; padding: 4px 8px; }
+  #preview-canvas { width: 63px; height: 72px; }
+  .creator-form-col .form-row { margin-bottom: 8px; }
+  .timber-panel { max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); }
+}
+/* the pause button in the top bar, for touch screens with no Esc key */
+#btn-pause { font-weight: bold; min-width: 34px; }
+/* small screens: the top bar wraps tighter, and the stat badges shrink */
+@media (max-width: 760px) {
+  #top-hud { padding: 4px 6px; gap: 4px; }
+  #top-hud .hud-group { gap: 4px; flex-wrap: wrap; }
+  .hud-stat { padding: 2px 6px; }
+  .hud-stat .stat-label { font-size: 0.6rem; }
+  .hud-stat .stat-val { font-size: 0.8rem; }
+  #top-hud .btn-sm { padding: 4px 7px; font-size: 0.75rem; }
+  #interaction-banner { padding: 5px 8px; font-size: 0.78rem; gap: 6px; }
+}
+/* the hotbar shrinks to fit a phone instead of running off both edges */
+@media (max-width: 600px) {
+  #hotbar { gap: 2px; padding: 4px 3px 2px; }
+  .slot { width: calc((100vw - 40px) / 12); height: calc((100vw - 40px) / 12); min-width: 24px; min-height: 24px; }
+  .slot canvas { left: 1px; top: 1px; width: calc(100% - 2px); height: calc(100% - 2px); }
+  .slot .num { font-size: 8px; }
+  #info-bar { font-size: 0.72rem; }
+}
+/* the morning bulletin sits above the D-pad, so "Got it" can be tapped */
+#bulletin { z-index: 30; }
