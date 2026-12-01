@@ -56,11 +56,13 @@ ACM.FinishGames = (function () {
     const f = frame(game, "Dry-fit the parts", "Before any glue, check that the parts go together. Press <strong>Fit</strong> (or Space) when the part is lined up over its joint.", "Fit!");
     const N = 3; let i = 0, t = 0, bad = 0, drop = 0, landed = null, cool = 0;
     const slot = () => 120 + ((i * 97) % 200);
+    // slow, gentle sway (a little quicker for each part) and a forgiving zone: anywhere within ZONE px of the joint fits
+    const ZONE = 24, posAt = () => 220 + Math.sin(t * (0.9 + i * 0.2)) * 170;
     f.count(`(${i + 1} of ${N})`);
     f.h.down = () => {
       if (cool > 0 || i >= N) return;
-      const x = 220 + Math.sin(t * (2 + i * 0.6)) * 170, off = Math.abs(x - slot());
-      const ok = off < 12; if (!ok) bad++;
+      const x = posAt(), off = Math.abs(x - slot());
+      const ok = off <= ZONE; if (!ok) bad++;
       landed = { x, ok }; drop = 1; cool = 0.7;
       f.msg(ok ? "Snug fit." : "It binds: that joint needs a little paring.", ok); sfx(ok ? "good" : "bad");
     };
@@ -68,8 +70,10 @@ ACM.FinishGames = (function () {
       t += dt; if (cool > 0) { cool -= dt; if (cool <= 0 && landed) { landed = null; i++; if (i >= N) { setTimeout(() => done(bad >= 2 ? 2 : bad), 500); return false; } f.count(`(${i + 1} of ${N})`); } }
       const c = f.c; c.fillStyle = BG; c.fillRect(0, 0, W, H);
       board(c, 30, 120, 380, 50);
-      const sx = slot(); c.fillStyle = "#5a3a1e"; c.fillRect(sx - 14, 120, 28, 16); c.fillStyle = "#59b25c"; c.fillRect(sx - 14, 112, 28, 3);
-      const px = landed ? landed.x : 220 + Math.sin(t * (2 + i * 0.6)) * 170, py = landed ? 100 + Math.min(1, 1 - cool / 0.7) * 20 : 40;
+      const sx = slot(); c.fillStyle = "#5a3a1e"; c.fillRect(sx - 14, 120, 28, 16);
+      const px = landed ? landed.x : posAt(), py = landed ? 100 + Math.min(1, 1 - cool / 0.7) * 20 : 40;
+      const lined = !landed && Math.abs(px - sx) <= ZONE;
+      c.fillStyle = lined ? "#2f9a3a" : "#59b25c"; c.fillRect(sx - ZONE, 110, ZONE * 2, lined ? 5 : 3);   // the fit zone lights up when you're over it
       c.fillStyle = WOOD; c.fillRect(px - 30, py, 60, 22); c.fillStyle = WOOD_E; c.fillRect(px - 30, py, 60, 2);
       c.fillStyle = WOOD_D; c.fillRect(px - 12, py + 22, 24, 14);                                  // the tenon
       if (landed && !landed.ok) { c.fillStyle = "#b91c1c"; c.fillRect(px - 2, py - 10, 4, 6); }
