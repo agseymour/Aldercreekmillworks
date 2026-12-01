@@ -1777,6 +1777,9 @@ ACM.Game = (function () {
   // =====================================================================
   //  BACKPACK + HOTBAR (slots hold item keys: tool:, sapling:, food:, log:, board:)
   // =====================================================================
+  // rebindable keys (settings.js); falls back to the classic keys if that file didn't load
+  const KS = ACM.Settings || { is: (id, e) => e.key.toLowerCase() === ({ interact: "e", backpack: "i", help: "h" })[id], actionFor: (k) => ({ x: "hands", f: "eat", i: "backpack", h: "help", g: "guide", m: "mute" })[k] || null, keyLabel: (id) => ({ guide: "G" })[id] || id };
+  const KL = (id) => (ACM.Settings ? ACM.Settings.keyLabel(id) : ({ up: "W", left: "A", down: "S", right: "D", sprint: "Shift", interact: "E", cycle: "Q", eat: "F", backpack: "I", hands: "X", phone: "P", guide: "G", help: "H", mute: "M" })[id] || id);
   const SLOT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
   let hoverKey = null, invCur = 0, invHeld = null, invTab = "items";
 
@@ -2105,6 +2108,7 @@ ACM.Game = (function () {
         <button class="btn-wood btn-sm" id="ps-phone">📱 Phone</button>
         <button class="btn-wood btn-sm" id="ps-music">${ACM.Music && ACM.Music.isOn() ? "🎵 Music: on" : "🎵 Music: off"}</button>
         <button class="btn-wood btn-sm" id="ps-help">Controls</button>
+        <button class="btn-wood btn-sm" id="ps-settings" title="Graphics and keys">⚙️ Settings</button>
         <button class="btn-wood btn-sm" id="ps-save">Save</button>
         <button class="btn-wood btn-sm" id="ps-signout" title="Save, then return to the sign-in screen">Sign out</button>
       </div>
@@ -2113,6 +2117,7 @@ ACM.Game = (function () {
     document.getElementById("ps-phone").onclick = () => ACM.Guide && ACM.Guide.openPhone();
     document.getElementById("ps-music").onclick = (e) => { if (!ACM.Music) return; ACM.Music.setOn(!ACM.Music.isOn()); e.target.textContent = ACM.Music.isOn() ? "🎵 Music: on" : "🎵 Music: off"; updateHUD(); };
     document.getElementById("ps-help").onclick = openControls;
+    document.getElementById("ps-settings").onclick = () => ACM.Settings && ACM.Settings.open(openPause);
     document.getElementById("ps-save").onclick = () => document.getElementById("btn-save").click();
     document.getElementById("ps-signout").onclick = async () => {
       const btn = document.getElementById("ps-signout");
@@ -2126,22 +2131,23 @@ ACM.Game = (function () {
   function openControls() {
     const k = (t) => `<span class="keycap">${t}</span>`;
     openModal("Controls", `<table class="ctl-table"><tbody>
-      <tr><td>${k("W")}${k("A")}${k("S")}${k("D")}</td><td>Move (or click the ground to walk there; hold ${k("Shift")} to hurry)</td></tr>
-      <tr><td>${k("E")}</td><td>Interact: talk, enter a door, pick forage, fell a tree (hold to keep chopping), plant, use a station</td></tr>
-      <tr><td>👀 ${k("X")}</td><td>Nothing in hand: just look around (press a slot's key again, or X, to put a tool away). Hold the tape measure or framing square to find things to measure.</td></tr>
+      <tr><td>${k(KL("up"))}${k(KL("left"))}${k(KL("down"))}${k(KL("right"))}</td><td>Move (or click the ground to walk there; hold ${k(KL("sprint"))} to hurry)</td></tr>
+      <tr><td>${k(KL("interact"))}</td><td>Interact: talk, enter a door, pick forage, fell a tree (hold to keep chopping), plant, use a station</td></tr>
+      <tr><td>👀 ${k(KL("hands"))}</td><td>Nothing in hand: just look around (press a slot's key again, or ${KL("hands")}, to put a tool away). Hold the tape measure or framing square to find things to measure.</td></tr>
       <tr><td>${k("1")}–${k("0")} ${k("-")} ${k("=")}</td><td>Pick a hotbar slot (the bar under the map)</td></tr>
-      <tr><td>${k("←")}${k("→")} ${k("Q")} wheel</td><td>Cycle the selected hotbar slot</td></tr>
-      <tr><td>${k("F")}</td><td>Eat the selected food (or a snack from your pack)</td></tr>
-      <tr><td>${k("I")} ${k("Tab")}</td><td>Open the backpack: arrows move the cursor, ${k("Enter")} picks up and swaps items</td></tr>
+      <tr><td>${k("←")}${k("→")} ${k(KL("cycle"))} wheel</td><td>Cycle the selected hotbar slot</td></tr>
+      <tr><td>${k(KL("eat"))}</td><td>Eat the selected food (or a snack from your pack)</td></tr>
+      <tr><td>${k(KL("backpack"))} ${k("Tab")}</td><td>Open the backpack: arrows move the cursor, ${k("Enter")} picks up and swaps items</td></tr>
       <tr><td>${k("Esc")}</td><td>Close any window</td></tr>
       <tr><td>${k("Enter")} ${k("Space")}</td><td>Clear a message (like the morning bulletin) or press a window's main button</td></tr>
       <tr><td>${k("↑")}${k("↓")}${k("←")}${k("→")}</td><td>In menus: move between buttons and options, ${k("Enter")} chooses</td></tr>
       <tr><td>${k("Esc")}</td><td>Pause the game (press again to resume)</td></tr>
-      <tr><td>${k("P")}</td><td>Open your phone (texts from neighbours about what to do next)</td></tr>
-      <tr><td>${k("G")}</td><td>Show or hide the goal arrow that points to your next objective</td></tr>
-      <tr><td>${k("H")} ${k("M")}</td><td>This help · mute or unmute sound</td></tr>
+      <tr><td>${k(KL("phone"))}</td><td>Open your phone (texts from neighbours about what to do next)</td></tr>
+      <tr><td>${k(KL("guide"))}</td><td>Show or hide the goal arrow that points to your next objective</td></tr>
+      <tr><td>${k(KL("help"))} ${k(KL("mute"))}</td><td>This help · mute or unmute sound</td></tr>
     </tbody></table>
-    <p class="item-meta" style="margin-top:8px">Young trees can be dug up again: click one while holding your felling axe. Full-grown trees take several chops: face one and hold E to keep swinging.</p>
+    <p class="item-meta" style="margin-top:8px">Young trees can be dug up again: click one while holding your felling axe. Full-grown trees take several chops: face one and hold ${KL("interact")} to keep swinging.</p>
+    <p class="item-meta">Change these keys in ⚙ Settings (Esc, then the ⚙ button).</p>
     <div class="dialog-actions"><button class="btn-wood btn-sm" data-act="unstuck">I'm stuck! Take me back to the workshop</button></div>`);
   }
 
@@ -2946,8 +2952,8 @@ ACM.Game = (function () {
           else if (k === "ArrowUp") { e.preventDefault(); invMove(0, -1); }
           else if (k === "ArrowDown") { e.preventDefault(); invMove(0, 1); }
           else if (k === "Enter") { e.preventDefault(); invClickSlot(invCur); }
-          else if (k.toLowerCase() === "e") { e.preventDefault(); equipOrUse(invCur); }
-          else if (k === "Tab" || k.toLowerCase() === "i") { e.preventDefault(); closeModal(); }
+          else if (KS.is("interact", e)) { e.preventDefault(); equipOrUse(invCur); }
+          else if (k === "Tab" || KS.is("backpack", e)) { e.preventDefault(); closeModal(); }
           return;
         }
         if (k === " ") { modalSpace(e); return; }
@@ -2968,21 +2974,24 @@ ACM.Game = (function () {
           const cur = btns.indexOf(document.activeElement);
           const next = k === "ArrowDown" || k === "ArrowRight" ? (cur + 1) % btns.length : (cur - 1 + btns.length) % btns.length;
           btns[cur < 0 ? 0 : next].focus();
-        } else if (k.toLowerCase() === "h" && !document.getElementById("fx-canvas")) { openControls(); }
+        } else if (KS.is("help", e) && !document.getElementById("fx-canvas") && !(ACM.Settings && ACM.Settings.isCapturing())) { openControls(); }
         return;
       }
       if (e.repeat) return;
       const lk = k.toLowerCase();
       const idx = SLOT_KEYS.indexOf(lk);
+      const act = KS.actionFor(lk);   // rebindable keys (settings.js) win over the arrow keys' hotbar cycling
       if (idx >= 0) selectSlot(idx, true);
-      else if (lk === "x") emptyHands();
+      else if (act === "hands") emptyHands();
+      else if (act === "eat") useSelected();
+      else if (act === "backpack") { e.preventDefault(); openInventoryModal("items"); }
+      else if (act === "help") openControls();
+      else if (act === "guide") { state.guide = state.guide === false; toast(state.guide === false ? `Goal guide off (press ${KS.keyLabel("guide")} to turn it on)` : "Goal guide on", "good"); }
+      else if (act === "mute") { ACM.Audio.init(); ACM.Audio.setMuted(!ACM.Audio.isMuted()); updateHUD(); }
+      else if (act) { /* movement, interact, sprint, cycle, phone: handled in world.js / guide.js */ }
       else if (k === "ArrowLeft") { e.preventDefault(); selectSlot(state.sel - 1); }
       else if (k === "ArrowRight") { e.preventDefault(); selectSlot(state.sel + 1); }
-      else if (lk === "f") useSelected();
-      else if (lk === "i" || k === "Tab") { e.preventDefault(); openInventoryModal("items"); }
-      else if (lk === "h") openControls();
-      else if (lk === "g") { state.guide = state.guide === false; toast(state.guide === false ? "Goal guide off (press G to turn it on)" : "Goal guide on", "good"); }
-      else if (lk === "m") { ACM.Audio.init(); ACM.Audio.setMuted(!ACM.Audio.isMuted()); updateHUD(); }
+      else if (k === "Tab") { e.preventDefault(); openInventoryModal("items"); }
     });
 
     document.getElementById("modal-body").addEventListener("click", (e) => {
@@ -3068,11 +3077,12 @@ ACM.Game = (function () {
         if (st) {
           setText(hintEl, st.prompt);
           interactBtn.disabled = false;
-          setText(interactBtn, st.id === "exit" ? "Leave [E]" : String(st.id).indexOf("forage:") === 0 || String(st.id).indexOf("treasure:") === 0 ? "Pick [E]" : st.measure ? "Measure [E]" : st.npc ? `Talk to ${st.shortLabel} [E]` : `Open ${st.shortLabel} [E]`);
+          const ek = `[${KL("interact")}]`;
+          setText(interactBtn, st.id === "exit" ? `Leave ${ek}` : String(st.id).indexOf("forage:") === 0 || String(st.id).indexOf("treasure:") === 0 ? `Pick ${ek}` : st.measure ? `Measure ${ek}` : st.npc ? `Talk to ${st.shortLabel} ${ek}` : `Open ${st.shortLabel} ${ek}`);
         } else {
           setText(hintEl, selectedSaplingId()
-            ? "Planting mode: click an open grass tile within reach (or face one and press E). Q or ← → changes slot."
-            : "WASD to move · click to travel · E interact · 1–0 hotbar · F eat · I backpack · H help");
+            ? `Planting mode: click an open grass tile within reach (or face one and press ${KL("interact")}). ${KL("cycle")} or ← → changes slot.`
+            : `${["up", "left", "down", "right"].map(KL).join("")} to move · click to travel · ${KL("interact")} interact · 1–0 hotbar · ${KL("eat")} eat · ${KL("backpack")} backpack · ${KL("help")} help`);
           interactBtn.disabled = true;
           setText(interactBtn, "Walk to a Building");
         }

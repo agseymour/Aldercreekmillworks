@@ -1476,22 +1476,34 @@ ACM.ArtWorld = (function () {
     }
   }
 
+  /* one smoke puff of radius r, drawn pixel by pixel once and cached (it used to be redrawn as ~100 single-pixel
+     rectangles per puff per frame, several hundred per chimney) */
+  const puffCache = {};
+  function puffSprite(r) {
+    if (puffCache[r]) return puffCache[r];
+    const cv = mk(r * 2 + 1, r * 2 + 1), x = cv.getContext("2d");
+    for (let dy = -r; dy <= r; dy++) {
+      const half = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)));
+      for (let dx = -half; dx <= half; dx++) {
+        const lit = dx + dy < -r * 0.5, shd = dx + dy > r * 0.6;
+        x.fillStyle = lit ? "rgb(250,250,252)" : shd ? "rgb(176,178,192)" : "rgb(226,226,232)";
+        x.fillRect(r + dx, r + dy, 1, 1);
+      }
+    }
+    return (puffCache[r] = cv);
+  }
   function drawSmoke(c, px, py, tick, seed) {
     // round pixel puffs, lit on the upper left, growing and fading as they rise
+    const a0 = c.globalAlpha;
     for (let i = 0; i < 6; i++) {
       const ph = ((tick + i * 20 + seed * 17) % 120) / 120;
       const cx = Math.round(px + Math.sin(ph * 6 + seed) * 4 + ph * 14), cy = Math.round(py - ph * 48);
       const r = Math.round(2 + ph * 5), a = 0.6 * (1 - ph) * (ph < 0.08 ? ph / 0.08 : 1);
       if (a < 0.03) continue;
-      for (let dy = -r; dy <= r; dy++) {
-        const half = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)));
-        for (let dx = -half; dx <= half; dx++) {
-          const lit = dx + dy < -r * 0.5, shd = dx + dy > r * 0.6;
-          c.fillStyle = lit ? "rgba(250,250,252," + a.toFixed(2) + ")" : shd ? "rgba(176,178,192," + a.toFixed(2) + ")" : "rgba(226,226,232," + a.toFixed(2) + ")";
-          c.fillRect(cx + dx, cy + dy, 1, 1);
-        }
-      }
+      c.globalAlpha = a0 * a;
+      c.drawImage(puffSprite(r), cx - r, cy - r);
     }
+    c.globalAlpha = a0;
   }
 
 
@@ -1570,27 +1582,27 @@ ACM.ArtWorld = (function () {
     }
   }
 
-  function drawOverlay(ctx, state, particles, birds, player, stations, VIEW_W, VIEW_H, plantInfo, cam, chaser, goal) {
+  function drawOverlay(ctx, state, particles, birds, player, stations, VIEW_W, VIEW_H, plantInfo, cam, chaser, goal, gfx) {
     cam = cam || { x: 0, y: 0, wz: 1 };
     const wrap = (v, m) => ((v % m) + m) % m;
-    particles.forEach((q) => {
-      // weather lives in the world: it scrolls with the ground instead of sticking to the screen
-      const p = { kind: q.kind, x: wrap(q.x - cam.x, VIEW_W), y: wrap(q.y - cam.y, VIEW_H) };
-      if (p.kind === "rain") {
-        ctx.strokeStyle = "rgba(186, 230, 253, 0.65)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - 4, p.y + 12);
-        ctx.stroke();
-      } else if (p.kind === "snow") {
-        ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-        ctx.fillRect(p.x, p.y, 4, 4);
-      } else if (p.kind === "leaf") {
-        ctx.fillStyle = state.season === "Autumn" ? "#ea580c" : "#fbcfe8";
-        ctx.fillRect(p.x, p.y, 6, 4);
-      }
-    });
+    // weather lives in the world: it scrolls with the ground instead of sticking to the screen.
+    // All the drops go in one path and one stroke (a stroke per drop was dozens of GPU draws a frame);
+    // Lite rain is plain straight streaks (rectangles, no anti-aliased lines at all).
+    const kind = particles.length ? particles[0].kind : "none";
+    if (kind === "rain" && gfx === "lite") {
+      ctx.fillStyle = "rgba(200, 236, 255, 0.6)";
+      particles.forEach((q) => ctx.fillRect(Math.round(wrap(q.x - cam.x, VIEW_W)), Math.round(wrap(q.y - cam.y, VIEW_H)), 2, 12));
+    } else if (kind === "rain") {
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      particles.forEach((q) => { const x = wrap(q.x - cam.x, VIEW_W), y = wrap(q.y - cam.y, VIEW_H); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 12); });
+      ctx.stroke();
+    } else if (kind === "snow" || kind === "leaf") {
+      ctx.fillStyle = kind === "snow" ? "rgba(255, 255, 255, 0.9)" : state.season === "Autumn" ? "#ea580c" : "#fbcfe8";
+      const w = kind === "snow" ? 4 : 6;
+      particles.forEach((q) => ctx.fillRect(Math.round(wrap(q.x - cam.x, VIEW_W)), Math.round(wrap(q.y - cam.y, VIEW_H)), w, 4));
+    }
     const tm = state.timeMin == null ? 480 : state.timeMin;
     if (tm >= 360 && tm < 1170 && state.weather !== "Rain" && state.weather !== "Snow" && ACM.ArtCritters) {
       birds.forEach((b) => {
@@ -1700,9 +1712,21 @@ ACM.ArtWorld = (function () {
 
   let lightCanvas = null;
   // lights: [{x,y,r,k,warm}] in world px. panes: [{x,y,w,h}] window glass that glows after dusk.
-  function drawLighting(ctx, state, camX, camY, vw, vh, lights, panes) {
+  function drawLighting(ctx, state, camX, camY, vw, vh, lights, panes, gfx) {
     const sky = skyAt(state.timeMin, state.weather);
     if (sky.a < 0.015) return sky;
+    if (gfx === "off") {
+      // No Effects: a flat tint for the hour (a little lighter, as there are no light pools to see by) and lit windows
+      ctx.fillStyle = "rgba(" + sky.r + "," + sky.g + "," + sky.b + "," + Math.min(0.58, sky.a * 0.85).toFixed(3) + ")";
+      ctx.fillRect(0, 0, vw, vh);
+      const dark = Math.max(0, Math.min(1, (sky.a - 0.12) / 0.5));
+      if (dark > 0.05) panes.forEach((p) => {
+        const x = p.x - camX, y = p.y - camY;
+        if (x < -40 || y < -40 || x > vw + 40 || y > vh + 40) return;
+        ctx.fillStyle = "rgba(255,214,130," + Math.min(0.95, dark * 1.5).toFixed(2) + ")"; ctx.fillRect(x, y, p.w, p.h);
+      });
+      return sky;
+    }
     // (re)made whenever the view changes size: the view widens with the window, and a layer kept at the old
     // size left a hard edge where the dusk/dawn/rain tint stopped
     const lw = Math.ceil(vw), lh = Math.ceil(vh);
@@ -1728,11 +1752,11 @@ ACM.ArtWorld = (function () {
     o.globalCompositeOperation = "source-over";
     ctx.drawImage(lightCanvas, 0, 0);
 
-    // warm glow where light sources are, and lit windows
+    // warm glow where light sources are (Full only: a second gradient per light), and lit windows
     if (dark > 0.05) {
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      lights.forEach((l) => {
+      if (gfx !== "lite") lights.forEach((l) => {
         if (!l.warm) return;
         const x = l.x - camX, y = l.y - camY;
         if (x < -l.r || y < -l.r || x > vw + l.r || y > vh + l.r) return;

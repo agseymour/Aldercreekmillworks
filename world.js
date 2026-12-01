@@ -49,6 +49,9 @@ ACM.World = (function () {
   };
 
   const camera = { x: 0, y: 0 };
+  // bound keys (see settings.js); keys[] holds e.key lower-cased
+  const KB = (id) => (ACM.Settings ? ACM.Settings.key(id) : ({ up: "w", down: "s", left: "a", right: "d", sprint: "shift", interact: "e", cycle: "q" })[id]);
+  const GFX = () => (ACM.Settings ? ACM.Settings.gfx() : "full");
   const keys = {};
   const dpad = { up: false, down: false, left: false, right: false };
   const hover = { tx: -1, ty: -1, active: false };
@@ -397,7 +400,7 @@ ACM.World = (function () {
   const CHOP_MS = 800;
   let nextHeldChop = 0;
   function holdToChop(state) {
-    const held = keys.e || keys.KeyE || keys.enter || keys[" "];
+    const held = keys[KB("interact")] || keys.enter || keys[" "];
     if (!held || scene || activeStation) return;
     const now = performance.now();
     if (now < nextHeldChop) return;
@@ -704,8 +707,12 @@ ACM.World = (function () {
     kind: "leaf"
   }));
 
+  // how many of the critters are out: all on Full, half on Lite, none on No Effects
+  const liveRabbits = () => { const g = GFX(); return g === "off" ? [] : g === "lite" ? rabbits.slice(0, 3) : rabbits; };
+  const liveBirds = () => { const g = GFX(); return g === "off" ? [] : g === "lite" ? birds.slice(0, 10) : birds; };
+
   function updateAmbient(state) {
-    rabbits.forEach((r) => {
+    liveRabbits().forEach((r) => {
       const dp = Math.hypot(player.x - r.x, player.y - r.y);
       if (r.hopZ <= 0 && r.hopV <= 0) {
         if (dp < 90) {
@@ -731,7 +738,7 @@ ACM.World = (function () {
       }
     });
 
-    birds.forEach((b) => {
+    liveBirds().forEach((b) => {
       if (b.state === "perch") {
         if (b.hop > 0) b.hop--; else if (Math.random() < 0.012) b.hop = 8;
         if (--b.timer <= 0) { b.state = "fly"; b.wi = (b.wi + 1) % b.route.length; }
@@ -748,7 +755,7 @@ ACM.World = (function () {
 
     const weather = state.weather || "Sunny";
     const season = state.season || "Spring";
-    particles.forEach((p) => {
+    if (GFX() !== "off") particles.forEach((p) => {
       if (weather === "Rain") { p.kind = "rain"; p.y += p.speedY * 2.4; p.x += p.speedX * 1.8; }
       else if (weather === "Snow" || season === "Winter") { p.kind = "snow"; p.y += p.speedY * 0.65; p.x += Math.sin(tick * 0.03 + p.y * 0.05) * 0.7; }
       else if (season === "Autumn" || weather === "Breezy") { p.kind = "leaf"; p.y += p.speedY * 0.55; p.x += p.speedX * 1.6; }
@@ -873,7 +880,7 @@ ACM.World = (function () {
         hover.active = false;
 
         if (e.repeat) return;
-        if (k === "e" || code === "KeyE" || k === "enter" || k === " ") {
+        if (k === KB("interact") || k === "enter" || k === " ") {
           nextHeldChop = performance.now() + CHOP_MS;
           const ftS = frontTile(), sec = secretAt(ftS.tx, ftS.ty);
           const npcThere = activeStation && activeStation.npc && Math.floor(activeStation.sx / T) === ftS.tx && Math.floor((activeStation.sy + 30) / T) === ftS.ty;
@@ -886,7 +893,7 @@ ACM.World = (function () {
             const ft = frontTile();
             doTileAction(ft.tx, ft.ty);
           }
-        } else if (k === "q" && handlers.onCycleSapling) {
+        } else if (k === KB("cycle") && handlers.onCycleSapling) {
           handlers.onCycleSapling();
         }
       },
@@ -1076,11 +1083,11 @@ ACM.World = (function () {
     unstickIfNeeded();
 
     let dx = 0, dy = 0;
-    if (keys["w"] || keys["KeyW"] || dpad.up) dy -= 1;
-    if (keys["s"] || keys["KeyS"] || dpad.down) dy += 1;
-    if (keys["a"] || keys["KeyA"] || dpad.left) dx -= 1;
-    if (keys["d"] || keys["KeyD"] || dpad.right) dx += 1;
-    const sprint = keys["shift"] || keys["Shift"];
+    if (keys[KB("up")] || dpad.up) dy -= 1;
+    if (keys[KB("down")] || dpad.down) dy += 1;
+    if (keys[KB("left")] || dpad.left) dx -= 1;
+    if (keys[KB("right")] || dpad.right) dx += 1;
+    const sprint = keys[KB("sprint")];
     const tired = state.energy <= 15;
     const spd = player.speed * (sprint && !tired ? 1.55 : 1) * (tired ? 0.8 : 1) * (state.speedMult || 1);
 
@@ -1234,6 +1241,7 @@ ACM.World = (function () {
      colours scale up and keep their contrast), then warmed, with brighter pools under the lamps. */
   function drawWorkshopLight(ctx, state) {
     if (wsLight < 0.01) return;
+    const gfx = GFX();
     const z = ACM.Workshop ? ACM.Workshop.zones(state) : { west: true, east: true };
     const x0 = ((z.west ? 4 : 10) + 1) * T, x1 = (z.east ? 27 : 21) * T, y0 = 4 * T, y1 = 17 * T;
     let sx = Math.round((x0 - camera.x) * WZ), sy = Math.round((y0 - camera.y) * WZ), sw = Math.round((x1 - x0) * WZ), sh = Math.round((y1 - y0) * WZ);
@@ -1246,11 +1254,18 @@ ACM.World = (function () {
     // brighten what's there (the outdoor grade and the rain tint darkened it). Colour-dodge with a flat grey g
     // scales every colour by 1 / (1 - g): the same lift as adding the frame onto itself, without copying the
     // canvas onto itself every frame (a read-back that stalls Chromebook GPUs).
-    const lift = 0.22 * wsLight, g = Math.round(255 * (lift / (1 + lift)));
-    ctx.globalCompositeOperation = "color-dodge"; ctx.fillStyle = `rgb(${g},${g},${g})`; ctx.fillRect(sx, sy, sw, sh);
-    // warm it like lamplight
-    ctx.globalCompositeOperation = "soft-light";
-    ctx.fillStyle = `rgba(255,170,90,${(0.38 * wsLight).toFixed(3)})`; ctx.fillRect(sx, sy, sw, sh);
+    if (gfx !== "full") {
+      // Lite / No Effects: one plain additive warm wash instead of the dodge + soft-light blend passes
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = `rgba(60,38,16,${(0.3 * wsLight).toFixed(3)})`; ctx.fillRect(sx, sy, sw, sh);
+      if (gfx === "off") { ctx.restore(); return; }
+    } else {
+      const lift = 0.22 * wsLight, g = Math.round(255 * (lift / (1 + lift)));
+      ctx.globalCompositeOperation = "color-dodge"; ctx.fillStyle = `rgb(${g},${g},${g})`; ctx.fillRect(sx, sy, sw, sh);
+      // warm it like lamplight
+      ctx.globalCompositeOperation = "soft-light";
+      ctx.fillStyle = `rgba(255,170,90,${(0.38 * wsLight).toFixed(3)})`; ctx.fillRect(sx, sy, sw, sh);
+    }
     // brighter pools under each lamp
     workshopLamps(z).forEach((l) => {
       const lx = (l.x - camera.x) * WZ, ly = (l.y + 14 - camera.y) * WZ, r = 150 * WZ;
@@ -1344,7 +1359,7 @@ ACM.World = (function () {
     }
     return null;
   }
-  const edgeLight = (ctx, cv, x, y) => { if (atm && ACM.Atmos) ACM.Atmos.rim(ctx, cv, x, y, atm); };
+  const edgeLight = (ctx, cv, x, y) => { if (atm && ACM.Atmos && GFX() === "full") ACM.Atmos.rim(ctx, cv, x, y, atm); };
 
   /* the morning after the voyage: clothes darker, damp with sea water */
   const wetCache = {};
@@ -1400,7 +1415,7 @@ ACM.World = (function () {
         const n = e.n;
         const fr = n.walking ? n.frame || 1 : 0;
         ACM.ArtSprites.drawCharacter(ctx, n.px, n.py - 18, n.def.appearance, 1.3, fr, n.face, npcGear(n, state));
-        if (outdoorWinter(state)) drawBreath(ctx, n.px + (n.face === "left" ? -4 : n.face === "right" ? 4 : 0), n.py - 32, n.face, NPC_DEFS.indexOf(n.def) + 1);
+        if (outdoorWinter(state) && GFX() !== "off") drawBreath(ctx, n.px + (n.face === "left" ? -4 : n.face === "right" ? 4 : 0), n.py - 32, n.face, NPC_DEFS.indexOf(n.def) + 1);
         const b = !n.goingHome && handlers.npcBubble && handlers.npcBubble(n.id);
         if (b) AW.drawNpcBubble(ctx, n.px, n.py - 52, tick, b);
         // evening chatter in the square: neighbours take turns talking (little puffs beside their heads)
@@ -1423,7 +1438,7 @@ ACM.World = (function () {
         if (held && player.facing === "up") ctx.drawImage(held, Math.round(player.x + 4), Math.round(player.y - 32), 20, 20);
         const wet = state.saltwater != null && state.saltwater === state.dayCount;
         ACM.ArtSprites.drawCharacter(ctx, player.x, player.y - 19, wet ? wetLook(state.appearance) : state.appearance, 1.3, player.frame, player.facing, gear);
-        if (outdoorWinter(state)) drawBreath(ctx, player.x + (player.facing === "left" ? -4 : player.facing === "right" ? 4 : 0), player.y - 33, player.facing, 0);
+        if (outdoorWinter(state) && GFX() !== "off") drawBreath(ctx, player.x + (player.facing === "left" ? -4 : player.facing === "right" ? 4 : 0), player.y - 33, player.facing, 0);
         if (wet) {
           // the odd drop of sea water falling from the hem
           for (let k = 0; k < 2; k++) {
@@ -1542,7 +1557,7 @@ ACM.World = (function () {
       ctx.fillRect(0, 0, def.w * T, def.h * T);
     }
     ctx.globalCompositeOperation = "lighter";
-    def.objs.filter((o) => o.t === "lamp").forEach((o) => {
+    if (GFX() !== "off") def.objs.filter((o) => o.t === "lamp").forEach((o) => {
       const g = ctx.createRadialGradient(o.x * T + 16, o.y * T + 14, 4, o.x * T + 16, o.y * T + 14, 110);
       g.addColorStop(0, "rgba(255,200,110," + (night ? 0.38 : 0.2) + ")"); g.addColorStop(1, "rgba(255,200,110,0)");
       ctx.fillStyle = g; ctx.fillRect(o.x * T - 100, o.y * T - 100, 230, 230);
@@ -1561,7 +1576,8 @@ ACM.World = (function () {
   function render(ctx, state) {
     if (scene) { atm = null; renderScene(ctx, state); return; }
     const season = state.season || "Spring";
-    const AT = ACM.Atmos;
+    const gfx = GFX();
+    const AT = gfx === "off" ? null : ACM.Atmos;                                     // No Effects: no grade, shadows, glow or motes
     atm = AT ? AT.at(state) : null;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, VIEW_W, VIEW_H);
@@ -1575,7 +1591,7 @@ ACM.World = (function () {
     { const wk = AW.getWorkshop(season, ACM.Workshop ? ACM.Workshop.zones(curState) : { west: true, east: true }); ctx.drawImage(wk.cv, wk.x, wk.y); }
     if (ACM.Daily && ACM.Daily.drawFloor) ACM.Daily.drawFloor(ctx, state, tick);   // sawdust on the shop floor
     drawPrints(ctx);                                                                  // footprints in sand and snow
-    AW.drawWaterShimmer(ctx, camera.x, camera.y, tick, VW, VH);
+    if (gfx !== "off") AW.drawWaterShimmer(ctx, camera.x, camera.y, tick, VW, VH);
     if (atm) AT.water(ctx, camera, VW, VH, atm, tick);
 
     // walk destination marker
@@ -1634,7 +1650,9 @@ ACM.World = (function () {
     M.machines.forEach((m) => {
       if ((state.ownedTools || []).includes(m.tool)) list.push({ k: "mach", by: (m.y + m.h) * T, m });
     });
-    rabbits.forEach((r) => list.push({ k: "rabbit", by: r.y, r }));
+    liveRabbits().forEach((r) => {
+      if (r.x > vx0 - 40 && r.x < vx1 + 40 && r.y > vy0 - 40 && r.y < vy1 + 40) list.push({ k: "rabbit", by: r.y, r });
+    });
     if (ACM.Daily && ACM.Daily.entities) ACM.Daily.entities(state, list, tick);   // drying stack, broom, dust haze, tag-outs
     workshopLamps(ACM.Workshop ? ACM.Workshop.zones(state) : null).forEach((l) => { if (l.x > vx0 - 40 && l.x < vx1 + 40 && l.y > vy0 - 40 && l.y < vy1 + 60) list.push({ k: "custom", by: 1e6 - 1, draw: (c) => drawHangingLamp(c, l.x, l.y) }); });
     { // one ghost at a time: her evening spot by the gate, or a passing sighting (never both at the house)
@@ -1659,18 +1677,18 @@ ACM.World = (function () {
       const items = [];
       for (let i = 0; i < list.length; i++) { const it = spriteOf(list[i], state, season); if (it) items.push(it); }
       AT.castShadows(ctx, items, camera, VW, VH, atm);
-      AT.reflections(ctx, items, camera, VW, VH, atm);
+      if (gfx === "full") AT.reflections(ctx, items, camera, VW, VH, atm);
     }
     for (let i = 0; i < list.length; i++) drawEntity(ctx, list[i], state, season);
     repairSparkles(ctx, M.props.filter((p) => p.fix && p.tx * T + 48 > vx0 && p.tx * T - 16 < vx1 && p.ty * T + 32 > vy0 && p.ty * T - 48 < vy1)
       .map((p) => ({ fix: p.fix, x: p.tx * T - 6, y: p.ty * T - 30, w: 44, h: 50 })));
 
     // chimney smoke
-    M.buildings.forEach((b, i) => {
+    if (gfx !== "off") M.buildings.forEach((b, i) => {
       const cp = AB.chimneyPoint(b, 0);
       if (cp && cp.x > vx0 - 40 && cp.x < vx1 + 40 && cp.y > vy0 - 80 && cp.y < vy1 + 40) AW.drawSmoke(ctx, cp.x, cp.y, tick, i);
     });
-    if ((state.homeStage || 0) >= 4) {
+    if ((state.homeStage || 0) >= 4 && gfx !== "off") {
       const cp = AB.chimneyPoint(M.home, state.homeStage);
       if (cp) AW.drawSmoke(ctx, cp.x, cp.y, tick, 9);
     }
@@ -1685,11 +1703,11 @@ ACM.World = (function () {
       ctx.fillStyle = "#e8b84a"; ctx.fillRect(bx, by, Math.round(28 * f), 5);
     });
     bursts.forEach((b) => { ctx.fillStyle = b.col; ctx.fillRect(Math.round(b.x), Math.round(b.y), b.s, b.s); });
-    drawPuffs(ctx);                                                                   // dust puffs and rain splashes at footfalls
-    if (atm) AT.sky(ctx, camera, VW, VH, atm, tick);
+    if (gfx !== "off") drawPuffs(ctx);                                               // dust puffs and rain splashes at footfalls
+    if (atm && gfx === "full") AT.sky(ctx, camera, VW, VH, atm, tick);               // cloud shadows and fog banks
     if (activeStation) AW.drawStationMarker(ctx, activeStation, tick);
     ctx.restore();
-    if (atm) AT.grade(ctx, VIEW_W, VIEW_H, atm, tick);
+    if (atm) AT.grade(ctx, VIEW_W, VIEW_H, atm, tick, gfx === "lite");
 
     // day / night lighting (screen space)
     const sky = AW.skyAt(state.timeMin, state.weather);
@@ -1722,7 +1740,7 @@ ACM.World = (function () {
       if (atm) { ctx.save(); ctx.scale(WZ, WZ); ctx.translate(-camera.x, -camera.y); AT.glow(ctx, panes, camera, atm); ctx.restore(); }
       if (sky.a > 0.015) {
         ctx.save(); ctx.scale(WZ, WZ);
-        AW.drawLighting(ctx, state, camera.x, camera.y, VW, VH, lights, panes);
+        AW.drawLighting(ctx, state, camera.x, camera.y, VW, VH, lights, panes, gfx);
         ctx.restore();
         // the patio bulbs and lanterns shine through the dark (drawn again on top, glow only)
         const f = festive(state), P = PLAZA_FX;
@@ -1734,9 +1752,9 @@ ACM.World = (function () {
       }
     }
     drawWorkshopLight(ctx, state);
-    if (atm) AT.motes(ctx, VIEW_W, VIEW_H, { x: camera.x * WZ, y: camera.y * WZ }, atm, tick);
+    if (atm) AT.motes(ctx, VIEW_W, VIEW_H, { x: camera.x * WZ, y: camera.y * WZ }, atm, tick, gfx === "lite" ? 0.5 : 1);
 
-    AW.drawOverlay(ctx, state, particles, birds, player, M.stations, VIEW_W, VIEW_H, plantLabel, { x: camera.x * WZ, y: camera.y * WZ, wz: WZ }, chaser, resolveGoal());
+    AW.drawOverlay(ctx, state, gfx === "off" ? [] : gfx === "lite" ? particles.slice(0, 26) : particles, liveBirds(), player, M.stations, VIEW_W, VIEW_H, plantLabel, { x: camera.x * WZ, y: camera.y * WZ, wz: WZ }, chaser, resolveGoal(), gfx);
     if (fade > 0) { ctx.fillStyle = "rgba(0,0,0," + fade + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
   }
 

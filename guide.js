@@ -228,7 +228,7 @@ ACM.Guide = (function () {
     document.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target; if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
-      if ((e.key === "p" || e.key === "P") && S() && S().tut) { e.preventDefault(); if (modalOpen()) G().closeModal(); else openPhone(); }
+      if ((ACM.Settings ? ACM.Settings.is("phone", e) : e.key.toLowerCase() === "p") && S() && S().tut) { e.preventDefault(); if (modalOpen()) G().closeModal(); else openPhone(); }
     });
     setInterval(() => {
       const s = S(); if (!s || !s.tut || !G().mission) return;
