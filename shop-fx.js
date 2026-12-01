@@ -52,6 +52,7 @@ ACM.ShopFX = (function () {
   /* 0 -> 1 and start again: stock fed through a machine one way only (it never backs out through the cutter).
      While working it runs `passes` full passes over the few seconds; when just looking, one pass every `period` s. */
   const feed = (t, period, prog, passes) => (prog != null ? (prog * passes) % 1 : (t % period) / period);
+  let mitreAng = 0, mitreLast = 0;                    // the mitre saw blade's angle, so it can spin down and stop
   const swing = (t, period, prog, cycles) => (1 - Math.cos((prog != null ? prog * cycles : t / period) * Math.PI * 2)) / 2;
 
   /* ---------------------------------------------------------------- scenes: (c, t, working) */
@@ -69,13 +70,22 @@ ACM.ShopFX = (function () {
     mitre_saw(c, t, w, p) {
       backdrop(c);
       R(c, STEELDD, 30, 86, 140, 10); R(c, STEEL, 30, 80, 140, 7); R(c, "#dfe6ec", 30, 80, 140, 1); R(c, STEELD, 30, 66, 140, 4);  // base, table, fence
-      const drop = w ? swing(t, 1.8, p, 2) * 14 : 0, cx = 100, cy = 54 + drop;
+      /* one cut: the spinning blade comes down through the board, the operator lets go of the trigger and waits
+         at the bottom while the blade spins down, then raises the head with the blade stopped */
+      const k = w ? (p != null ? Math.min(1, p) : (t % 3.2) / 3.2) : 0;
+      const ease = (u) => u * u * (3 - 2 * u);
+      const pos = k < 0.4 ? ease(k / 0.4) : k < 0.62 ? 1 : 1 - ease((k - 0.62) / 0.38);
+      const spin = !w ? 1 : k < 0.42 ? 1 : k < 0.6 ? 1 - (k - 0.42) / 0.18 : 0;     // full speed, coasting down, stopped
+      const now = performance.now(), dt = mitreLast ? Math.min(0.1, (now - mitreLast) / 1000) : 0; mitreLast = now;
+      if (k < 0.02) mitreAng = mitreAng % (Math.PI * 2);
+      mitreAng += dt * 16 * spin;
+      const drop = pos * 14, cx = 100, cy = 54 + drop;
       R(c, STEELDD, 150, 30, 8, 52);                                              // post
       c.strokeStyle = STEELD; c.lineWidth = 6; c.beginPath(); c.moveTo(154, 34); c.lineTo(cx, cy); c.stroke();
-      blade(c, cx, cy, 20, t * 16, 20);
+      blade(c, cx, cy, 20, mitreAng, 20);
       c.fillStyle = "rgba(120,130,140,0.7)"; c.beginPath(); c.arc(cx, cy, 24, Math.PI, Math.PI * 2); c.fill();   // upper guard
       R(c, RED, cx + 14, cy - 30, 18, 8); R(c, "#e05a4a", cx + 14, cy - 30, 18, 2);   // handle
-      if (w) { board(c, 40, 74, 120, 6, [100, drop > 10 ? 6 : 0]); if (drop > 10) dust(c, t, 100, 78, 1, -0.3, 16); }
+      if (w) { const cut = k > 0.3; board(c, 40, 74, 120, 6, cut ? [100, 6] : null); if (drop > 10 && spin > 0.3) dust(c, t, 100, 78, 1, -0.3, 16); }   // once cut, the kerf stays
     },
     jointer(c, t, w, p) {
       backdrop(c);
