@@ -1289,7 +1289,7 @@ ACM.Game = (function () {
   const payNote = (p) => { const r = repeatInfo(p); return r.factor < 1 ? `$${payFor(p)} <span class="item-meta">(repeat order, ${Math.round(r.factor * 100)}% · full pay again in ${r.recover} day${r.recover === 1 ? "" : "s"})</span>` : `$${p.basePay}`; };
 
   function openTownBoard() {
-    const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
+    const tierOK = ACM.tierFor(state.stars);
     const mine = state.accepted.map(projectById).filter(Boolean);
     const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !(p.boat && state.boat) && !winterHold(p) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
     const card = (p, mineFlag) => {
@@ -1498,12 +1498,12 @@ ACM.Game = (function () {
      (clients without a face, like the Council, are passed on by a neighbour who knows them). */
   const askedBy = (p) => (ACM.REQUESTS && ACM.REQUESTS[p.id] ? ACM.REQUESTS[p.id].by : ((ACM.NPCS || []).find((n) => n.clientKey && p.client.indexOf(n.clientKey) >= 0) || {}).id);
   function npcJobs(npc) {
-    const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
+    const tierOK = ACM.tierFor(state.stars);
     return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && askedBy(p) === npc.id && p.tier <= tierOK && !(p.boat && state.boat) && !winterHold(p) && !state.accepted.includes(p.id) && !pendingProduct(p.id));
   }
   // jobs this neighbour will want once you reach the next tier (mentioned in passing)
   function npcUpcoming(npc) {
-    const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
+    const tierOK = ACM.tierFor(state.stars);
     return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && askedBy(p) === npc.id && p.tier === tierOK + 1 && !state.completedProjectIds.includes(p.id));
   }
   function whoHasWork() { return (ACM.NPCS || []).filter((n) => npcJobs(n).length); }
@@ -1694,7 +1694,7 @@ ACM.Game = (function () {
       if (missingTool) { const tn = (ACM.TOOLS.find((x) => x.id === missingTool) || {}).name || missingTool; next = `you will need a <strong>${escapeHtml(tn)}</strong> (Seymour's Hardware)`; }
       return { key: "job", html: `<strong>Working on:</strong> ${escapeHtml(j.title)} (${escapeHtml(j.client)}). Next: ${next}.`, npc: null, job: j, missingTool };
     }
-    const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
+    const tierOK = ACM.tierFor(state.stars);
     if (!state.boat && tierOK >= 3 && state.season !== "Winter" && !state.accepted.includes("boat_rowboat")) return { key: "boat", html: "Talk to <strong>Captain Doucet</strong>. He's hoping someone will build him a row boat for the river.", npc: "doucet" };
     const w = whoHasWork();
     if (w.length) return { key: "board", html: `Find new work: talk to <strong>${escapeHtml(w[0].name)}</strong>${w.length > 1 ? ` (or ${w.slice(1, 3).map((n) => escapeHtml(n.name)).join(", ")})` : ""}. Neighbours mention what they need when you chat.`, npc: w[0].id };
@@ -3147,7 +3147,7 @@ ACM.Game = (function () {
       if (!j) {
         const step0 = TUT.find((s) => !(state.tut.done || []).includes(s.id) && s.id !== "first_delivery");
         if (step0) { tutDone(step0.id); return "Marked tutorial step done: " + step0.id; }
-        const tierOK = Math.max(1, Math.floor(state.stars + 0.35));
+        const tierOK = ACM.tierFor(state.stars);
         const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !(p.boat && state.boat) && !winterHold(p) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
         if (open.length && acceptJob(open[0].id)) { j = getActiveProject(); out.push("Accepted " + j.title); }
       }

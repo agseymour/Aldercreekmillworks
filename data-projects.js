@@ -1,5 +1,10 @@
 window.ACM = window.ACM || {};
 
+/* The rating (stars) needed to take on each tier of work. Stars grow slowly (see repGain in main.js) so
+   5 stars comes near the end of the game, but the tiers open sooner: Tier 5 work, and its bigger pay, is
+   reachable a bit past halfway. */
+ACM.TIER_STARS = { 1: 0, 2: 1.5, 3: 2.2, 4: 2.9, 5: 3.6 };
+ACM.tierFor = (stars) => { let t = 1; for (let k = 2; k <= 5; k++) if (stars >= ACM.TIER_STARS[k] - 1e-9) t = k; return t; };
 ACM.HOME_STAGES = [
   {
     stage: 1,

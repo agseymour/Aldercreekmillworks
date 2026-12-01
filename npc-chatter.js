@@ -223,7 +223,7 @@ ACM.Chatter = (function () {
     }
     const nextBay = (ACM.WORKSHOP_ADDITIONS || []).find((a) => !(st.workshop || {})[a.id] && (!a.needs || (st.workshop || {})[a.needs]));
     if (nextBay && st.cash >= nextBay.cost && st.stars >= nextBay.stars) add("bay_" + nextBay.id, "workshop", 2, `You've got the cash and the reputation for the ${esc(nextBay.name)} now. More room, more machines!`);
-    const tier = Math.max(1, Math.floor(st.stars + 0.35)), nextAt = tier + 0.65;
+    const tier = ACM.tierFor(st.stars), nextAt = tier < 5 ? ACM.TIER_STARS[tier + 1] : 5;
     if (tier < 5 && nextAt - st.stars <= 0.3) add("tier_" + tier, "deliver", 2, `You're only ${(nextAt - st.stars).toFixed(2)} stars from Tier ${tier + 1} commissions. One more good job should do it.`);
 
     // close friends sometimes open with a warm word, and sign off in their own way

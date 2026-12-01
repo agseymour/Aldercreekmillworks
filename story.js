@@ -27,8 +27,8 @@ ACM.Story = (function () {
     if (n.friends) { const c = (ACM.NPCS || []).filter((x) => hearts(game, x.id) >= 3).length; out.push([`Five villagers at 3♥ (${c}/5)`, c >= n.friends]); }
     return out;
   }
-  // tier gating mirrors the board: floor(stars + 0.35) >= chapter tier
-  const tierOK = (game, ch) => Math.max(1, Math.floor(game.state.stars + 0.35)) >= ch.k;
+  // tier gating mirrors the board: the rating for chapter k is ACM.TIER_STARS[k] (data-projects.js)
+  const tierOK = (game, ch) => ACM.tierFor(game.state.stars) >= ch.k;
   function ready(game, ch) { return tierOK(game, ch) && checks(game, ch).every((c) => c[1]); }
 
   function objective(game) {
@@ -54,7 +54,7 @@ ACM.Story = (function () {
     const pend = (game.state.products || []).find((p) => p.pid === "heritage_" + ch.k);
     const accepted = S.accepted.includes("heritage_" + ch.k);
     const cl = checks(game, ch);
-    const tierLine = [`Rating tier ${ch.k} (★ ${(ch.k - 0.35).toFixed(2)}+)`, tierOK(game, ch)];
+    const tierLine = [`Rating tier ${ch.k} (★ ${ACM.TIER_STARS[ch.k].toFixed(2)}+)`, tierOK(game, ch)];
     const list = [tierLine].concat(cl).map((c) => `<li style="list-style:none;">${c[1] ? "✔" : "✘"} ${esc(c[0])}</li>`).join("");
     if ((ready(game, ch) || accepted) && ch.k >= 3) s.named = true;                // she introduces herself in chapter 3
     const intro = (ready(game, ch) || accepted) ? dialogue(ch.intro) : `<p style="margin-top:8px;">The iron gate creaks open an inch. Behind it, the burned house stands in the light. ${s.stage === 0 ? "A hum drifts from the kitchen and fades." : `You feel ${ghostName(game, true)} listening.`}</p><p class="item-meta" style="margin-top:8px;">${esc(ch.hint)}</p>`;
