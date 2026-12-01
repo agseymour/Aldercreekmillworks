@@ -321,9 +321,19 @@ ACM.Atmos = (function () {
   const fill = (ctx, op, c, w, h) => { if (!c || c[3] < 0.01) return; ctx.globalCompositeOperation = op; ctx.fillStyle = rgba(c); ctx.fillRect(0, 0, w, h); };
 
   let popOk = true, lastGrade = 0, gap = 16.7, popFrames = 0;
-  function grade(ctx, w, h, P, tick) {
+  function grade(ctx, w, h, P, tick, lite) {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (lite) {
+      // Lite graphics: just the ambient colour of the hour (one multiply pass). The self-copy "pop", the
+      // saturation, lighten/darken and soft-light passes, light shafts, haze and vignette are each a full-screen
+      // blend, and together they are what makes a weak GPU drop frames.
+      fill(ctx, "multiply", P.amb, w, h);
+      // grey days (rain, snow, night) get a plain veil instead of the saturation blend: cheapest pass there is
+      if (P.desat > 0.05) { ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "rgba(96,104,120," + Math.min(0.24, P.desat * 0.9).toFixed(3) + ")"; ctx.fillRect(0, 0, w, h); }
+      ctx.restore();
+      return;
+    }
     // contrast/saturation "pop" (the frame blended onto itself). That copy is costly on weak GPUs, and on a GPU
     // canvas the cost lands in the GPU flush, not in the drawImage call, so timing the call can't see it. Instead
     // watch the real time between frames: if the game can't hold about 45 fps for a few seconds, drop the pop.
@@ -361,9 +371,9 @@ ACM.Atmos = (function () {
   }
 
   /* floating motes: pollen, embers, fireflies. Anchored to the world so they don't slide with the camera. */
-  function motes(ctx, w, h, cam, P, tick) {
+  function motes(ctx, w, h, cam, P, tick, share) {
     const m = P.motes; if (!m || m[3] < 1) return;
-    const n = Math.round(m[3]), wrap = (v, k) => ((v % k) + k) % k;
+    const n = Math.round(m[3] * (share == null ? 1 : share)), wrap = (v, k) => ((v % k) + k) % k;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "lighter";
     for (let i = 0; i < n; i++) {
       const sx = (i * 7919) % 997 / 997, sy = (i * 104729) % 991 / 991, ph = i * 1.7;

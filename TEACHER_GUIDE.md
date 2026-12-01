@@ -35,3 +35,4 @@ The dashboard's **Daily care** column shows how many of the last 10 class days e
 - Run `supabase-secure.sql` once (see `SUPABASE_SETUP.md`) to lock down saves. Until the cloud is set up, the dashboard only sees saves made on the same device.
 - Safety questions marked unconfirmed in `SAFETY_ANSWER_KEY.md` are not graded until you confirm them.
 - Flags are prompts for a conversation, not grades.
+- **Slow Chromebooks:** press Esc, then **⚙️ Settings**. *Lite* graphics (the default on Chromebooks) keeps the look with simpler rain and fewer effects; *No Effects* turns off weather particles, shadows, smoke and colour effects for the smoothest play. The same window lets students rebind movement and action keys. Settings are saved per computer, not per student.

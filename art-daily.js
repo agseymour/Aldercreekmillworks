@@ -241,8 +241,26 @@ ACM.DailyArt = (function () {
     R(x + 2, y + 18, 12, 8, "#3d6f9e"); R(x + 2, y + 18, 12, 2, "#6a9ac8"); R(x + 6, y + 13, 3, 6, "#2a4e72");
     if (lvl >= 45) bubble(ctx, x + 16, y - 40, tick, "!");
   }
-  /* sawdust heaps on the workshop floor: more and bigger as the meter climbs, never on benches or machines */
+  /* sawdust heaps on the workshop floor: more and bigger as the meter climbs, never on benches or machines.
+     None of it moves, so it is drawn once into a layer and only redrawn when the level (rounded), the shop's bays
+     or its machines change; drawing it fresh was several hundred rectangles every frame. */
+  let dustLayer = null;
   function drawDust(ctx, state, lvl, tick) {
+    const T = 32, z = ACM.Workshop ? ACM.Workshop.zones(state) : { west: true, east: true };
+    const x0 = (z.west ? 4 : 10) + 1, x1 = (z.east ? 27 : 21) - 1, PAD = 40;
+    const fx = x0 * T - PAD, fy = 6 * T - PAD, fw = (x1 - x0 + 1) * T + PAD * 2, fh = 11 * T + PAD * 2;
+    const key = [Math.round(lvl), x0, x1, (ACM.Map.machines || []).filter((m) => (state.ownedTools || []).includes(m.tool)).map((m) => m.tool).join(",")].join("|");
+    if (!dustLayer || dustLayer.key !== key) {
+      const cv = dustLayer && dustLayer.cv.width === fw && dustLayer.cv.height === fh ? dustLayer.cv : document.createElement("canvas");
+      cv.width = fw; cv.height = fh;
+      const x = cv.getContext("2d"); x.imageSmoothingEnabled = false; x.clearRect(0, 0, fw, fh);
+      x.translate(-fx, -fy);
+      paintDust(x, state, Math.round(lvl));
+      dustLayer = { cv, key };
+    }
+    ctx.drawImage(dustLayer.cv, fx, fy);
+  }
+  function paintDust(ctx, state, lvl) {
     c = ctx;
     const T = 32, z = ACM.Workshop ? ACM.Workshop.zones(state) : { west: true, east: true };
     const x0 = (z.west ? 4 : 10) + 1, x1 = (z.east ? 27 : 21) - 1;
@@ -274,10 +292,11 @@ ACM.DailyArt = (function () {
   }
   /* dust hanging in the air: a light haze and drifting motes over the workshop */
   function drawHaze(ctx, state, lvl, tick) {
+    const gfx = ACM.Settings ? ACM.Settings.gfx() : "full";
     const T = 32, z = ACM.Workshop ? ACM.Workshop.zones(state) : { west: true, east: true };
     const x0 = (z.west ? 4 : 10) * T + T, x1 = (z.east ? 27 : 21) * T, y0 = 6 * T, y1 = 17 * T;
     ctx.fillStyle = `rgba(232,216,180,${Math.min(0.28, (lvl - 40) / 140)})`; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    const n = Math.round((lvl - 40) * 1.6);
+    const n = gfx === "off" ? 0 : Math.round((lvl - 40) * (gfx === "lite" ? 0.6 : 1.6));   // the drifting motes
     for (let i = 0; i < n; i++) {
       const px = x0 + ((hash(i, 1, 33) * (x1 - x0) + tick * (0.15 + hash(i, 2, 33) * 0.3)) % (x1 - x0));
       const py = y0 + ((hash(i, 3, 33) * (y1 - y0) + Math.sin(tick / 40 + i) * 6 + (y1 - y0)) % (y1 - y0));
