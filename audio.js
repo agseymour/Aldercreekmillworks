@@ -207,7 +207,7 @@ ACM.Audio = (function () {
     const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q;
     const g = ctx.createGain();
     const t = ctx.currentTime;
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006);   // a few ms of attack: no click
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(master);
     s.start(t, Math.random()); s.stop(t + dur + 0.02);
@@ -219,7 +219,7 @@ ACM.Audio = (function () {
     o.type = type || "sine";
     o.frequency.setValueAtTime(freq, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * 0.5), t + dur);
-    g.gain.setValueAtTime(vol, t);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(master);
     o.start(t); o.stop(t + dur + 0.02);
@@ -240,11 +240,13 @@ ACM.Audio = (function () {
   function sfx(name) {
     if (!ctx || muted) return;
     switch (name) {
-      case "chop": thump(160, 0.12, 0.35, "triangle"); noiseBurst(0.1, 1800, "bandpass", 0.25, 1.2); break;
+      // Axe strokes are kept soft and a little rounded: sharp, loud repeated hits make some PCs' built-in audio
+      // "enhancements" (automatic volume levelling) pull everything down, so the music seemed to vanish while chopping.
+      case "chop": thump(150, 0.12, 0.16, "triangle"); noiseBurst(0.09, 1500, "bandpass", 0.1, 1.2); break;
       case "fell":
-        noiseBurst(0.7, 700, "lowpass", 0.35);
-        thump(90, 0.5, 0.45, "sine");
-        for (let i = 0; i < 4; i++) setTimeout(() => ctx && noiseBurst(0.08, 2400, "bandpass", 0.12, 1), 60 + i * 70);
+        noiseBurst(0.7, 700, "lowpass", 0.2);
+        thump(90, 0.5, 0.24, "sine");
+        for (let i = 0; i < 4; i++) setTimeout(() => ctx && noiseBurst(0.08, 2400, "bandpass", 0.07, 1), 60 + i * 70);
         break;
       case "plant": thump(120, 0.14, 0.25); noiseBurst(0.12, 500, "lowpass", 0.22); break;
       case "click": tone(700, 0.05, 0.05); break;
