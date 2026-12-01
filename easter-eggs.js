@@ -111,14 +111,48 @@ ACM.Eggs = (function () {
     "Lost Library Book — Please Return to Dr. Alverez", "Whales of the Minas Basin", "The Carpenter's Square Explained", "Is It a Loon or a Duck?"
   ];
   const SPINE = ["#8a2f2f", "#2f5d8a", "#d9a43a", "#4e7a4a", "#6a3d7a", "#a8743f", "#3a3a4a", "#b85a3a", "#2f7d6d"];
+  // books on the schoolhouse shelves that open: the safety answer key and the credits
+  const READABLE = [
+    { id: "answer_key", title: "Safety Test Answer Key", col: "#b8322a", h: 96, w: 50 },
+    { id: "credits", title: "Credits", col: "#1f4f6e", h: 84, w: 42 }
+  ];
   function shelf(info) {
     const r = rng(info.seed * 13 + info.index * 104729 + 5), broken = info.obj.fix && ACM.Repairs && !ACM.Repairs.fixed(info.obj.fix);
-    const spines = shuffle(r, BOOKS).slice(0, 9 + Math.floor(r() * 3)).map((t) => {
-      const c = pick(r, SPINE), h = 78 + Math.floor(r() * 22), w = 34 + Math.floor(r() * 14), lean = broken ? ((r() - 0.3) * 18).toFixed(0) : (r() < 0.12 ? -6 : 0);
+    const books = shuffle(r, BOOKS).slice(0, 8 + Math.floor(r() * 3)).map((t) => ({ t }));
+    READABLE.forEach((b) => books.splice(Math.floor(r() * (books.length + 1)), 0, { t: b.title, book: b }));
+    const spines = books.map(({ t, book }) => {
+      const lean = broken ? ((r() - 0.3) * 18).toFixed(0) : (!book && r() < 0.12 ? -6 : 0);
+      if (book) return `<button type="button" class="spine spine-read" data-book="${book.id}" title="Read: ${esc(t)}" style="background:${book.col};height:${book.h}%;width:${book.w}px;transform:rotate(${lean}deg)"><span>${esc(t)}</span></button>`;
+      const c = pick(r, SPINE), h = 78 + Math.floor(r() * 22), w = 34 + Math.floor(r() * 14);
       return `<div class="spine" style="background:${c};height:${h}%;width:${w}px;transform:rotate(${lean}deg)"><span>${esc(t)}</span></div>`;
     }).join("");
     return `<div class="bookshelf${broken ? " broken" : ""}"><div class="shelf-row">${spines}</div><div class="shelf-board"></div></div>
+      <p class="item-meta shelf-hint">Two of these books look well read. Click one to open it.</p>
       ${broken ? `<p class="item-meta" style="text-align:center">The shelf has sagged, and the books have all slid to one end.</p>` : ""}${backBtn()}`;
+  }
+
+  /* the Safety Test Answer Key: every permit test, its questions and the right answers (a study aid, kept on the shelf) */
+  function answerKey() {
+    const tests = ACM.SAFETY || [];
+    const st = S(), done = (id) => !!(st.safety && st.safety[id] && st.safety[id].passed);
+    const sections = tests.map((t) => `<details class="ak-test"><summary>${ACM.permitIcon ? ACM.permitIcon(t, 20) : ""} <strong>${esc(t.name)}</strong> <span class="item-meta">${t.q.length} questions${done(t.id) ? " · ✔ permit earned" : ""}</span></summary>
+        <ol class="ak-list">${t.q.map((q) => `<li><span class="ak-q">${esc(q[0])}</span> <span class="sfr-ans ${q[1] ? "yes" : "no"}">${q[1] ? "✓ Yes" : "✗ No"}</span>${q[2] && !ACM.SAFETY_GRADE_UNCONFIRMED ? ' <span class="item-meta">(not graded yet)</span>' : ""}</li>`).join("")}</ol>
+        ${t.tips && t.tips.length ? `<div class="ak-tips"><strong>Remember:</strong> ${t.tips.map(esc).join(" · ")}</div>` : ""}</details>`).join("");
+    return `<p class="item-meta">Dr. Alverez's own copy, dog-eared and full of sticky notes. Open a test to see every question and the right answer. Read the "why" behind each one: in the real shop, nobody hands you the answer key.</p>
+      <div class="ak">${sections}</div>`;
+  }
+  function credits() {
+    return `<div class="credits-book">
+        <p>Crafted lovingly by Andrew Seymour in Fall of 2026 after realizing that students no longer had the attention span for movies. Thanks to all my students who became beta testers. This game was inspired by the cozy indie game genre, like Stardew Valley and the need to instill woodworking knowledge in a new way. Thanks to all who helped and gave feedback.</p>
+        <blockquote>"Experience is the best teacher"<cite>- Seymour</cite></blockquote>
+      </div>`;
+  }
+  function openBook(id, info, game) {
+    const b = READABLE.find((x) => x.id === id); if (!b) return;
+    game.openModal(b.title === "Credits" ? "📘 Credits" : "📕 " + b.title, (id === "answer_key" ? answerKey() : credits()) +
+      `<div class="dialog-actions"><button class="btn-brass btn-sm" id="book-back" data-space>← Back to the shelf</button><button class="btn-wood btn-sm" data-act="close">Close</button></div>`);
+    document.getElementById("book-back").onclick = () => open(info, game);
+    if (ACM.Audio) ACM.Audio.sfx("click");
   }
 
   /* ================================================================ Seymour's price tags */
@@ -292,6 +326,7 @@ ACM.Eggs = (function () {
     game.openModal(def[0], def[1](info));
     const box = document.getElementById("modal-box");
     if (box) box.classList.add("egg-mode", def[2]);
+    document.querySelectorAll("#modal-body [data-book]").forEach((b) => (b.onclick = () => openBook(b.dataset.book, info, game)));
     if (ACM.Audio) ACM.Audio.sfx("talk");
   }
 
