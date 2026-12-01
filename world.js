@@ -1738,6 +1738,25 @@ ACM.World = (function () {
       if (gfx === "full") AT.reflections(ctx, items, camera, VW, VH, atm);
     }
     for (let i = 0; i < list.length; i++) drawEntity(ctx, list[i], state, season);
+    // A clue for the money mushrooms: until a cache is dug up, the treetops over it shimmer all the time (drawn above the
+    // trees, so it shows from a distance). Three overlapping sets of sparkles, so some are always lit, over a soft golden
+    // glow that breathes. Not in winter, when the mushrooms aren't up.
+    if (state.season !== "Winter") (M.treasure || []).forEach((q) => {
+      if (state.treasure && state.treasure[q.id]) return;
+      const cx = q.tx * T + 16, cy = q.ty * T - 20;
+      if (cx < vx0 - 80 || cx > vx1 + 80 || cy < vy0 - 80 || cy > vy1 + 100) return;
+      const pulse = 0.5 + 0.5 * Math.sin(tick * 0.05 + q.tx);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = `rgba(255,200,80,${(0.16 + 0.1 * pulse).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 44 + pulse * 6, 34 + pulse * 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = `rgba(255,226,130,${(0.16 + 0.12 * pulse).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 24 + pulse * 4, 18 + pulse * 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      drawSparkles(ctx, cx - 40, cy - 46, 80, 84, 17 + q.tx, true);
+      drawSparkles(ctx, cx - 30, cy - 36, 60, 70, 59 + q.ty * 3 + q.tx, true);
+      drawSparkles(ctx, cx - 46, cy - 30, 92, 64, 101 + q.tx * 2, true);
+    });
     repairSparkles(ctx, M.props.filter((p) => p.fix && p.tx * T + 48 > vx0 && p.tx * T - 16 < vx1 && p.ty * T + 32 > vy0 && p.ty * T - 48 < vy1)
       .map((p) => ({ fix: p.fix, x: p.tx * T - 6, y: p.ty * T - 30, w: 44, h: 50 })));
 
