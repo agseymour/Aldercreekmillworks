@@ -1239,10 +1239,11 @@ ACM.World = (function () {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.beginPath(); ctx.rect(sx, sy, sw, sh); ctx.clip();
-    // brighten what's there (the outdoor grade and the rain tint darkened it)
-    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.22 * wsLight;
-    ctx.drawImage(ctx.canvas, sx, sy, sw, sh, sx, sy, sw, sh);
-    ctx.globalAlpha = 1;
+    // brighten what's there (the outdoor grade and the rain tint darkened it). Colour-dodge with a flat grey g
+    // scales every colour by 1 / (1 - g): the same lift as adding the frame onto itself, without copying the
+    // canvas onto itself every frame (a read-back that stalls Chromebook GPUs).
+    const lift = 0.22 * wsLight, g = Math.round(255 * (lift / (1 + lift)));
+    ctx.globalCompositeOperation = "color-dodge"; ctx.fillStyle = `rgb(${g},${g},${g})`; ctx.fillRect(sx, sy, sw, sh);
     // warm it like lamplight
     ctx.globalCompositeOperation = "soft-light";
     ctx.fillStyle = `rgba(255,170,90,${(0.38 * wsLight).toFixed(3)})`; ctx.fillRect(sx, sy, sw, sh);

@@ -136,16 +136,6 @@ ACM.Atmos = (function () {
     per[lx] = out;
     return out;
   }
-  // tinting a white mask: draw it into a scratch canvas, then colour it with source-in
-  let scratch = null;
-  function tinted(mask, col) {
-    if (!scratch || scratch.width < mask.width || scratch.height < mask.height) scratch = mk(Math.max(mask.width, scratch ? scratch.width : 0), Math.max(mask.height, scratch ? scratch.height : 0));
-    const x = scratch.getContext("2d");
-    x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, mask.width, mask.height);
-    x.drawImage(mask, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, mask.width, mask.height);
-    return scratch;
-  }
-
   /* ------------------------------------------------------------------ world-space passes */
 
   /* items: [{cv, x, y, w, h, base}] in world px. Merged into one layer so overlapping shadows don't stack. */
@@ -237,12 +227,29 @@ ACM.Atmos = (function () {
     ctx.restore();
   }
 
+  /* The rim light is drawn on every tree and building each frame, so the tinted edge is cached per sprite and
+     only re-tinted when the light colour changes (it shifts slowly through the day; it's rounded so it changes a
+     few times an hour of game time, not every frame). Re-tinting it every frame was what made the woods and the
+     workshop (a very big sprite) crawl on Chromebooks. */
+  const rimTint = new WeakMap();
   function rim(ctx, cv, x, y, P, w, h) {
     const c = P.rim; if (!c || c[3] < 0.02) return;
-    const m = rimMask(cv, P.lx);
-    ctx.save(); ctx.globalAlpha = c[3];
-    ctx.drawImage(tinted(m, rgba(c, 1)), 0, 0, m.width, m.height, x, y, w || m.width, h || m.height);
-    ctx.restore();
+    let per = rimTint.get(cv);
+    if (!per) { per = {}; rimTint.set(cv, per); }
+    const key = (c[0] >> 3) + "," + (c[1] >> 3) + "," + (c[2] >> 3), slot = per[P.lx];
+    let t = slot && slot.key === key ? slot.cv : null;
+    if (!t) {
+      const m = rimMask(cv, P.lx);
+      t = slot && slot.cv.width === m.width && slot.cv.height === m.height ? slot.cv : mk(m.width, m.height);
+      const x2 = t.getContext("2d");
+      x2.globalCompositeOperation = "source-over"; x2.clearRect(0, 0, t.width, t.height);
+      x2.drawImage(m, 0, 0); x2.globalCompositeOperation = "source-in"; x2.fillStyle = rgba(c, 1); x2.fillRect(0, 0, t.width, t.height);
+      per[P.lx] = { key, cv: t };
+    }
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * c[3];
+    ctx.drawImage(t, 0, 0, t.width, t.height, x, y, w || t.width, h || t.height);
+    ctx.globalAlpha = a0;
   }
 
   /* tileable soft noise, used for cloud shadows and fog banks.
@@ -313,17 +320,17 @@ ACM.Atmos = (function () {
   /* ------------------------------------------------------------------ screen-space grade */
   const fill = (ctx, op, c, w, h) => { if (!c || c[3] < 0.01) return; ctx.globalCompositeOperation = op; ctx.fillStyle = rgba(c); ctx.fillRect(0, 0, w, h); };
 
-  let popOk = true, popCost = 0, popFrames = 0;
+  let popOk = true, lastGrade = 0, gap = 16.7, popFrames = 0;
   function grade(ctx, w, h, P, tick) {
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // contrast/saturation "pop" (the frame blended onto itself). On slow devices this copy is the
-    // expensive part, so it switches itself off if it keeps taking too long.
+    // contrast/saturation "pop" (the frame blended onto itself). That copy is costly on weak GPUs, and on a GPU
+    // canvas the cost lands in the GPU flush, not in the drawImage call, so timing the call can't see it. Instead
+    // watch the real time between frames: if the game can't hold about 45 fps for a few seconds, drop the pop.
+    const now = performance.now(), d = now - lastGrade; lastGrade = now;
+    if (d > 0 && d < 250) { gap = gap * 0.97 + d * 0.03; if (++popFrames > 150 && gap > 22) popOk = false; }
     if (P.pop > 0.01 && popOk) {
-      const t0 = performance.now();
       ctx.globalCompositeOperation = "soft-light"; ctx.globalAlpha = P.pop; ctx.drawImage(ctx.canvas, 0, 0, w, h, 0, 0, w, h); ctx.globalAlpha = 1;
-      popCost = popCost * 0.95 + (performance.now() - t0) * 0.05;
-      if (++popFrames > 60 && popCost > 6) popOk = false;
     }
     if (P.desat > 0.01) { ctx.globalCompositeOperation = "saturation"; ctx.fillStyle = "rgba(128,128,128," + P.desat.toFixed(3) + ")"; ctx.fillRect(0, 0, w, h); }
     fill(ctx, "multiply", P.amb, w, h);

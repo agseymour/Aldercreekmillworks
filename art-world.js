@@ -413,9 +413,11 @@ ACM.ArtWorld = (function () {
     c.putImageData(img, OX, OY);
   }
 
-  /* The ground is painted lazily in 8x8-tile chunks: the ones in view first (ensureGround), then a few
-     more each frame in the background (warmGround), so there's no long pause at load or season change. */
-  const CH = 8, CW = Math.ceil(W / CH), CHH = Math.ceil(H / CH);
+  /* The ground is painted lazily in 4x4-tile chunks: the ones in view first (ensureGround), the rest in the
+     background (warmGround), nearest first, so there's no long pause at load or season change. Chunks are small
+     (about 12 ms each on a slow Chromebook) and painted in the browser's idle time between frames where it can, so
+     warming up never makes the game stutter. */
+  const CH = 4, CW = Math.ceil(W / CH), CHH = Math.ceil(H / CH);
   function getGround(season) {
     let g = groundCache[season];
     if (!g) {
@@ -448,18 +450,29 @@ ACM.ArtWorld = (function () {
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) paintChunk(season, cx, cy);
     return groundCache[season].cv;
   }
-  // paint up to n more chunks, nearest to (x, y) first
-  let warmTick = 0;
-  function warmGround(season, x, y, n) {
+  // paint more chunks, nearest to (x, y) first: in idle time between frames where the browser offers it
+  // (requestIdleCallback), otherwise one small chunk every other frame
+  let warmTick = 0, warmAt = null, idleQueued = false;
+  function paintNearest(g, season) {
+    const ccx = warmAt.x / (CH * T), ccy = warmAt.y / (CH * T);
+    let best = -1, bd = 1e9;
+    for (let i = 0; i < g.done.length; i++) if (!g.done[i]) { const dx = (i % CW) + 0.5 - ccx, dy = ((i / CW) | 0) + 0.5 - ccy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
+    if (best >= 0) paintChunk(season, best % CW, (best / CW) | 0);
+  }
+  function idleWarm(deadline) {
+    idleQueued = false;
+    const season = warmAt && warmAt.season, g = season && groundCache[season];
+    if (!g || !g.left) return;
+    if (deadline.didTimeout) paintNearest(g, season);                          // a busy device: still make some progress
+    while (g.left && deadline.timeRemaining() > 8) paintNearest(g, season);
+    if (g.left) { idleQueued = true; window.requestIdleCallback(idleWarm, { timeout: 1000 }); }
+  }
+  function warmGround(season, x, y) {
     const g = groundCache[season]; if (!g || !g.left) return;
-    if (++warmTick % 3) return;      // a chunk costs ~10ms; spread them out so walking stays smooth
-    const ccx = x / (CH * T), ccy = y / (CH * T);
-    for (let k = 0; k < n && g.left; k++) {
-      let best = -1, bd = 1e9;
-      for (let i = 0; i < g.done.length; i++) if (!g.done[i]) { const d = Math.hypot((i % CW) + 0.5 - ccx, ((i / CW) | 0) + 0.5 - ccy); if (d < bd) { bd = d; best = i; } }
-      if (best < 0) return;
-      paintChunk(season, best % CW, (best / CW) | 0);
-    }
+    warmAt = { season, x, y };
+    if (window.requestIdleCallback) { if (!idleQueued) { idleQueued = true; window.requestIdleCallback(idleWarm, { timeout: 1000 }); } return; }
+    if (++warmTick % 2) return;
+    paintNearest(g, season);
   }
 
 
