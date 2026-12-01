@@ -1783,6 +1783,8 @@ ACM.Game = (function () {
   // =====================================================================
   // rebindable keys (settings.js); falls back to the classic keys if that file didn't load
   const KS = ACM.Settings || { is: (id, e) => e.key.toLowerCase() === ({ interact: "e", backpack: "i", help: "h" })[id], actionFor: (k) => ({ x: "hands", f: "eat", i: "backpack", h: "help", g: "guide", m: "mute" })[k] || null, keyLabel: (id) => ({ guide: "G" })[id] || id };
+  // a phone or tablet with no mouse: hints talk about tapping instead of keys
+  const TOUCH = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches);
   const KL = (id) => (ACM.Settings ? ACM.Settings.keyLabel(id) : ({ up: "W", left: "A", down: "S", right: "D", sprint: "Shift", interact: "E", cycle: "Q", eat: "F", backpack: "I", hands: "X", phone: "P", guide: "G", help: "H", mute: "M" })[id] || id);
   const SLOT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="];
   let hoverKey = null, invCur = 0, invHeld = null, invTab = "items";
@@ -2116,7 +2118,7 @@ ACM.Game = (function () {
         <button class="btn-wood btn-sm" id="ps-save">Save</button>
         <button class="btn-wood btn-sm" id="ps-signout" title="Save, then return to the sign-in screen">Sign out</button>
       </div>
-      <p class="item-meta" style="margin-top:8px">Press Esc again to resume.</p>`);
+      <p class="item-meta" style="margin-top:8px">${TOUCH ? "Tap Resume to get back to the game." : "Press Esc again to resume."}</p>`);
     document.getElementById("ps-resume").onclick = closeModal;
     document.getElementById("ps-phone").onclick = () => ACM.Guide && ACM.Guide.openPhone();
     document.getElementById("ps-music").onclick = (e) => { if (!ACM.Music) return; ACM.Music.setOn(!ACM.Music.isOn()); e.target.textContent = ACM.Music.isOn() ? "🎵 Music: on" : "🎵 Music: off"; updateHUD(); };
@@ -3035,6 +3037,13 @@ ACM.Game = (function () {
       else if (state.tut && !(document.getElementById("creator-modal") && !document.getElementById("creator-modal").classList.contains("hidden"))) openPause();   // Esc pauses the game
     });
 
+    // the ⏸ button in the top bar does what Esc does: pause, or close whatever window is up
+    const pauseBtn = document.getElementById("btn-pause");
+    if (pauseBtn) pauseBtn.onclick = () => {
+      const open = !document.getElementById("modal-overlay").classList.contains("hidden");
+      if (open) closeModal();
+      else if (state.tut) openPause();
+    };
     document.getElementById("btn-story").onclick = openTownBoard;
     document.getElementById("btn-inventory").onclick = () => openInventoryModal("items");
     document.getElementById("btn-leaderboard").onclick = openLeaderboardModal;
@@ -3086,6 +3095,7 @@ ACM.Game = (function () {
         } else {
           setText(hintEl, selectedSaplingId()
             ? `Planting mode: click an open grass tile within reach (or face one and press ${KL("interact")}). ${KL("cycle")} or ← → changes slot.`
+            : TOUCH ? "Tap the map or arrows to walk · ❚❚ pauses"
             : `${["up", "left", "down", "right"].map(KL).join("")} to move · click to travel · ${KL("interact")} interact · 1–0 hotbar · ${KL("eat")} eat · ${KL("backpack")} backpack · ${KL("help")} help`);
           interactBtn.disabled = true;
           setText(interactBtn, "Walk to a Building");
