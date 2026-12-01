@@ -216,7 +216,7 @@ ACM.TOOLS = [
     maxDurability: 14,
     sharpenCost: 20,
     requiresSafety: ["safety_glasses"],
-    desc: "Ultra-thin 0.3mm impulse-hardened blade cuts on the pull stroke for 1/64\" dovetail and heirloom precision.",
+    desc: "Ultra-thin 0.3mm impulse-hardened blade cuts on the pull stroke for fine dovetails and heirloom joinery.",
     curriculumNote: "Pull-stroke tension keeps the thin blade straight—never force or twist it mid-cut or it will snap."
   },
 
