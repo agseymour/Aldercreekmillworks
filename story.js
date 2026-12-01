@@ -27,8 +27,8 @@ ACM.Story = (function () {
     if (n.friends) { const c = (ACM.NPCS || []).filter((x) => hearts(game, x.id) >= 3).length; out.push([`Five villagers at 3♥ (${c}/5)`, c >= n.friends]); }
     return out;
   }
-  // tier gating mirrors the board: floor(stars + 0.35) >= chapter tier
-  const tierOK = (game, ch) => Math.max(1, Math.floor(game.state.stars + 0.35)) >= ch.k;
+  // tier gating mirrors the board: the rating for chapter k is ACM.TIER_STARS[k] (data-projects.js)
+  const tierOK = (game, ch) => ACM.tierFor(game.state.stars) >= ch.k;
   function ready(game, ch) { return tierOK(game, ch) && checks(game, ch).every((c) => c[1]); }
 
   function objective(game) {
@@ -54,7 +54,7 @@ ACM.Story = (function () {
     const pend = (game.state.products || []).find((p) => p.pid === "heritage_" + ch.k);
     const accepted = S.accepted.includes("heritage_" + ch.k);
     const cl = checks(game, ch);
-    const tierLine = [`Rating tier ${ch.k} (★ ${(ch.k - 0.35).toFixed(2)}+)`, tierOK(game, ch)];
+    const tierLine = [`Rating tier ${ch.k} (★ ${ACM.TIER_STARS[ch.k].toFixed(2)}+)`, tierOK(game, ch)];
     const list = [tierLine].concat(cl).map((c) => `<li style="list-style:none;">${c[1] ? "✔" : "✘"} ${esc(c[0])}</li>`).join("");
     if ((ready(game, ch) || accepted) && ch.k >= 3) s.named = true;                // she introduces herself in chapter 3
     const intro = (ready(game, ch) || accepted) ? dialogue(ch.intro) : `<p style="margin-top:8px;">The iron gate creaks open an inch. Behind it, the burned house stands in the light. ${s.stage === 0 ? "A hum drifts from the kitchen and fades." : `You feel ${ghostName(game, true)} listening.`}</p><p class="item-meta" style="margin-top:8px;">${esc(ch.hint)}</p>`;
@@ -75,13 +75,13 @@ ACM.Story = (function () {
     if (!ch || s.stage >= ch.k) return;
     s.stage = ch.k;
     game.logEvent("story", { ev: "piece", k: ch.k });
-    game.state.stars = Math.min(5, game.state.stars + 0.05);
+    game.state.stars = Math.min(5, game.state.stars + (game.repGain ? game.repGain(0.05) : 0.05));
     game.updateHUD();
     if (ch.k < 5) {
       game.openModal(`${ch.title} restored`, `<div style="display:flex;align-items:center;">${ghostImg(64)}<strong>Chapter ${ch.k} of 5 complete</strong></div>${dialogue(ch.done)}<p class="item-meta" style="margin-top:10px;">Pieces restored: <strong>${s.stage}/5</strong>. Visit the gate again when you are ready for the next.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Continue</button></div>`);
     } else {
       game.state.legacyTitle = "Keeper of the Family Kitchen";
-      game.state.stars = Math.min(5, game.state.stars + 0.1);
+      game.state.stars = Math.min(5, game.state.stars + (game.repGain ? game.repGain(0.1) : 0.1));
       game.openModal("The Kitchen Is Home Again", `<div style="display:flex;align-items:center;">${ghostImg(64)}<strong>Chapter 5 of 5 complete</strong></div>${dialogue(ACM.STORY_ENDING)}<p class="item-meta" style="margin-top:10px;">The old house is now open to you. Nell's kettle gives you a cup of tea once a day, enough for a fresh start.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Thank you, Nell</button></div>`);
     }
     if (ACM.Audio) ACM.Audio.sfx("heart");

@@ -134,7 +134,7 @@ The Winter 2017 safety test PDF has no answer key, so every answer below was INF
 4. Should you plane material that has loose knots? **NO**
 5. Should you wear hearing protection when using the planer? **YES**
 6. Should you use your hand to remove wood chips from the planer table? **NO**
-7. Is it safe to turn off the planer when a board is stuck? **NO**
+7. Is it safe to turn off the planer when a board is stuck? **YES**
 8. Is it safe to remove as much material as possible with each pass of a board in the thickness planer? **NO**
 9. Is it safe to allow the rollers to push the board out of the thickness planer? **YES**
 10. Could your fingers get pinched against the thickness planer table? **YES**

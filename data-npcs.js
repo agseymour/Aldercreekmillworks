@@ -38,6 +38,7 @@ ACM.NPCS = [
     likes: ["log_maple", "log_cherry", "log_walnut", "hard_maple_rough", "cherry_rough"],
     dislikes: [],
     talk: [
+      "Those trees along the south edge are the oldest stand in the valley. Grandad used to say there was something buried under them. He never said what, and he never went to look.",
       "A tree's got a story in every ring. My job's just to open the book without tearing the pages.",
       "Plant a maple today, and in four days you'll have timber. Patience pays — slowly, but it pays.",
       "Bring me logs and I'll buy 'em, or I'll saw 'em into boards for a few dollars. Your choice."
@@ -78,6 +79,7 @@ ACM.NPCS = [
     likes: ["blueberry", "oatcakes", "bean_jar", "morel"],
     dislikes: [],
     talk: [
+      "My uncle swears there's money buried in the south woods. He went looking once with a shovel and came home with nothing but a sore back and a hat full of mushrooms.",
       "Fresh bread, fresh cod, fresh gossip. I carry all three, and the bread's the most reliable.",
       "I carry sixty pounds of groceries a day in baskets that fall apart. A proper tote would change my life.",
       "Maple syrup season is my favorite. Plant a maple and you'll understand."
@@ -98,6 +100,7 @@ ACM.NPCS = [
     likes: ["pine_s4s", "log_pine", "birch_rough", "spf_s4s"],
     dislikes: [],
     talk: [
+      "Folks say somebody buried money deep in the south woods years back. I've walked every trail down there and never seen a thing. The trees grow too thick to get in.",
       "The forest keeps itself in balance. We just give it a nudge now and then.",
       "Take what you need from the trees, plant what you take, and leave the best ones standing. That's the trail code.",
       "Cape Split's on the far side of the ridge. When you're certified, I'll show you the view."
@@ -138,6 +141,7 @@ ACM.NPCS = [
     likes: ["cedar_s4s", "log_cedar", "hard_maple_rough", "herring", "hardtack"],
     dislikes: [],
     talk: [
+      "Treasure in the south woods, they say. Arr. Every village has a story like that. Nobody's ever found a penny, but nobody's cleared those thick old trees either.",
       "Forty years on the water. Now I sit on a riverbank and watch other people's boats. Best retirement in Nova Scotia.",
       "White oak keeps the sea out. Red oak lets it in. Remember that one.",
       "A rocking chair should creak like a good ship — gently, and only when it has something to say."
@@ -158,6 +162,7 @@ ACM.NPCS = [
     likes: ["cedar_s4s", "log_cherry", "pine_s4s"],
     dislikes: [],
     talk: [
+      "There's an old story about money hidden in the woods south of town. Rubbish, I always said. Still... nobody's ever looked properly. You'd need an axe and a lot of patience.",
       "Oh, a visitor! I've got apples, and I've got opinions about chickadees. Which would you like first?",
       "A chickadee house, I told my husband, is the only thing that'll keep them from nesting in the porch light.",
       "I knew your grandmother for fifty years. She made the best rhubarb jam in Pictou County and wouldn't share the recipe."

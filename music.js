@@ -240,7 +240,10 @@ ACM.Music = (function () {
       if (!song) { song = compose(w.day, w.season, w.weather, w.night); songKey = w.key; step = 0; nextT = ctx.currentTime + 0.15; filt.frequency.setValueAtTime(song.bright, ctx.currentTime); }
       else if (!pending) pending = w;
     }
-    const ahead = ctx.currentTime + 0.3;
+    // schedule a full second ahead: if a slow Chromebook stalls the page for a moment (felling a tree, a
+    // busy frame), the notes are already queued on the audio thread and the music doesn't drop out
+    if (ctx.state === "suspended") { try { ctx.resume(); } catch (e) {} }
+    const ahead = ctx.currentTime + 1.0;
     while (nextT < ahead) {
       if (pending && step % 8 === 0) {
         song = compose(pending.day, pending.season, pending.weather, pending.night); songKey = pending.key; pending = null; step = 0;

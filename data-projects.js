@@ -1,5 +1,10 @@
 window.ACM = window.ACM || {};
 
+/* The rating (stars) needed to take on each tier of work. Stars grow slowly (see repGain in main.js) so
+   5 stars comes near the end of the game, but the tiers open sooner: Tier 5 work, and its bigger pay, is
+   reachable a bit past halfway. */
+ACM.TIER_STARS = { 1: 0, 2: 1.5, 3: 2.2, 4: 2.9, 5: 3.6 };
+ACM.tierFor = (stars) => { let t = 1; for (let k = 2; k <= 5; k++) if (stars >= ACM.TIER_STARS[k] - 1e-9) t = k; return t; };
 ACM.HOME_STAGES = [
   {
     stage: 1,
@@ -365,12 +370,12 @@ ACM.PROJECTS = [
     title: "Curved White Oak Rocker Runners",
     client: "Captain Doucet",
     tier: 4,
-    desc: "Resaw and cut matching curved White Oak runners on the band saw to 1/32\" accuracy.",
+    desc: "Resaw and cut matching curved White Oak runners on the band saw to 1/16\" accuracy.",
     lumberReq: { allowedIds: ["white_oak_rough", "walnut_rough"], units: 3 },
-    precisionDenom: 32,
+    precisionDenom: 16,
     cuts: [
-      { part: "Curved Runner Blank", target: 31.46875, display: "31 15/32\"" },
-      { part: "Back Slat", target: 19.28125, display: "19 9/32\"" }
+      { part: "Curved Runner Blank", target: 31.4375, display: "31 7/16\"" },
+      { part: "Back Slat", target: 19.25, display: "19 1/4\"" }
     ],
     workflow: ["tape_measure", "jointer", "planer", "band_saw", "back_saw"],
     requiresPilotHole: true,
@@ -384,10 +389,10 @@ ACM.PROJECTS = [
     tier: 4,
     desc: "Routledge saved his best slab of Black Walnut for a low-profile living room table with arched stretchers.",
     lumberReq: { allowedIds: ["walnut_rough", "white_oak_rough"], preferredId: "walnut_rough", units: 4 },
-    precisionDenom: 32,
+    precisionDenom: 16,
     cuts: [
-      { part: "Bookmatched Top", target: 40.21875, display: "40 7/32\"" },
-      { part: "Arched Apron", target: 28.84375, display: "28 27/32\"" }
+      { part: "Bookmatched Top", target: 40.1875, display: "40 3/16\"" },
+      { part: "Arched Apron", target: 28.8125, display: "28 13/16\"" }
     ],
     workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "screwdriver"],
     requiresPilotHole: true,
@@ -399,12 +404,12 @@ ACM.PROJECTS = [
     title: "Lighthouse Keeper's Archival Table",
     client: "Historical Society",
     tier: 4,
-    desc: "Period-accurate White Oak & Walnut council table with band-sawn arched aprons and 1/32\" joinery.",
+    desc: "Period-accurate White Oak & Walnut council table with band-sawn arched aprons and 1/16\" joinery.",
     lumberReq: { allowedIds: ["white_oak_rough", "walnut_rough"], preferredId: "white_oak_rough", units: 5 },
-    precisionDenom: 32,
+    precisionDenom: 16,
     cuts: [
-      { part: "Breadboard End", target: 36.71875, display: "36 23/32\"" },
-      { part: "Arched Apron Rail", target: 27.15625, display: "27 5/32\"" }
+      { part: "Breadboard End", target: 36.6875, display: "36 11/16\"" },
+      { part: "Arched Apron Rail", target: 27.125, display: "27 1/8\"" }
     ],
     workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "back_saw", "screwdriver"],
     requiresPilotHole: true,
@@ -434,10 +439,10 @@ ACM.PROJECTS = [
     tier: 4,
     desc: "A nesting set of maple salad bowls for Mateo's market stall: blanks rounded on the band saw, turned on the lathe and sanded silky smooth.",
     lumberReq: { allowedIds: ["hard_maple_rough", "figured_maple_rough", "cherry_rough"], preferredId: "hard_maple_rough", units: 3 },
-    precisionDenom: 32,
+    precisionDenom: 16,
     cuts: [
-      { part: "Large Bowl Blank", target: 11.28125, display: "11 9/32\"" },
-      { part: "Small Bowl Blank", target: 7.59375, display: "7 19/32\"" }
+      { part: "Large Bowl Blank", target: 11.25, display: "11 1/4\"" },
+      { part: "Small Bowl Blank", target: 7.5625, display: "7 9/16\"" }
     ],
     workflow: ["tape_measure", "band_saw", "wood_lathe", "belt_sander"],
     requiresPilotHole: false,
@@ -451,12 +456,12 @@ ACM.PROJECTS = [
     title: "Centennial Hall Display Case & Lectern",
     client: "Centennial Restoration Committee",
     tier: 5,
-    desc: "Heirloom Curly Maple & Walnut casework with resawn bookmatched panels and 1/64\" Japanese pull-saw dovetails.",
+    desc: "Heirloom Curly Maple & Walnut casework with resawn bookmatched panels and Japanese pull-saw dovetails, laid out to 1/16\".",
     lumberReq: { allowedIds: ["figured_maple_rough", "walnut_rough"], preferredId: "figured_maple_rough", units: 6 },
-    precisionDenom: 64,
+    precisionDenom: 16,
     cuts: [
-      { part: "Dovetail Case Side", target: 38.265625, display: "38 17/64\"" },
-      { part: "Mullion Stile", target: 22.640625, display: "22 41/64\"" }
+      { part: "Dovetail Case Side", target: 38.25, display: "38 1/4\"" },
+      { part: "Mullion Stile", target: 22.625, display: "22 5/8\"" }
     ],
     workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "japanese_back_saw", "screwdriver"],
     requiresPilotHole: true,

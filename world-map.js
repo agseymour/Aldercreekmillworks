@@ -317,17 +317,35 @@ ACM.Map = (function () {
       blocked[i] = 1; occ[i] = 1;
     }
   }
+  const bushAt = new Set();
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
     if (tiles[i] !== GRASS || blocked[i] || occ[i]) continue;
     const r = hash(x, y, 3);
-    if (r < 0.012) { scenery.push({ kind: 'bush', tx: x, ty: y, v: Math.floor(hash(x, y, 7) * 3) }); blocked[i] = 1; occ[i] = 1; }
+    if (r < 0.012) { scenery.push({ kind: 'bush', tx: x, ty: y, v: Math.floor(hash(x, y, 7) * 3) }); occ[i] = 1; noPlant[i] = 1; bushAt.add(i); }   // low bushes: walk through them
     else if (r < 0.021) { scenery.push({ kind: 'rock', tx: x, ty: y, v: Math.floor(hash(x, y, 8) * 3) }); blocked[i] = 1; occ[i] = 1; }
     else if (r < 0.025) { scenery.push({ kind: 'stump', tx: x, ty: y, v: 0 }); blocked[i] = 1; occ[i] = 1; }
     else if (r < 0.033) { scenery.push({ kind: 'mushroom', tx: x, ty: y, v: Math.floor(hash(x, y, 9) * 2) }); }
   }
+  // Buried money: two spots deep in the southern woods, each on a tree whose eight neighbours are trees too.
+  // Nothing shows until the tree on the spot is felled; then a mushroom with a twinkle marks it (see world.js).
+  const treasure = [];
+  {
+    const thick = [];
+    natureTrees.forEach((t) => {
+      if (t.ty < 55 || t.tx < 6 || t.tx > W - 6) return;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !natureIndex.has(idx(t.tx + dx, t.ty + dy))) return;
+      thick.push(t);
+    });
+    thick.sort((a, b) => hash(a.tx, a.ty, 777) - hash(b.tx, b.ty, 777));
+    for (const t of thick) {
+      if (treasure.length >= 2) break;
+      if (treasure.some((q) => Math.abs(q.tx - t.tx) < 12)) continue;      // well apart from each other
+      treasure.push({ id: 'cache' + treasure.length, tx: t.tx, ty: t.ty, i: idx(t.tx, t.ty) });
+    }
+  }
   // regrow tiles = candidates that are still either a natural tree or completely free (no bush / rock)
-  const regrowTiles = regrowCandidates.filter((i) => natureIndex.has(i) || !blocked[i]);
+  const regrowTiles = regrowCandidates.filter((i) => natureIndex.has(i) || (!blocked[i] && !bushAt.has(i)));
 
   // wild forage: berry bushes along the forest edge, mushrooms in the shade. Walk-through, harvested by clicking.
   const forage = [];
@@ -349,7 +367,7 @@ ACM.Map = (function () {
   const isPlantable = (tx, ty) => inb(tx, ty) && tiles[idx(tx, ty)] === GRASS && !blocked[idx(tx, ty)] && !noPlant[idx(tx, ty)];
 
   return {
-    T, W, H, TYPE, tiles, blocked, noPlant, buildings, legacy, home, workshop, walls, wallsFor, lotTiles, furniture, machines, layoutMachines,
+    T, W, H, TYPE, tiles, blocked, treasure, noPlant, buildings, legacy, home, workshop, walls, wallsFor, lotTiles, furniture, machines, layoutMachines,
     stations, props, fenceKeys, natureTrees, natureIndex, regrowTiles, forage, forageIndex, scenery, spawn, riverCx,
     hash, inb, idx, isStaticBlocked, tileAt, isPlantable
   };
