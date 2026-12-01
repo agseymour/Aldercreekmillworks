@@ -273,7 +273,13 @@ ACM.ShopFX = (function () {
       R(c, STEELD, 20, 52, 160, 18); R(c, STEEL, 20, 52, 160, 2); R(c, "#1c1c1c", 92, 54, 16, 16);   // fence with bit opening
       const a = Math.floor(t * 30) % 3; R(c, ["#dfe6ec", STEEL, STEELD][a], 96, 64, 8, 6);
       R(c, YEL, 60, 60, 18, 10); R(c, YEL, 122, 60, 18, 10);                         // featherboards
-      if (w) { const bx = 170 - sweep(t, 3.2) * 150; board(c, bx - 40, 62, 50, 8); R(c, "#e8d070", bx - 10, 50, 14, 10); dust(c, t, 100, 66, 0.6, -0.6, 12); }
+      // the stock only ever feeds right to left (against the bit's rotation): each board comes in from the right,
+      // passes the bit and leaves on the left, then the next one starts
+      if (w) {
+        const bx = Math.round(230 - ((t % 3.2) / 3.2) * 260);
+        board(c, bx - 40, 62, 50, 8); R(c, "#e8d070", bx - 10, 50, 14, 10);
+        if (bx - 40 < 104 && bx + 10 > 96) dust(c, t, 100, 66, 0.6, -0.6, 12);   // chips fly only while wood is at the bit
+      }
     },
     wood_lathe(c, t, w) {
       backdrop(c);
