@@ -30,8 +30,8 @@ ACM.Settings = (function () {
   const RESERVED = new Set(["escape", "tab", "enter", " ", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "control", "alt", "meta", "capslock", "os"]);
   const GFX = [
     { id: "full", label: "Full", desc: "Everything on: rain and snow, drifting pollen and leaves, shadows, edge light, reflections and colour grading." },
-    { id: "lite", label: "Lite", desc: "Lighter on Chromebooks: simpler rain, fewer particles, no edge light, reflections, cloud shadows or fog. Shadows stay." },
-    { id: "off", label: "No Effects", desc: "Fastest: no rain, snow, pollen or blowing leaves, no shadows, smoke or colour effects. Just the game." }
+    { id: "lite", label: "Lite", desc: "Lighter on Chromebooks: simpler rain, fewer particles, birds and rabbits, no edge light, reflections, cloud shadows or fog. Shadows stay." },
+    { id: "off", label: "No Effects", desc: "Fastest: no rain, snow, pollen or blowing leaves, no birds or rabbits, no shadows, smoke or colour effects. Just the game." }
   ];
 
   const cros = /CrOS/.test((typeof navigator !== "undefined" && navigator.userAgent) || "");

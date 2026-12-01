@@ -707,8 +707,12 @@ ACM.World = (function () {
     kind: "leaf"
   }));
 
+  // how many of the critters are out: all on Full, half on Lite, none on No Effects
+  const liveRabbits = () => { const g = GFX(); return g === "off" ? [] : g === "lite" ? rabbits.slice(0, 3) : rabbits; };
+  const liveBirds = () => { const g = GFX(); return g === "off" ? [] : g === "lite" ? birds.slice(0, 10) : birds; };
+
   function updateAmbient(state) {
-    rabbits.forEach((r) => {
+    liveRabbits().forEach((r) => {
       const dp = Math.hypot(player.x - r.x, player.y - r.y);
       if (r.hopZ <= 0 && r.hopV <= 0) {
         if (dp < 90) {
@@ -734,7 +738,7 @@ ACM.World = (function () {
       }
     });
 
-    birds.forEach((b) => {
+    liveBirds().forEach((b) => {
       if (b.state === "perch") {
         if (b.hop > 0) b.hop--; else if (Math.random() < 0.012) b.hop = 8;
         if (--b.timer <= 0) { b.state = "fly"; b.wi = (b.wi + 1) % b.route.length; }
@@ -1646,7 +1650,9 @@ ACM.World = (function () {
     M.machines.forEach((m) => {
       if ((state.ownedTools || []).includes(m.tool)) list.push({ k: "mach", by: (m.y + m.h) * T, m });
     });
-    rabbits.forEach((r) => list.push({ k: "rabbit", by: r.y, r }));
+    liveRabbits().forEach((r) => {
+      if (r.x > vx0 - 40 && r.x < vx1 + 40 && r.y > vy0 - 40 && r.y < vy1 + 40) list.push({ k: "rabbit", by: r.y, r });
+    });
     if (ACM.Daily && ACM.Daily.entities) ACM.Daily.entities(state, list, tick);   // drying stack, broom, dust haze, tag-outs
     workshopLamps(ACM.Workshop ? ACM.Workshop.zones(state) : null).forEach((l) => { if (l.x > vx0 - 40 && l.x < vx1 + 40 && l.y > vy0 - 40 && l.y < vy1 + 60) list.push({ k: "custom", by: 1e6 - 1, draw: (c) => drawHangingLamp(c, l.x, l.y) }); });
     { // one ghost at a time: her evening spot by the gate, or a passing sighting (never both at the house)
@@ -1748,7 +1754,7 @@ ACM.World = (function () {
     drawWorkshopLight(ctx, state);
     if (atm) AT.motes(ctx, VIEW_W, VIEW_H, { x: camera.x * WZ, y: camera.y * WZ }, atm, tick, gfx === "lite" ? 0.5 : 1);
 
-    AW.drawOverlay(ctx, state, gfx === "off" ? [] : gfx === "lite" ? particles.slice(0, 26) : particles, birds, player, M.stations, VIEW_W, VIEW_H, plantLabel, { x: camera.x * WZ, y: camera.y * WZ, wz: WZ }, chaser, resolveGoal(), gfx);
+    AW.drawOverlay(ctx, state, gfx === "off" ? [] : gfx === "lite" ? particles.slice(0, 26) : particles, liveBirds(), player, M.stations, VIEW_W, VIEW_H, plantLabel, { x: camera.x * WZ, y: camera.y * WZ, wz: WZ }, chaser, resolveGoal(), gfx);
     if (fade > 0) { ctx.fillStyle = "rgba(0,0,0," + fade + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
   }
 
