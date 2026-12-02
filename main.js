@@ -822,7 +822,9 @@ ACM.Game = (function () {
       <p class="item-meta" style="margin-top:8px;">You also picked 2 chanterelles. ${found < total ? "The rumours in the village say there was more than one hiding place..." : "That's every hiding place. Whoever buried it, nobody in Blomidon will ever say."}</p>
       <div class="dialog-actions"><button class="btn-brass" data-act="close" data-space>Pocket it</button></div>`);
   }
-  function openProvisions(note) {
+  let cafePage = "menu";
+  function openProvisions(note, page) {
+    if (page) cafePage = page;
     const rows = ACM.PROVISIONS.map((id) => {
       const f = ACM.FOODS[id];
       return `<tr><td>${f.icon} <strong>${f.name}</strong> <span class="item-meta">+${f.energy}⚡ · never spoils</span></td><td>You have ${foodCount(id)}</td><td><button class="btn-brass btn-sm" data-act="buy-food" data-id="${id}">Buy ($${f.price})</button></td></tr>`;
@@ -837,15 +839,21 @@ ACM.Game = (function () {
         <td><button class="btn-brass btn-sm" data-act="sell-food" data-id="${id}" data-n="1" ${left ? "" : "disabled"}>Sell 1 ($${first})</button>
         ${q > 1 ? `<button class="btn-brass btn-sm" data-act="sell-food" data-id="${id}" data-n="${q}">Sell ${q === n ? "all " : ""}${q} ($${all})</button>` : ""}</td></tr>`;
     }).join("");
+    const forageN = forage.reduce((a, id) => a + foodCount(id), 0);
+    const tabs = [["menu", "🍲 Menu"], ["pantry", "🥫 Pantry food"], ["sell", "💵 Sell forage", forageN]];
+    const nav = `<div class="page-nav" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" class="page-btn ${k === cafePage ? "on" : ""}" data-cafe-page="${k}">${l}${n ? ` <span class="rv-n">${n}</span>` : ""}</button>`).join("")}</div>`;
+    const pages = {
+      menu: `<div class="tut-box"><strong>Clara:</strong> "Sit down, eat something hot. Woodworking on an empty stomach is how fingers go missing."</div>
+        <p><button class="btn-brass" data-act="meal" data-npc="clara" data-space>${hot.name}, hot ($${hot.cost}, +${Math.round(hot.energy * perkFx().mealMult)}⚡)</button></p>`,
+      pantry: `<div class="tut-box"><strong>Clara:</strong> "Folks who work out in the bush take provisions. They keep in your pack and won't spoil. Eat one any time with the <strong>F</strong> key or from your Inventory."</div>
+        <table class="shop-table"><tbody>${rows}</tbody></table>`,
+      sell: `<p class="item-meta" id="cafe-sell">Clara: "Fresh berries and wild mushrooms go straight into my muffins and chowder. I'll pay full price for fresh picks, half for anything on its last day." ${left ? `She'll buy ${left} more today.` : "<strong>She has all she needs today.</strong>"}</p>
+        ${sellRows ? `<table class="shop-table"><tbody>${sellRows}</tbody></table>` : `<p class="item-meta">You have no berries or mushrooms to sell. Forage in the woods (press E on a bush or mushroom patch).</p>`}`
+    };
     openModal("Harbor Café Counter", walletBar() + `
       ${note ? `<p class="tag" style="background:#bbf7d0;margin-bottom:8px;">${escapeHtml(note)}</p>` : ""}
-      <div class="tut-box"><strong>Clara:</strong> "A hot meal is best, but folks who work out in the bush take provisions. They keep in your pack and won't spoil. Eat one any time with the <strong>F</strong> key or from your Inventory."</div>
-      <p><button class="btn-green btn-sm" data-act="meal" data-npc="clara">${hot.name} here, hot ($${hot.cost}, +${Math.round(hot.energy * perkFx().mealMult)}⚡)</button>
-      <button class="btn-wood btn-sm" data-act="npc" data-npc="clara" data-view="">Chat with Clara</button></p>
-      <h3>Provisions to carry</h3><table class="shop-table"><tbody>${rows}</tbody></table>
-      <h3 style="margin-top:14px;" id="cafe-sell">Sell your foraging</h3>
-      <p class="item-meta">Clara: "Fresh berries and wild mushrooms go straight into my muffins and chowder. I'll pay full price for fresh picks, half for anything on its last day." ${left ? `She'll buy ${left} more today.` : "<strong>She has all she needs today. Come back tomorrow.</strong>"}</p>
-      ${sellRows ? `<table class="shop-table"><tbody>${sellRows}</tbody></table>` : `<p class="item-meta">You have no berries or mushrooms to sell. Forage in the woods (press E on a bush or mushroom patch).</p>`}`);
+      ${nav}${pages[cafePage] || pages.menu}`);
+    document.querySelectorAll("#modal-body [data-cafe-page]").forEach((b) => { b.onclick = () => openProvisions("", b.dataset.cafePage); });
   }
   function cafeBuysLeft() {
     if (!state.cafeBuys || state.cafeBuys.day !== state.dayCount) state.cafeBuys = { day: state.dayCount, n: 0 };
@@ -1131,34 +1139,50 @@ ACM.Game = (function () {
     const left = Math.max(0, MARKET_FULL - state.market.n);
     return left > 0 ? `Routledge will buy ${left} more item${left === 1 ? "" : "s"} at full price today.` : "Routledge has all the wood he needs today. Anything more sells at a quarter price. Try again tomorrow.";
   }
-  function openLumberRack(note) {
+  /* The Lumber Rack, in three tabs so each one does one job: Mill logs into boards, Sell logs and spare boards,
+     and My boards (what's on the rack, with green boards to stack and dry). */
+  let rackPage = null;
+  function openLumberRack(note, page) {
     rackReturn = null;
-    const logRows = Object.entries(state.logs || {}).filter(([, n]) => n > 0).map(([type, n]) => {
-      const L = ACM.LOGS[type];
-      const ld = lumberDef(L.lumberId);
-      const miss = missingMillTools(L);
-      return `<tr><td><strong>${L.name}</strong> × ${n}</td>
-        <td><button class="btn-brass btn-sm" data-act="log-sell" data-type="${type}" data-n="1">Sell 1 ($${Math.round(L.sell * perkFx().sellMult)})</button>
-            <button class="btn-brass btn-sm" data-act="log-sell" data-type="${type}" data-n="${n}">Sell all ($${Math.round(L.sell * perkFx().sellMult) * n})</button></td>
-        <td>${miss.length ? `<span class="tag">Needs ${miss.map(toolName).join(", ")}</span>` : `<button class="btn-green btn-sm" data-act="log-mill" data-type="${type}">Mill it myself (+${ACM.LOG_BOARDS} bd ft)</button>`}
-            <button class="btn-wood btn-sm" data-act="log-mill-paid" data-type="${type}">Routledge mills (${perkFx().millFree ? "free" : "$" + ACM.LOG_MILL_FEE})</button></td></tr>`;
+    const logs = Object.entries(state.logs || {}).filter(([, n]) => n > 0);
+    const boards = Object.entries(state.lumberStock || {}).filter(([id, n]) => n > 0 && lumberDef(id));
+    if (page) rackPage = page;
+    if (!rackPage) rackPage = logs.length ? "mill" : "boards";
+    const nLogs = logs.reduce((t, [, n]) => t + n, 0);
+    const millRows = logs.map(([type, n]) => {
+      const L = ACM.LOGS[type], ld = lumberDef(L.lumberId), miss = missingMillTools(L);
+      return `<tr><td><strong>${L.name}</strong> × ${n}<br><span class="item-meta">becomes ${ld ? escapeHtml(ld.name) : "boards"} (+${ACM.LOG_BOARDS} ${ld ? escapeHtml(ld.unitLabel) : "units"} a log)</span></td>
+        <td>${miss.length ? `<span class="tag">Mill it yourself: needs ${miss.map(toolName).join(", ")}</span>` : `<button class="btn-brass btn-sm" data-act="log-mill" data-type="${type}">Mill it myself (free)</button>`}
+            <button class="btn-wood btn-sm" data-act="log-mill-paid" data-type="${type}">Routledge mills it (${perkFx().millFree ? "free" : "$" + ACM.LOG_MILL_FEE})</button></td></tr>`;
     }).join("");
-    const boardRows = Object.entries(state.lumberStock || {}).filter(([, n]) => n > 0).map(([id, n]) => {
-      const l = lumberDef(id);
-      if (!l) return "";
-      const p = Math.max(1, Math.round(l.pricePerUnit * ACM.LUMBER_SELL_RATIO));
-      const g = ACM.Daily ? ACM.Daily.greenOf(id) : 0;
-      return `<tr><td><strong>${l.name}</strong> × ${n} ${l.unitLabel}${g ? `<br><span class="item-meta" style="color:#9a3412">${g} green (fresh-milled)</span>` : ""}</td><td><button class="btn-brass btn-sm" data-act="board-sell" data-id="${id}">Sell 1 ($${p})</button>${g >= 2 ? ` <button class="btn-green btn-sm" data-act="rack-dry" data-id="${id}" data-n="${g}">Stack the ${g} green to dry</button>` : ""}</td></tr>`;
+    const sellLogRows = logs.map(([type, n]) => {
+      const L = ACM.LOGS[type], each = Math.round(L.sell * perkFx().sellMult);
+      return `<tr><td><strong>${L.name} log</strong> × ${n}</td><td><button class="btn-brass btn-sm" data-act="log-sell" data-type="${type}" data-n="1">Sell 1 ($${each})</button>
+        ${n > 1 ? `<button class="btn-wood btn-sm" data-act="log-sell" data-type="${type}" data-n="${n}">Sell all ($${each * n})</button>` : ""}</td></tr>`;
     }).join("");
+    const sellBoardRows = boards.map(([id, n]) => {
+      const l = lumberDef(id), pr = Math.max(1, Math.round(l.pricePerUnit * ACM.LUMBER_SELL_RATIO));
+      return `<tr><td><strong>${l.name}</strong> × ${n} ${l.unitLabel}</td><td><button class="btn-wood btn-sm" data-act="board-sell" data-id="${id}">Sell 1 ($${pr})</button></td></tr>`;
+    }).join("");
+    const boardRows = boards.map(([id, n]) => {
+      const l = lumberDef(id), g = ACM.Daily ? ACM.Daily.greenOf(id) : 0;
+      return `<tr><td><strong>${l.name}</strong> × ${n} ${l.unitLabel}${g ? `<br><span class="item-meta" style="color:#9a3412">${g} green (fresh-milled): dry them before a commission</span>` : ""}</td>
+        <td>${g >= 2 ? `<button class="btn-brass btn-sm" data-act="rack-dry" data-id="${id}" data-n="${g}">Stack the ${g} green to dry</button>` : `<span class="item-meta">${escapeHtml(l.milled.toUpperCase())}</span>`}</td></tr>`;
+    }).join("");
+    const tabs = [["mill", "🪵 Mill logs", nLogs], ["sell", "💵 Sell", 0], ["boards", "📦 My boards", boards.length]];
+    const nav = `<div class="page-nav" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" class="page-btn ${k === rackPage ? "on" : ""}" data-rack-page="${k}">${l}${n ? ` <span class="rv-n">${n}</span>` : ""}</button>`).join("")}</div>`;
+    const pages = {
+      mill: `<p class="item-meta">Turn logs into boards for your commissions. Milling yourself is free but needs the right machines; Routledge will do it for a small fee.</p>
+        ${millRows ? `<table class="shop-table"><tbody>${millRows}</tbody></table>` : "<p class='item-meta'>No logs. Fell a tree with your axe to get some.</p>"}`,
+      sell: `<p class="item-meta">${marketNote() || "Routledge will buy 12 items at full price each day."}</p>
+        ${sellLogRows || sellBoardRows ? `<table class="shop-table"><tbody>${sellLogRows}${sellBoardRows}</tbody></table>
+          ${sellBoardRows ? `<p class="item-meta">Boards sell for ${Math.round(ACM.LUMBER_SELL_RATIO * 100)}% of their buying price. Keep what you need for commissions!</p>` : ""}` : "<p class='item-meta'>Nothing to sell. Fell a tree for logs.</p>"}`,
+      boards: boardRows ? `<table class="shop-table"><tbody>${boardRows}</tbody></table>` : "<p class='item-meta'>The rack is empty. Mill some logs, or buy boards at Routledge's sawmill.</p>"
+    };
     openModal("Lumber Rack & Log Pile", walletBar() + `
       ${note ? `<p class="tag" style="background:#bbf7d0;margin-bottom:8px;">${escapeHtml(note)}</p>` : ""}
-      <p class="item-meta" style="margin-bottom:6px">${marketNote() || "Routledge will buy 12 items at full price each day."}</p>
-      <div class="tut-box"><strong>How wood works:</strong> Fell trees for <em>logs</em>. Sell logs for quick cash, or <em>mill</em> them into boards you can use in commissions (save the money you'd spend on lumber). Milling yourself is free but takes time and energy, and needs the right machines. Routledge will do it for a small fee.</div>
-      <h3>Logs</h3>
-      ${logRows ? `<table class="shop-table"><tbody>${logRows}</tbody></table>` : "<p class='item-meta'>No logs. Click a tree with your axe to fell it.</p>"}
-      <h3 style="margin-top:12px;">Boards on the rack</h3>
-      ${boardRows ? `<table class="shop-table"><tbody>${boardRows}</tbody></table><p class="item-meta">Boards sell for ${Math.round(ACM.LUMBER_SELL_RATIO * 100)}% of their buying price. Keep what you need for commissions!</p>` : "<p class='item-meta'>The rack is empty.</p>"}
-    `);
+      ${nav}${pages[rackPage]}`);
+    document.querySelectorAll("#modal-body [data-rack-page]").forEach((el) => { el.onclick = () => openLumberRack("", el.dataset.rackPage); });
   }
 
   function rackAction(el) {
@@ -1567,30 +1591,49 @@ ACM.Game = (function () {
           ${ACM.Sheet ? ACM.Sheet.button(p.id, "Project sheet") : ""}
           <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">Maybe later</button></div>` : "";
     } else if (view === "jobs") {
-      const jobs = npcJobs(npc);
-      body += `<h3 style="margin-top:10px;">${escapeHtml(npc.name)} could use some help</h3><div class="dialog-actions" style="flex-direction:column;align-items:stretch;">` +
-        (jobs.length ? jobs.map((p) => `<div class="item-card"><div class="item-title">${p.title}</div><div class="item-meta">Pays ${payNote(p)} · up to +${repGain(p.starGain).toFixed(2)}★</div><p class="item-meta">${p.desc}</p><button class="btn-brass btn-sm" data-act="job-accept-npc" data-pid="${p.id}" data-npc="${id}">Accept commission</button></div>`).join("") : "<span class='item-meta'>Nothing right now. Check back as your rating grows.</span>") +
-        `</div><div class="dialog-actions"><button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">Back</button></div>`;
-    } else {
-      const open = businessOpen(id);
-      const meal = open ? MEALS[id] : null;
-      const jobs = npcJobs(npc);
-      const ho = handOverButtons(id), odd = ACM.OddJobs ? ACM.OddJobs.npcButtons(id) : "";
-      if (ho) body += `<div class="dialog-actions" style="flex-wrap:wrap;">${ho}</div>`;
-      if (odd) body += `<div class="dialog-actions" style="flex-wrap:wrap;">${odd}</div>`;
+      // 🔨 Work: finished pieces to hand over, their commissions, and small odd jobs
+      const jobs = npcJobs(npc), ho = handOverButtons(id), odd = ACM.OddJobs ? ACM.OddJobs.npcButtons(id) : "";
+      body += `<h3 style="margin-top:10px;">🔨 Work with ${escapeHtml(npc.name)}</h3>
+        ${ho ? `<div class="dialog-actions" style="flex-wrap:wrap;">${ho}</div>` : ""}
+        ${jobs.map((p) => `<div class="item-card"><div class="item-title">${p.title}</div><div class="item-meta">Pays ${payNote(p)} · up to +${repGain(p.starGain).toFixed(2)}★ · Tier ${p.tier}</div><p class="item-meta">${p.desc}</p><div class="dialog-actions"><button class="btn-brass btn-sm" data-act="job-accept-npc" data-pid="${p.id}" data-npc="${id}">Accept</button>${ACM.Sheet ? ACM.Sheet.button(p.id, "Project sheet") : ""}</div></div>`).join("")}
+        ${odd ? `<div class="item-card"><div class="item-title">Odd jobs</div><p class="item-meta">Quick paid help, today only.</p><div class="dialog-actions" style="flex-wrap:wrap;">${odd}</div></div>` : ""}
+        ${!jobs.length && !ho && !odd ? `<p class="item-meta">${escapeHtml(npc.name)} has nothing for you right now. Raise your rating and build the friendship, and bigger requests will come.</p>` : ""}
+        <div class="dialog-actions"><button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">← Back</button></div>`;
+    } else if (view === "talk") {
+      // 💬 Talk: chat, a gift, and what the friendship unlocks
       body += `<div class="dialog-actions">
-        <button class="btn-green btn-sm" data-act="chat" data-npc="${id}"${ho ? "" : " data-space"}>${r.talkDay === state.dayCount ? "Chat again" : "Chat (+friendship)"}</button>
-        <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="gift">Give a gift</button>
-        ${jobs.length ? `<button class="btn-brass btn-sm" data-act="npc" data-npc="${id}" data-view="jobs">Ask about work (${jobs.length})</button>` : ""}
-        ${id === "clara" && open ? `<button class="btn-brass btn-sm" data-act="provisions">Pantry food that keeps</button><button class="btn-brass btn-sm" data-act="provisions-sell">Sell her berries &amp; mushrooms</button>` : ""}
-        ${meal ? `<button class="btn-green btn-sm" data-act="meal" data-npc="${id}">${meal.name} ($${meal.cost}, +${meal.energy}⚡)</button>` : ""}
-        ${id === "seymour" && open ? `<button class="btn-wood btn-sm" data-act="shop-tools">Browse tools</button>` : ""}
-        ${id === "routledge" && open ? `<button class="btn-wood btn-sm" data-act="shop-mill">Buy lumber & saplings</button><button class="btn-wood btn-sm" data-act="shop-mill-svc">Milling service</button><button class="btn-wood btn-sm" data-act="shop-mill-sell">Sell wood</button>` : ""}
-        <button class="btn-wood btn-sm" data-act="close">Goodbye</button></div>
+          <button class="btn-brass btn-sm" data-act="chat" data-npc="${id}" data-space>${r.talkDay === state.dayCount ? "Chat again" : "Chat (+friendship)"}</button>
+          <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="gift">🎁 Give a gift</button>
+          <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">← Back</button></div>`;
+    } else if (view === "shop") {
+      // 🛒 a stall with nothing but a snack (Mateo); the bigger shops open their own window
+      const meal = businessOpen(id) ? MEALS[id] : null;
+      body += meal ? `<div class="dialog-actions"><button class="btn-brass btn-sm" data-act="meal" data-npc="${id}" data-space>${meal.name} ($${meal.cost}, +${Math.round(meal.energy * perkFx().mealMult)}⚡)</button>
+          <button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">← Back</button></div>`
+        : `<p class="item-meta">Closed for the day. Come back after 7:30 tomorrow morning.</p><div class="dialog-actions"><button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">← Back</button></div>`;
+    } else {
+      /* The front page, the same for every neighbour: at most one gold card for what's waiting with them (a finished
+         piece to hand over, then a commission they're offering, then an odd job), and three tabs, always in the same
+         order: Talk, Shop (shopkeepers only) and Work. The window's ✕ says goodbye. */
+      const open = businessOpen(id);
+      const jobs = npcJobs(npc), prods = productsFor(id), odd = ACM.OddJobs ? ACM.OddJobs.open().filter((j) => j.npc === id) : [];
+      let need = "";
+      if (prods.length) need = `<div class="npc-need"><span>★ Your <strong>${escapeHtml((projectById(prods[0].pid) || {}).title || "piece")}</strong> is ready for ${escapeHtml(npc.name)}.</span>${prods.map((pp) => `<button class="btn-brass btn-sm" data-act="handover" data-prod="${pp.id}" data-space>Hand it over (${pp.quality.name})</button>`).join("")}</div>`;
+      else if (jobs.length) need = `<div class="npc-need"><span>★ ${escapeHtml(npc.name)} has a commission for you: <strong>${escapeHtml(jobs[0].title)}</strong> (pays ${payNote(jobs[0])}).</span><button class="btn-brass btn-sm" data-act="npc" data-npc="${id}" data-view="offer:${jobs[0].id}" data-space>See the offer</button></div>`;
+      else if (odd.length) need = `<div class="npc-need"><span>★ ${escapeHtml(npc.name)} could use a hand: <strong>${escapeHtml(odd[0].title)}</strong> (+$${odd[0].pay}, ${odd[0].min} min, ${odd[0].e}⚡).</span><button class="btn-brass btn-sm" data-act="odd-do" data-id="${odd[0].id}" data-space>Help out</button></div>`;
+      const shopKind = { seymour: "shop-tools", routledge: "shop-mill", clara: "provisions" }[id];
+      const shopBtn = shopKind ? `<button class="btn-wood npc-tab" data-act="${shopKind}" ${open ? "" : "disabled"}>🛒 Shop</button>`
+        : MEALS[id] ? `<button class="btn-wood npc-tab" data-act="npc" data-npc="${id}" data-view="shop" ${open ? "" : "disabled"}>🛒 Shop</button>` : "";
+      const workN = jobs.length + odd.length + prods.length;
+      body += `${need}<div class="npc-tabs">
+          <button class="btn-wood npc-tab" data-act="npc" data-npc="${id}" data-view="talk" ${need ? "" : "data-space"}>💬 Talk</button>
+          ${shopBtn}
+          <button class="btn-wood npc-tab" data-act="npc" data-npc="${id}" data-view="jobs">🔨 Work${workN ? ` <span class="npc-count">${workN}</span>` : ""}</button>
+        </div>
         ${!open && SELLERS.includes(id) ? `<p class="item-meta" style="margin-top:4px;">🌙 ${id === "clara" ? "The café's" : id === "mateo" ? "The market's" : "The shop's"} closed for the day. ${id === "mateo" || id === "clara" ? "Come by" : "Come and see me"} for anything you need after 7:30 tomorrow morning.</p>` : ""}`;
     }
     const perks = (ACM.PERKS[id] || []).map((p) => `<div class="item-meta" style="margin-top:3px;${h >= p.h ? "" : "opacity:.6;"}">${h >= p.h ? "✅" : "🔒 " + p.h + "♥"} <strong>${p.name}</strong>: ${p.desc}</div>`).join("");
-    if (!view) body += `<div class="tut-box" style="margin-top:10px;"><strong>Friendship rewards</strong>${perks}</div>`;
+    if (view === "talk") body += `<div class="tut-box" style="margin-top:10px;"><strong>Friendship rewards</strong>${perks}</div>`;
     openModal(npc.name, body);
     document.querySelectorAll("#modal-body .gift-card canvas[data-icon]").forEach((cv) => { const g = cv.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(ACM.Icons.get(cv.dataset.icon), 0, 0); });
     const pc = document.getElementById("npc-portrait");
@@ -1628,11 +1671,11 @@ ACM.Game = (function () {
         openNpcDialog(id, `I'll need ${escapeHtml(ACM.REQUESTS[later.id].need)} one day. When you've got a bit more experience, come and talk to me about it.`, "");
         return;
       }
-      openNpcDialog(id, pickLine(npc, r) + (gain ? "" : ""), "");
+      openNpcDialog(id, pickLine(npc, r) + (gain ? "" : ""), "talk");
     } else if (act === "gift") {
       const npc = npcById(id), r = relOf(id), key = el.dataset.item;
-      if (r.giftDay === state.dayCount) { openNpcDialog(id, "You've already been generous today. Thank you!", ""); return; }
-      if (neededForJob(key)) { openNpcDialog(id, "Keep those boards for your commission! I'll be fine.", ""); return; }
+      if (r.giftDay === state.dayCount) { openNpcDialog(id, "You've already been generous today. Thank you!", "talk"); return; }
+      if (neededForJob(key)) { openNpcDialog(id, "Keep those boards for your commission! I'll be fine.", "talk"); return; }
       if (!ACM.NPC_HELPERS.suits(npc, key)) {
         const want = { food: "something good to eat", wood: "good wood", sapling: "a young tree for the orchard" };
         const kinds = (ACM.NPC_HELPERS.GIFT_KINDS[id] || []).map((k) => want[k]).filter(Boolean);
@@ -1647,11 +1690,12 @@ ACM.Game = (function () {
       addFriend(id, pts);
       logEvent("gift", { npc: id, item: key, lvl });
       if (ACM.Audio) ACM.Audio.sfx(lvl === "dislike" ? "bad" : "heart");
-      openNpcDialog(id, say, "");
+      openNpcDialog(id, say, "talk");
     } else if (act === "meal") {
       const m = MEALS[id];
       if (!businessOpen(id)) { openNpcDialog(id, "Sorry, I'm off for the night. Come by tomorrow!", ""); return; }
-      if (eat(m.cost, m.energy, m.name)) openNpcDialog(id, "Enjoy! Eat well, work well.", "");
+      // after eating you stay at the counter (Clara's café tabs, or Mateo's stall)
+      if (eat(m.cost, m.energy, m.name)) { if (id === "clara") openProvisions("Enjoy! Eat well, work well."); else openNpcDialog(id, "Enjoy! Eat well, work well.", "shop"); }
     } else if (act === "job-accept-npc") {
       const ok = acceptJob(el.dataset.pid);
       if (ok) toast("Commission accepted! Open the Layout Bench in your workshop to work on it.", "good");
@@ -2654,7 +2698,7 @@ ACM.Game = (function () {
         <div class="dialog-actions"><button class="btn-brass" id="bed-sleep" data-space>Sleep</button><button class="btn-wood btn-sm" data-act="close">Not yet</button></div>`);
       document.getElementById("bed-sleep").onclick = () => sleepWithFade();
     }
-    else if (id === "lumber_rack") openLumberRack();
+    else if (id === "lumber_rack") { rackPage = null; openLumberRack(); }   // opens on Mill logs if you have logs, otherwise My boards
     else if (id === "drying_stack" && ACM.Daily) ACM.Daily.openStack();
     else if (id === "broom" && ACM.Daily) ACM.Daily.openBroom();
     else if (id === "tool_wall") openToolWall();
@@ -2969,7 +3013,7 @@ ACM.Game = (function () {
       else if (act === "controls") openControls();
       else if (act === "inv-hold") { equipOrUse(Number(el.dataset.i)); }
       else if (act === "provisions") openProvisions();
-      else if (act === "provisions-sell") { openProvisions(); const h = document.getElementById("cafe-sell"); if (h) h.scrollIntoView({ block: "start" }); }
+      else if (act === "provisions-sell") openProvisions("", "sell");
       else if (act === "sell-food") sellFood(el.dataset.id, Number(el.dataset.n) || 1);
       else if (act === "rack-dry" && ACM.Daily) ACM.Daily.stackFromRack(el.dataset.id, Number(el.dataset.n) || 0);
       else if (act === "odd-do" && ACM.OddJobs) ACM.OddJobs.doJob(el.dataset.id);

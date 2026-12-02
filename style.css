@@ -1237,3 +1237,11 @@ body.fs #game-canvas { max-width: none; }
 .plan-list li.next { background: #fff3c4; border: 1px solid #e0b84a; }
 .plan-list li:not(.done):not(.next) { color: #6b5a45; }
 .plan-mark { flex: none; width: 16px; text-align: center; font-weight: bold; }
+
+/* the neighbour window (main.js openNpcDialog): one gold "needs you" card, then three tabs */
+.npc-need { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 8px 12px;
+  background: #fff3c4; border: 2px solid #e0b84a; border-radius: 8px; font-size: 0.95rem; }
+.npc-tabs { display: flex; gap: 8px; margin-top: 10px; }
+.npc-tab { flex: 1; padding: 10px 8px; font-size: 1rem; font-weight: bold; }
+.npc-tab:disabled { opacity: 0.45; cursor: default; }
+.npc-count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: #c0392b; color: #fff; font-size: 0.75rem; line-height: 18px; }
