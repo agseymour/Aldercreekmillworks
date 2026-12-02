@@ -31,7 +31,7 @@ ACM.Guide = (function () {
     if (el) el.remove();
     el = document.createElement("div");
     el.id = "bulletin";
-    const wx = { Sunny: "Clear skies today.", Cloudy: "Grey and cloudy.", Rain: "Rain today. Dress for mud.", Snow: "Snow is falling.", Windy: "Breezy out." }[s.weather] || "";
+    const wx = { Sunny: "Clear skies today.", Cloudy: "Grey and cloudy.", Rain: "Rain today. Dress for mud.", Snow: "Snow is falling.", Breezy: "Breezy out: hold on to your hat." }[s.weather] || "";
     el.innerHTML = `<div class="bl-head">📰 Blomidon Bulletin <span>${esc(s.season)}, Day ${s.dayCount}</span></div>
       <div class="bl-body">${wx} <strong>Today:</strong> ${ms ? ms.html : "Look around the village."}${ACM.Daily ? ACM.Daily.choresLine() : ""}</div>
       <button class="btn-brass btn-sm" id="bl-ok">Got it</button>`;
