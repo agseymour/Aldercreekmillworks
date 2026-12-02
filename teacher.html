@@ -89,6 +89,7 @@
 <script src="art-icons.js?v=107"></script>
 <script src="data-questions.js?v=107"></script>
 <script src="data-repairs.js?v=107"></script>
+<script src="achievements.js?v=125"></script>
 <script src="cloud-sync.js?v=107"></script>
 <script>
 (function () {
@@ -98,6 +99,7 @@
   // Every number read from a save goes through num(); text goes through esc() when rendered.
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const ACH = (window.ACM && ACM.Achievements && ACM.Achievements.LIST) || [];
   const PERMITS = (window.ACM && ACM.SAFETY) || [];
   const MEASURE_TOTAL = 32, STORY_TOTAL = 5;
   let CLASS = "", students = [], sortKey = "name", sortAsc = true, selected = null, mode = "";
@@ -161,7 +163,13 @@
     const lessonTries = Object.values(dl).reduce((x, r) => x + num(r && r.att), 0);
     const designEv = ev.filter((e) => e.t === "design");
     const planAcc = designEv.length ? designEv.reduce((x, e) => x + (num(e.total) ? num(e.ok) / num(e.total) : 0), 0) / designEv.length : null;
+    // achievement badges (achievements.js): which are earned and on what game day
+    const achGot = s.ach && s.ach.got && typeof s.ach.got === "object" ? s.ach.got : {};
+    const ach = ACH.map((b) => ({ id: b.id, name: b.name, icon: b.icon, desc: b.desc, day: own(achGot, b.id) ? num(achGot[b.id]) : null }));
+    const achN = ach.filter((x) => x.day != null).length;
+    const achSq = num(s.ach && s.ach.squirrels), achCouch = num(s.ach && s.ach.couchBest);
     const a = {
+      ach, achN, achSq, achCouch,
       lessonsDone, lessonTries, designs: designEv.length, planAcc,
       testMode: !!s.testMode || ev.some((e) => e.t === "test"),
       builds: builds.length, pending, repairs, repairTotal: repairIds.length, bays, safetyEv, lastSafety, quizEv: quizzes, perDay,
@@ -225,6 +233,7 @@
     ["trend", "Mistakes early→recent", trend, (a) => (a.late != null && a.early != null ? a.late - a.early : 99)],
     ["quiz", "Quiz accuracy", (a) => (a.quizN ? `<span class="barbg"><span class="bar" style="width:${Math.round(a.quizPct * 70)}px"></span></span>${pct(a.quizPct)} <span class="note">(${a.quizN})</span>` : "—"), (a) => (a.quizPct == null ? -1 : a.quizPct)],
     ["permits", "Permits", (a) => `${a.permitsPassed}/${a.permits.length}`, (a) => a.permitsPassed],
+    ["ach", "Achievements", (a) => `${a.achN}/${ACH.length}${a.achN ? ` <span class="note" title="${esc(a.ach.filter((x) => x.day != null).map((x) => x.name).join(", "))}">${a.ach.filter((x) => x.day != null).map((x) => x.icon).join("")}</span>` : ""}`, (a) => a.achN],
     ["measure", "Measuring", (a) => `${a.measureOk}/${a.measureTries}`, (a) => a.measureOk],
     ["pending", "Built / handed over", (a) => `${a.builds} / ${a.delivered}${a.pending ? ` <span class="pill warn">${a.pending} waiting</span>` : ""}`, (a) => a.pending],
     ["repairs", "Village repairs", (a) => `${a.repairs.length}/${a.repairTotal}`, (a) => a.repairs.length],
@@ -244,6 +253,7 @@
       ["Avg stars", "★ " + mean((s) => s.stars).toFixed(2)],
       ["Avg quiz accuracy", qs.length ? pct(qs.reduce((x, s) => x + s.quizPct, 0) / qs.length) : "—"],
       ["Avg permits", mean((s) => s.permitsPassed).toFixed(1) + "/" + PERMITS.length],
+      ["Avg achievements", mean((s) => s.achN).toFixed(1) + "/" + ACH.length],
       ["Commissions delivered", students.reduce((x, s) => x + s.delivered, 0)],
       ["Need attention", students.filter((s) => s.flags.length).length]
     ].map(([l, v]) => `<div class="card tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
@@ -323,6 +333,8 @@
         <div class="row"><span>Certification exams passed</span><span>${s.examsPassed}/${s.examsTaken}</span></div></div>
       <div class="card"><h3>Quiz accuracy by topic (weakest first)</h3>${catRows}</div>
       <div class="card"><h3>Safety permits</h3>${permRows}${lastMiss(s)}</div>
+      <div class="card"><h3>Achievements (${s.achN}/${ACH.length})</h3>${s.ach.map((x) => `<div class="row"><span>${x.icon} ${esc(x.name)} <span class="note">· ${esc(x.desc)}</span></span><span class="${x.day != null ? "good" : "note"}" style="white-space:nowrap">${x.day != null ? "✓ day " + x.day : "not yet"}</span></div>`).join("")}
+        <div class="note" style="margin-top:6px">Giant squirrel sightings: ${s.achSq} · longest couch streak: ${s.achCouch} night${s.achCouch === 1 ? "" : "s"}</div></div>
       <div class="card"><h3>Habits &amp; story</h3>
         <div class="row"><span>Measuring &amp; squaring correct</span><span>${s.measureOk}/${s.measureTries} · ${s.measureFound}/${MEASURE_TOTAL} spots</span></div>
         <div class="row"><span>Trees felled / planted</span><span>${s.felled} / ${s.planted}</span></div>
@@ -351,8 +363,8 @@
   }
 
   function csv() {
-    const head = ["student", "last_saved", "days", "stars", "tier", "delivered", "excellent", "good", "fair", "rough", "mistakes_early", "mistakes_recent", "quiz_answered", "quiz_correct", "permits_passed", "permit_attempts", "measure_ok", "measure_tries", "story_stage", "no_permit_events", "dropped_mid_build", "built", "pending_handover", "repairs", "bays", "draft_lessons", "designs", "plan_accuracy", "care_visits_last10", "care_last_visit", "sweeps", "stack_checks", "glueups_clean", "glueups_dented", "waterings", "flags"];
-    const rows = students.map((s) => [s.name, s.updated || "", s.days, s.stars.toFixed(2), s.tier, s.delivered, s.q.Excellent, s.q.Good, s.q.Fair, s.q.Rough, s.early == null ? "" : s.early.toFixed(2), s.late == null ? "" : s.late.toFixed(2), s.quizN, s.quizOk, s.permitsPassed, s.permitAttempts, s.measureOk, s.measureTries, s.story, s.noPermit, s.dropped, s.builds, s.pending, s.repairs.length, s.bays, s.lessonsDone, s.designs, s.planAcc == null ? "" : s.planAcc.toFixed(2), s.care.visits10, s.care.last, s.sweeps, s.checks, s.glueUps, s.dents, s.waterings, s.flags.join("; ")]);
+    const head = ["student", "last_saved", "days", "stars", "tier", "delivered", "excellent", "good", "fair", "rough", "mistakes_early", "mistakes_recent", "quiz_answered", "quiz_correct", "permits_passed", "permit_attempts", "measure_ok", "measure_tries", "story_stage", "no_permit_events", "dropped_mid_build", "built", "pending_handover", "repairs", "bays", "draft_lessons", "designs", "plan_accuracy", "care_visits_last10", "care_last_visit", "sweeps", "stack_checks", "glueups_clean", "glueups_dented", "waterings", "achievements", "achievements_earned", "flags"];
+    const rows = students.map((s) => [s.name, s.updated || "", s.days, s.stars.toFixed(2), s.tier, s.delivered, s.q.Excellent, s.q.Good, s.q.Fair, s.q.Rough, s.early == null ? "" : s.early.toFixed(2), s.late == null ? "" : s.late.toFixed(2), s.quizN, s.quizOk, s.permitsPassed, s.permitAttempts, s.measureOk, s.measureTries, s.story, s.noPermit, s.dropped, s.builds, s.pending, s.repairs.length, s.bays, s.lessonsDone, s.designs, s.planAcc == null ? "" : s.planAcc.toFixed(2), s.care.visits10, s.care.last, s.sweeps, s.checks, s.glueUps, s.dents, s.waterings, s.achN, s.ach.filter((x) => x.day != null).map((x) => x.name).join("; "), s.flags.join("; ")]);
     const text = [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = `${CLASS}_class_report.csv`; a.click();
   }

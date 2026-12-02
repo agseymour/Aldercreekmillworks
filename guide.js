@@ -239,5 +239,5 @@ ACM.Guide = (function () {
     }, 1500);
   }
   window.addEventListener("DOMContentLoaded", () => setTimeout(init, 0));
-  return { refresh, bulletin, openPhone, maybeText, compose, phone, toggleFs };
+  return { refresh, bulletin, openPhone, maybeText, compose, phone, toggleFs, sendText };
 })();

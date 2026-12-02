@@ -641,7 +641,9 @@ ACM.Game = (function () {
   function sleepNow(passedOut, opts) {
     opts = opts || {};
     let fee = 0;
-    if (!houseBuilt() && !opts.free && !passedOut) { fee = couchFee(); state.cash -= fee; logEvent("couch", { fee }); }
+    const onCouch = !houseBuilt() && !opts.free && !passedOut;
+    if (onCouch) { fee = couchFee(); state.cash -= fee; logEvent("couch", { fee }); }
+    if (ACM.Achievements) ACM.Achievements.night(onCouch);                 // the couch streak, and anything earned today
     advanceDay("");
     spoilFood();
     state.timeMin = passedOut ? 480 : 360;
@@ -651,6 +653,7 @@ ACM.Game = (function () {
     toast(passedOut ? `You woke at 8:00. (${state.season}, Day ${state.dayCount} — ${state.weather})` : `You slept well. A new day dawns: ${state.season}, Day ${state.dayCount} — ${state.weather}.`, "good");
     if (fee) setTimeout(() => toast(`You paid Dr. Alverez $${fee} for a night on the couch (5% of your cash, at least $${COUCH_MIN}). Build your house's walls and roof to sleep for free.`, ""), 900);
     logEvent("sleep", { passedOut: !!passedOut });
+    if (ACM.Achievements) ACM.Achievements.morning();                      // neighbours text about yesterday's badges
     updateHUD();
     ACM.CloudSync.saveToCloud(state);
   }
@@ -898,6 +901,7 @@ ACM.Game = (function () {
       return;
     }
     logEvent("enter", { b: bid });
+    if (ACM.Achievements) ACM.Achievements.entered(bid);                      // Shop Local
     ACM.World.enterBuilding(bid);
   }
 
@@ -985,6 +989,7 @@ ACM.Game = (function () {
     const n = state.feltToday.n;
     if (Math.random() >= squirrelChance(n)) return false;
     logEvent("squirrel", { n });
+    if (ACM.Achievements) ACM.Achievements.squirrel();                        // Animal Spotter
     setTimeout(() => {
       openModal("A GIANT SQUIRREL!", `<div style="text-align:center">
         <canvas id="sq-art" style="width:288px;height:256px;image-rendering:pixelated;max-width:100%"></canvas>
@@ -1515,6 +1520,7 @@ ACM.Game = (function () {
   function openNpcDialog(id, speech, view) {
     const npc = npcById(id);
     if (!npc) return;
+    if (speech == null && ACM.Achievements) ACM.Achievements.talked(id);      // a conversation started (Chatty Kathy)
     const r = relOf(id);
     const h = ACM.NPC_HELPERS.heartsFor(r.pts);
     if (speech == null) {
@@ -1992,9 +1998,12 @@ ACM.Game = (function () {
 
   function openBadgesTab() {
     if (!ACM.Safety || !ACM.Safety.badgeCase) return openStatsTab();
-    openModal(`${state.shopName}: Safety badges`, `${menuTabs("badges")}
+    openModal(`${state.shopName}: Badges`, `${menuTabs("badges")}
+      ${ACM.Achievements ? ACM.Achievements.caseHtml() : ""}
+      <h3 class="ach-h">🦺 Safety permits</h3>
       ${ACM.Safety.badgeCase(ACM.Game)}`);
     ACM.Safety.bindBadgeCase(ACM.Game, () => openInventoryModal("badges"));
+    if (ACM.Achievements) ACM.Achievements.bindCase();
   }
 
   // =====================================================================
