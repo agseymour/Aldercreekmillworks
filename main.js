@@ -612,6 +612,8 @@ ACM.Game = (function () {
         });
       });
     });
+    const cafe = ACM.CAFE && ACM.CAFE.buff(state);
+    if (cafe) Object.entries(cafe.fx).forEach(([k, v]) => { if (k in fx && typeof fx[k] === "number") fx[k] = ["maxEnergy", "payBonus", "freeMistakes", "growBonus"].includes(k) ? fx[k] + v : fx[k] * v; });
     return fx;
   }
   function applyMaxEnergy() {
@@ -855,13 +857,54 @@ ACM.Game = (function () {
       <div class="dialog-actions"><button class="btn-brass" data-act="close" data-space>Pocket it</button></div>`);
   }
   let cafePage = "menu";
+  /* Clara's menu: staples, today's two specials (each gives a small buff for the day) and the forager's plate */
+  function cafeMenuHtml() {
+    const C = ACM.CAFE, mm = perkFx().mealMult, buff = C.buff(state);
+    const row = (m, special) => `<tr><td>${m.icon} <strong>${escapeHtml(m.name)}</strong> <span class="item-meta">+${Math.round(m.energy * mm)}⚡</span><br>
+        <span class="item-meta">${special ? `<span style="color:#15803d;font-weight:bold">${escapeHtml(m.buff.label)}:</span> ${escapeHtml(m.buff.desc)}` : escapeHtml(m.blurb)}</span></td>
+        <td><button class="btn-brass btn-sm" data-act="cafe-eat" data-id="${m.id}" ${state.cash < m.cost ? "disabled" : ""}>$${m.cost}</button></td></tr>`;
+    const ck = C.cook, have = ck.from.reduce((a, id) => a + foodCount(id), 0);
+    return `<div class="tut-box"><strong>Clara:</strong> "Sit down, eat something hot. Woodworking on an empty stomach is how fingers go missing."</div>
+      ${buff ? `<p class="tag" style="background:#fde68a;margin:6px 0;">Today's boost, <strong>${escapeHtml(buff.label)}</strong>: ${escapeHtml(buff.desc)}</p>` : ""}
+      <h3>Today's specials <span class="item-meta">(${escapeHtml(state.season)}: a special's boost lasts the rest of the day)</span></h3>
+      <table class="shop-table"><tbody>${C.todays(state).map((m) => row(m, true)).join("")}</tbody></table>
+      <h3 style="margin-top:10px;">Always on the menu</h3>
+      <table class="shop-table"><tbody>${C.staplesFor(state).map((m) => row(m, false)).join("")}</tbody></table>
+      <h3 style="margin-top:10px;">Cook my forage</h3>
+      <p class="item-meta">Bring Clara ${ck.need} berries or mushrooms and she'll cook you a ${ck.name} for $${ck.cost} (+${Math.round((ck.energy + ck.need * ck.perItem) * mm)}⚡). You have ${have}.</p>
+      <button class="btn-green btn-sm" data-act="cafe-cook" ${have < ck.need || state.cash < ck.cost ? "disabled" : ""}>Cook me a ${ck.name} ($${ck.cost})</button>`;
+  }
+  function cafeEat(id) {
+    const m = ACM.CAFE.find(id);
+    if (!m) return;
+    if (!businessOpen("clara")) { toast("The café is closed. Clara serves from 7:30 AM to 5 PM.", "bad"); return; }
+    if (!eat(m.cost, m.energy, m.name)) return;
+    if (m.buff) { state.cafeBuff = { id: m.id, day: state.dayCount }; applyMaxEnergy(); setTimeout(() => toast(`${m.buff.label}! ${m.buff.desc}`, "good"), 900); }
+    state.stats.cafeMeals = (state.stats.cafeMeals || 0) + 1;
+    logEvent("cafe", { id: m.id });
+    openProvisions(m.buff ? `Enjoy your ${m.name}. ${m.buff.desc}` : "Enjoy! Eat well, work well.", "menu");
+  }
+  function cafeCook() {
+    const ck = ACM.CAFE.cook;
+    if (!businessOpen("clara")) { toast("The café is closed. Clara serves from 7:30 AM to 5 PM.", "bad"); return; }
+    let left = ck.need;
+    // use whatever there is most of first
+    const order = ck.from.filter((id) => foodCount(id) > 0).sort((a, b) => foodCount(b) - foodCount(a));
+    const have = order.reduce((a, id) => a + foodCount(id), 0);
+    if (have < ck.need) { toast(`Clara needs ${ck.need} berries or mushrooms to cook with.`, "bad"); return; }
+    if (state.cash < ck.cost) { toast("Not enough cash for that.", "bad"); return; }
+    const used = [];
+    order.forEach((id) => { while (left > 0 && foodCount(id) > 0) { takeFood(id); left--; used.push(ACM.FOODS[id].name); } });
+    if (!eat(ck.cost, ck.energy + ck.need * ck.perItem, ck.name)) return;
+    logEvent("cafe", { id: "forage_plate" });
+    openProvisions(`Clara turned your ${[...new Set(used)].join(" and ").toLowerCase()} into a ${ck.name}. Delicious!`, "menu");
+  }
   function openProvisions(note, page) {
     if (page) cafePage = page;
     const rows = ACM.PROVISIONS.map((id) => {
       const f = ACM.FOODS[id];
       return `<tr><td>${f.icon} <strong>${f.name}</strong> <span class="item-meta">+${f.energy}⚡ · never spoils</span></td><td>You have ${foodCount(id)}</td><td><button class="btn-brass btn-sm" data-act="buy-food" data-id="${id}">Buy ($${f.price})</button></td></tr>`;
     }).join("");
-    const hot = MEALS.clara;
     // foraged food Clara will buy: fresh pays full price, food on its last day pays half (sold oldest first)
     const forage = Object.keys(state.pantry || {}).filter((id) => ACM.FOODS[id] && ACM.FOODS[id].sell && foodCount(id) > 0);
     const left = cafeBuysLeft();
@@ -875,8 +918,7 @@ ACM.Game = (function () {
     const tabs = [["menu", "🍲 Menu"], ["pantry", "🥫 Pantry food"], ["sell", "💵 Sell forage", forageN]];
     const nav = `<div class="page-nav" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" class="page-btn ${k === cafePage ? "on" : ""}" data-cafe-page="${k}">${l}${n ? ` <span class="rv-n">${n}</span>` : ""}</button>`).join("")}</div>`;
     const pages = {
-      menu: `<div class="tut-box"><strong>Clara:</strong> "Sit down, eat something hot. Woodworking on an empty stomach is how fingers go missing."</div>
-        <p><button class="btn-brass" data-act="meal" data-npc="clara" data-space>${hot.name}, hot ($${hot.cost}, +${Math.round(hot.energy * perkFx().mealMult)}⚡)</button></p>`,
+      menu: cafeMenuHtml(),
       pantry: `<div class="tut-box"><strong>Clara:</strong> "Folks who work out in the bush take provisions. They keep in your pack and won't spoil. Eat one any time with the <strong>F</strong> key or from your Inventory."</div>
         <table class="shop-table"><tbody>${rows}</tbody></table>`,
       sell: `<p class="item-meta" id="cafe-sell">Clara: "Fresh berries and wild mushrooms go straight into my muffins and chowder. I'll pay full price for fresh picks, half for anything on its last day." ${left ? `She'll buy ${left} more today.` : "<strong>She has all she needs today.</strong>"}</p>
@@ -3050,6 +3092,8 @@ ACM.Game = (function () {
       else if (act === "inv-hold") { equipOrUse(Number(el.dataset.i)); }
       else if (act === "provisions") openProvisions();
       else if (act === "provisions-sell") openProvisions("", "sell");
+      else if (act === "cafe-eat") cafeEat(el.dataset.id);
+      else if (act === "cafe-cook") cafeCook();
       else if (act === "sell-food") sellFood(el.dataset.id, Number(el.dataset.n) || 1);
       else if (act === "rack-dry" && ACM.Daily) ACM.Daily.stackFromRack(el.dataset.id, Number(el.dataset.n) || 0);
       else if (act === "odd-do" && ACM.OddJobs) ACM.OddJobs.doJob(el.dataset.id);
