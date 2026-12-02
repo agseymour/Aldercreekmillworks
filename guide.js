@@ -12,7 +12,7 @@ ACM.Guide = (function () {
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const modalOpen = () => !document.getElementById("modal-overlay").classList.contains("hidden");
   const npc = (id) => (ACM.NPCS || []).find((n) => n.id === id);
-  const nm = (id) => (npc(id) ? npc(id).name.split(" ")[0] : id);
+  const nm = (id) => (npc(id) ? npc(id).name : id);           // full name: "Dr. Alverez", not "Dr."
   const hhmm = (m) => { m = Math.round(m); const h = Math.floor(m / 60) % 24, mm = m % 60; return ((h + 11) % 12 + 1) + ":" + String(mm).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
 
   // ---------------------------------------------------------------- mission card
@@ -89,8 +89,12 @@ ACM.Guide = (function () {
       case "story": return { from: "unknown", text: "…the kitchen is quiet today. Come by the gate when you can." };
       case "job": {
         const p = s.jobProgress || {};
-        if (ms.missingTool) return { from: "seymour", text: `Seymour here. The ${j.title} needs a tool you don't have yet. I've got it in stock when you want to stop by.` };
-        if (!p.lumberAssigned) return { from: "seymour", text: `Hi, Seymour. When are you coming by to get lumber lined up for your ${j.title.toLowerCase()}? I can help you pick good boards.` };
+        if (ms.step === "cert") return { from: "seymour", text: `Seymour here. The ${j.title.toLowerCase()} needs tools I can only sell you once you're certified. Take the exam at the Blueprint Desk in your workshop, then come see me.` };
+        if (ms.step === "buy") return { from: "seymour", text: `Seymour here. The ${j.title.toLowerCase()} needs a tool or some safety gear you don't have yet. I've got it in stock when you want to stop by.` };
+        if (ms.step === "permits") return { from: "alverez", text: `Dr. Alverez here. Before you run any machine for the ${j.title.toLowerCase()}, you need the safety permit for it. The Safety Board is in the schoolhouse.` };
+        if (ms.step === "lumber") return { from: "routledge", text: `Routledge here. You'll need boards for that ${j.title.toLowerCase()}. I've got good stock at the sawmill, or mill your own logs at your rack.` };
+        if (ms.step === "sweep") return { from: "seymour", text: "Seymour here. A dusty shop is a fire waiting to happen. Grab the broom before you run any more machines." };
+        if (!p.lumberAssigned) return { from: "seymour", text: `Hi, Seymour. Your boards are in the rack for the ${j.title.toLowerCase()}. Pick them out at the Layout Bench and get measuring!` };
         const cn = (ACM.NPCS || []).find((n) => j.client && j.client.indexOf(n.clientKey) === 0);
         return { from: cn ? cn.id : "mateo", text: `No rush on the ${j.title.toLowerCase()}, but I'm looking forward to it!` };
       }

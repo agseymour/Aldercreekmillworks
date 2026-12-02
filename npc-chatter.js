@@ -261,7 +261,7 @@ ACM.Chatter = (function () {
     return "Hello again, " + nm + ".";
   }
 
-  function firstName(npc) { return String(npc.name || "").split(" ").pop(); }
+  function firstName(npc) { return String(npc.name || ""); }   // whole name: "Mrs. Gable", never just "Gable"
   function stripTags(h) { return String(h || "").replace(/<[^>]+>/g, ""); }
   function hashStr(s) { let x = 0; for (let i = 0; i < s.length; i++) x = (Math.imul(x, 31) + s.charCodeAt(i)) | 0; return x; }
 

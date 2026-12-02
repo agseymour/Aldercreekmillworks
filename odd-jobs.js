@@ -66,7 +66,7 @@ ACM.OddJobs = (function () {
       const done = o.done.includes(j.id);
       return `<div class="item-card ${done ? "owned" : ""}"><div class="item-title">${j.title} <span class="tag">$${j.pay}</span></div>
         <p class="item-meta">For <strong>${npcName(j.npc)}</strong> (find them ${WHERE[j.npc] || "around the village"}) · ${toolNames(j)} · about ${j.min} min, ${j.e}⚡</p>
-        ${done ? `<span class="tag" style="background:#bbf7d0;">Done, thanks!</span>` : `<p class="item-meta">Talk to ${npcName(j.npc).split(" ").pop()} to do it.</p>`}</div>`;
+        ${done ? `<span class="tag" style="background:#bbf7d0;">Done, thanks!</span>` : `<p class="item-meta">Talk to ${npcName(j.npc)} to do it.</p>`}</div>`;
     }).join("");
     return `<h3 style="margin-top:14px;">Odd jobs today</h3>
       <p class="item-meta">Quick paid tasks for the neighbours, using tools you already own. New ones are posted every morning; any you don't get to go to someone else at the end of the day. Repeat commissions pay less for a few days, so odd jobs are a good way to keep cash coming in while you save for your next tool.</p>
@@ -92,7 +92,7 @@ ACM.OddJobs = (function () {
     g.updateHUD();
     g.openModal(`Odd job done: ${j.title}`, `<p><strong>${npcName(j.npc)}</strong>: "That's perfect, thank you!" <strong>+$${j.pay}</strong></p>
       <div class="tut-box" style="margin:8px 0;"><strong>Shop tip:</strong> ${j.tip}</div>
-      <div class="dialog-actions"><button class="btn-brass" data-act="npc" data-npc="${j.npc}" data-view="" data-space>Back to ${npcName(j.npc).split(" ").pop()}</button><button class="btn-wood btn-sm" data-act="close">Done</button></div>`);
+      <div class="dialog-actions"><button class="btn-brass" data-act="npc" data-npc="${j.npc}" data-view="" data-space>Back to ${npcName(j.npc)}</button><button class="btn-wood btn-sm" data-act="close">Done</button></div>`);
   }
   return { JOBS, today, open, boardHtml, npcButtons, doJob };
 })();

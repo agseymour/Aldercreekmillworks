@@ -1059,19 +1059,37 @@ ACM.World = (function () {
   }
 
   // --- goal guide: resolves ACM.Game.goalTarget() to a point in the world (outdoors only) ---
-  let goalPt = null, goalAt = -99;
+  let goalPt = null, goalAt = -99, goalWhere = "";
   /* the yellow arrows and mini-map pings: the current mission, plus everyone waiting on a finished piece
      (deliveries always show, whatever the mission bar says) */
   function resolveGoal() {
-    if (tick - goalAt < 20) return goalPt;
-    goalAt = tick; goalPt = null;
-    if (scene || !ACM.Game || !ACM.Game.goalTarget) return null;
+    const where = scene ? scene.id : "";
+    if (tick - goalAt < 20 && goalWhere === where) return goalPt;
+    goalAt = tick; goalPt = null; goalWhere = where;
+    if (!ACM.Game || !ACM.Game.goalTarget) return null;
+    if (scene) return (goalPt = resolveIndoors());
     const list = [], seen = new Set();
     const addPt = (g) => { const pt = g && resolveOne(g); if (pt && !seen.has(Math.round(pt.x) + "," + Math.round(pt.y))) { seen.add(Math.round(pt.x) + "," + Math.round(pt.y)); list.push(pt); } };
     (ACM.Game.deliveryTargets ? ACM.Game.deliveryTargets() : []).forEach(addPt);
     addPt(ACM.Game.goalTarget());
     goalPt = list.length ? list : null;
     return goalPt;
+  }
+  /* Inside a building: point at the counter, board or person the goal is about if it's in here; if the goal is
+     somewhere else, point at the way out. */
+  function resolveIndoors() {
+    const goals = (ACM.Game.deliveryTargets ? ACM.Game.deliveryTargets() : []).concat([ACM.Game.goalTarget()]).filter(Boolean);
+    if (!goals.length) return null;
+    const out = [];
+    goals.forEach((g) => {
+      if (g.inside && g.inside.scene === scene.id) {
+        const st = scene.stations.find((q) => q.id === g.inside.station);
+        if (st) out.push({ x: st.sx, y: st.sy - 46, label: st.shortLabel });
+      } else if (g.npc && scene.npc && scene.npc.id === g.npc) out.push({ x: scene.npc.px, y: scene.npc.py - 54, label: g.npc });
+    });
+    if (out.length) return out;
+    const ex = scene.stations.find((q) => q.id === "exit");
+    return ex ? [{ x: ex.sx, y: ex.sy - 30, label: "exit" }] : null;
   }
   function resolveOne(g) {
     let goalPt = null;
@@ -1615,6 +1633,10 @@ ACM.World = (function () {
     ctx.globalCompositeOperation = "source-over";
     if (activeStation) AW.drawStationMarker(ctx, activeStation, tick);
     ctx.restore();
+    { // the goal arrow indoors: at what you came in for, or at the door if your goal is outside
+      const z = scene.zoom || 1, goals = resolveGoal();
+      if (goals && AW.drawGoalArrow) goals.forEach((g) => AW.drawGoalArrow(ctx, g, { x: camera.x * z, y: camera.y * z, wz: z }, VIEW_W, VIEW_H, player));
+    }
     ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
     ctx.textAlign = "left";
     ctx.fillStyle = "rgba(24,15,9,0.8)"; ctx.fillRect(10, 62, ctx.measureText(def.name).width + 20, 22);

@@ -1529,15 +1529,23 @@ ACM.ArtWorld = (function () {
   }
 
 
+  /* "You can use this": a cream keyboard key showing your interact key, floating gently over what you're next to.
+     Deliberately nothing like the gold mission arrow (no arrow shape, no gold, no glow), so the two are never
+     mistaken for each other: the arrow says where to go, the key says what you can use right here. */
   function drawStationMarker(c, st, tick) {
-    const x = st.sx, y = st.sy - 34 + Math.sin(tick / 10) * 3;
-    R(c, "rgba(0,0,0,0.3)", x - 10, st.sy - 2, 20, 4);
-    R(c, "#f0be59", x - 3, y, 6, 6);
-    R(c, "#f0be59", x - 6, y - 4, 12, 4);
-    R(c, "#f0be59", x - 9, y - 8, 18, 4);
-    R(c, "#6b4a15", x - 9, y - 9, 18, 1);
-    if (ACM.PixelFont) ACM.PixelFont.draw(c, "E", x + 0.5, y - 7, { align: "center", color: "#241509" });
-    else { c.font = 'bold 10px "Trebuchet MS", sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#241509"; c.fillText("E", x, y - 4); }
+    let label = ACM.Settings && ACM.Settings.keyLabel ? ACM.Settings.keyLabel("interact") : "E";
+    label = String(label).toUpperCase();
+    const pixel = ACM.PixelFont && /^[A-Z0-9]{1,5}$/.test(label);
+    if (!pixel && !/^[A-Z0-9]$/.test(label) && label.length !== 1) label = label.slice(0, 1);
+    const tw = pixel ? label.length * 6 - 1 : 7, kw = Math.max(13, tw + 8), kh = 13;
+    const x = Math.round(st.sx - kw / 2), y = Math.round(st.sy - 40 + Math.sin(tick / 14) * 1.5);
+    R(c, "rgba(0,0,0,0.25)", x + 1, st.sy - 2, kw - 2, 3);                       // soft shadow on the floor
+    R(c, "#3b2a1a", x - 1, y - 1, kw + 2, kh + 4);                                // outline
+    R(c, "#b9ab90", x, y + kh - 1, kw, 4);                                        // the key's side (it looks pressable)
+    R(c, "#fbf6e8", x, y, kw, kh);                                                // key top
+    R(c, "#ffffff", x + 1, y + 1, kw - 2, 1);
+    if (pixel) ACM.PixelFont.draw(c, label, x + kw / 2 + 0.5, y + 3, { align: "center", color: "#3b2a1a" });
+    else { c.font = 'bold 10px "Trebuchet MS", sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#3b2a1a"; c.fillText(label, x + kw / 2, y + kh / 2 + 1); }
   }
 
   function drawTileCursor(c, tx, ty, ok) {
@@ -2008,6 +2016,7 @@ ACM.ArtWorld = (function () {
     PAL,
     skyAt,
     drawLighting,
+    drawGoalArrow,
     fmtTime,
     drawNpcBubble,
     drawChatPuff,
