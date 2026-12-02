@@ -36,3 +36,6 @@ The dashboard's **Daily care** column shows how many of the last 10 class days e
 - Safety questions marked unconfirmed in `SAFETY_ANSWER_KEY.md` are not graded until you confirm them.
 - Flags are prompts for a conversation, not grades.
 - **Slow Chromebooks:** press Esc, then **⚙️ Settings**. *Lite* graphics (the default on Chromebooks) keeps the look with simpler rain and fewer effects; *No Effects* turns off weather particles, shadows, smoke and colour effects for the smoothest play. The same window lets students rebind movement and action keys. Settings are saved per computer, not per student.
+
+## Classroom signs
+Open `signage/editor.html` (the **Sign Maker**) to make and print signs in the game's style: door signs, posters, business-card machine tags (10 per page, Avery 8371/5371 layout) and the sawdust meter. Tick **Ink-saver** for a white-background version. Start from any of the ready-made signs in **Start from an example**, change the words, pictures and colours, then **Download PNG** or **Print** (choose Margins: None and turn on Background graphics; Save as PDF for a PDF). Designs are saved in that browser; use **Export** to back them up.

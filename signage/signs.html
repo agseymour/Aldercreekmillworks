@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Blomidon Millworks: classroom sign set</title>
+<style>
+  @font-face { font-family: "Patrick Hand"; src: url("fonts/PatrickHand.woff2") format("woff2"); }
+  body { margin: 0; background: #231710; color: #f5ebd6; font-family: "Patrick Hand", sans-serif; }
+  #sheet { display: block; max-width: 100vw; max-height: 100vh; margin: 0 auto; }
+  #menu { padding: 8px; font-size: 18px; } #menu a { color: #f0be59; margin-right: 10px; }
+</style>
+</head>
+<body>
+<!-- Renders one sign from sign-set.js:  signs.html?sign=<id>[&ink=1]   (used by export.js; the Sign Maker is editor.html) -->
+<div id="menu"></div>
+<canvas id="sheet"></canvas>
+<script src="../pixel-font.js"></script>
+<script src="../art-icons.js"></script>
+<script src="../art-critters.js"></script>
+<script src="sign-kit.js"></script>
+<script src="sign-set.js"></script>
+<script>
+  const q = new URLSearchParams(location.search), ink = q.get("ink") === "1";
+  const entry = SignSet.list.find((e) => e.id === q.get("sign")) || SignSet.list[0];
+  document.getElementById("menu").innerHTML = SignSet.list.map((e) => `<a href="?sign=${e.id}${ink ? "&ink=1" : ""}">${e.name}</a>`).join("");
+  SignKit.ready().then(() => {
+    const info = SignKit.render(Object.assign({}, entry.spec, { ink }), document.getElementById("sheet"));
+    document.body.dataset.inches = info.inches.join("x");
+    document.body.dataset.ready = "1";
+  });
+</script>
+</body>
+</html>
