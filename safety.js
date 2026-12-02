@@ -213,5 +213,5 @@ ACM.Safety = (function () {
     return ACM.SAFETY.map((t) => { const r = S[t.id] || {}; return { id: t.id, name: t.name, att: r.att || 0, best: r.best || 0, passed: !!r.passed }; });
   }
 
-  return { openBoard, has, gate, missingFor, passedCount, summary, review, badgeCase, bindBadgeCase };
+  return { openBoard, has, gate, missingFor, passedCount, summary, review, badgeCase, bindBadgeCase, paintBadge };
 })();
