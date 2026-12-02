@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Blomidon Millworks: Sign Maker</title>
+<style>
+  @font-face { font-family: "Patrick Hand"; src: url("fonts/PatrickHand.woff2") format("woff2"); }
+  :root { --bg: #231710; --wood: #3b2416; --wood2: #5a3822; --parch: #f5ebd6; --parch2: #e3d2b0; --brass: #d49b35; --brass2: #f0be59; --ink: #241811; --red: #b5382a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Trebuchet MS", "Segoe UI", sans-serif; }
+  header { background: linear-gradient(180deg, #4b2e1b, #341e11); border-bottom: 3px solid var(--brass); color: var(--parch); padding: 10px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-family: "Patrick Hand", sans-serif; font-weight: normal; margin: 0; font-size: 28px; }
+  header .sub { opacity: 0.8; font-size: 14px; }
+  #wrap { display: grid; grid-template-columns: 380px 1fr; gap: 0; min-height: calc(100vh - 58px); }
+  #panel { background: var(--parch); border-right: 3px solid var(--brass); padding: 12px 14px 40px; overflow-y: auto; max-height: calc(100vh - 58px); }
+  #stage { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 18px; gap: 12px; overflow: auto; max-height: calc(100vh - 58px); }
+  #preview { max-width: 100%; max-height: calc(100vh - 150px); box-shadow: 0 10px 28px rgba(0,0,0,0.6); background: #fff; }
+  #preview.tag { width: 700px; max-height: none; }
+  fieldset { border: 2px solid var(--parch2); border-radius: 8px; margin: 0 0 12px; padding: 8px 10px 10px; background: #fbf4e3; }
+  legend { font-weight: bold; color: #5a3822; padding: 0 6px; }
+  label { display: block; font-size: 13px; font-weight: bold; color: #5a3822; margin: 8px 0 3px; }
+  label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: normal; color: var(--ink); margin: 4px 10px 4px 0; }
+  input[type=text], textarea, select, input[type=number] { width: 100%; padding: 6px 8px; border: 2px solid var(--parch2); border-radius: 6px; font: inherit; background: #fff; }
+  textarea { min-height: 64px; }
+  textarea:not(.pixel) { resize: vertical; font-family: "Patrick Hand", sans-serif; font-size: 18px; }
+  input.pixel { text-transform: uppercase; letter-spacing: 1px; font-family: monospace; font-weight: bold; }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; }
+  .hint { font-size: 12px; color: #7c5032; margin-top: 3px; }
+  .warn { font-size: 12px; color: var(--red); font-weight: bold; }
+  button { font: inherit; font-weight: bold; cursor: pointer; border-radius: 6px; padding: 7px 12px; border: 2px solid #754c11; background: linear-gradient(180deg, var(--brass2), var(--brass)); color: #241509; }
+  button.wood { background: var(--wood2); color: var(--parch); border-color: #8a5c3c; }
+  button.small { padding: 3px 8px; font-size: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .icongrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .icongrid label { margin: 0; display: flex; flex-direction: column; align-items: center; border: 2px solid transparent; border-radius: 6px; padding: 2px; cursor: pointer; font-weight: normal; font-size: 10px; text-align: center; color: var(--ink); background: #fff; }
+  .icongrid label.on { border-color: var(--brass); background: #fff3d6; }
+  .icongrid img { width: 40px; height: 40px; image-rendering: pixelated; }
+  .icongrid input { display: none; }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .swatches button { width: 30px; height: 30px; padding: 0; border: 3px solid #fff; box-shadow: 0 0 0 1px #0004; }
+  .swatches button.on { border-color: var(--brass2); box-shadow: 0 0 0 2px #754c11; }
+  .zone { border: 1px dashed var(--parch2); border-radius: 6px; padding: 4px 6px; margin-bottom: 6px; }
+  #saved { list-style: none; margin: 6px 0 0; padding: 0; }
+  #saved li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--parch2); font-size: 14px; }
+  #saved li span { flex: 1; cursor: pointer; text-decoration: underline; color: #5a3822; }
+  #queueInfo { color: var(--parch); font-size: 14px; }
+  .help { color: var(--parch); max-width: 760px; font-size: 14px; opacity: 0.85; line-height: 1.4; }
+  #print-area { display: none; }
+  @page land { size: 11in 8.5in; margin: 0; }
+  @page port { size: 8.5in 11in; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    header, #wrap { display: none !important; }
+    #print-area { display: block; }
+    .page { position: relative; overflow: hidden; break-after: page; }
+    .page.land { page: land; width: 11in; height: 8.5in; }
+    .page.port { page: port; width: 8.5in; height: 11in; }
+    .page > img.full { display: block; width: 100%; height: 100%; }
+    .card { position: absolute; width: 3.5in; height: 2in; }
+    .card img { display: block; width: 100%; height: 100%; }
+    .mark { position: absolute; background: #999; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Blomidon Millworks Sign Maker</h1>
+  <span class="sub">Make classroom signs in the game's style. Everything stays in this browser.</span>
+</header>
+<div id="wrap">
+  <div id="panel">
+    <fieldset>
+      <legend>Start</legend>
+      <label for="example">Start from an example</label>
+      <select id="example"></select>
+      <label for="template">Layout</label>
+      <select id="template"></select>
+      <label class="inline"><input type="checkbox" id="ink" /> Ink-saver (white background)</label>
+    </fieldset>
+    <div id="fields"></div>
+    <fieldset>
+      <legend>My designs</legend>
+      <div class="row"><input type="text" id="saveName" placeholder="Name this design" /><button class="small" id="btnSave" style="flex:0 0 auto">Save</button></div>
+      <ul id="saved"></ul>
+      <div class="row" style="margin-top:8px">
+        <button class="wood small" id="btnExport">Export all (.json)</button>
+        <button class="wood small" id="btnImport">Import .json</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden />
+      </div>
+      <div class="hint">Designs are saved in this browser only. Use Export to back them up or move them to another computer.</div>
+    </fieldset>
+  </div>
+  <div id="stage">
+    <div class="actions">
+      <button id="btnPng">Download PNG</button>
+      <button id="btnPrint">Print this</button>
+      <button class="wood" id="btnQueue">Add to print batch</button>
+      <button class="wood" id="btnPrintQueue">Print batch</button>
+      <button class="wood" id="btnClearQueue">Clear batch</button>
+      <span id="queueInfo"></span>
+    </div>
+    <canvas id="preview"></canvas>
+    <div class="help">
+      <b>Printing:</b> In the print window, choose <b>Margins: None</b> and turn on <b>Background graphics</b>. Use <b>Save as PDF</b> to get a PDF.
+      Machine tags print 10 per letter page (2 &times; 5, the same layout as Avery 8371/5371 business-card sheets), with light cut marks for plain cardstock.
+      Use <b>Add to print batch</b> to collect several designs and print them together.
+    </div>
+  </div>
+</div>
+<div id="print-area"></div>
+
+<script src="../pixel-font.js"></script>
+<script src="../art-icons.js"></script>
+<script src="../art-critters.js"></script>
+<script src="sign-kit.js"></script>
+<script src="sign-set.js"></script>
+<script>
+(function () {
+  const K = SignKit, $ = (id) => document.getElementById(id);
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  let spec = clone(Object.assign({ template: "door" }, K.TEMPLATES.door.defaults));
+  const queue = [];
+
+  /* ---------------------------------------------------------------- form building blocks */
+  const fields = $("fields");
+  function section(title) { const f = document.createElement("fieldset"); f.innerHTML = `<legend>${title}</legend>`; fields.appendChild(f); return f; }
+  function warnFor(el, value) {
+    let w = el.nextElementSibling && el.nextElementSibling.classList.contains("warn") ? el.nextElementSibling : null;
+    const bad = K.unsupported(value || "");
+    if (!bad.length) { if (w) w.remove(); return; }
+    if (!w) { w = document.createElement("div"); w.className = "warn"; el.after(w); }
+    w.textContent = "The pixel font can't letter: " + bad.join(" ") + "  (they'll print as ?)";
+  }
+  function text(parent, label, get, set, opts) {
+    opts = opts || {};
+    const l = document.createElement("label"); l.textContent = label; parent.appendChild(l);
+    const el = document.createElement(opts.area ? "textarea" : "input");
+    if (!opts.area) el.type = "text";
+    if (opts.pixel) el.className = "pixel";
+    el.value = get() || ""; if (opts.placeholder) el.placeholder = opts.placeholder;
+    el.addEventListener("input", () => { set(el.value); if (opts.pixel) warnFor(el, el.value); draw(); });
+    parent.appendChild(el);
+    if (opts.pixel) warnFor(el, el.value);
+    if (opts.hint) { const h = document.createElement("div"); h.className = "hint"; h.textContent = opts.hint; parent.appendChild(h); }
+    return el;
+  }
+  function select(parent, label, options, get, set) {
+    const l = document.createElement("label"); l.textContent = label; parent.appendChild(l);
+    const el = document.createElement("select");
+    options.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; el.appendChild(o); });
+    el.value = get(); el.addEventListener("change", () => { set(el.value); draw(); });
+    parent.appendChild(el); return el;
+  }
+  function range(parent, label, min, max, step, get, set) {
+    const l = document.createElement("label"); l.textContent = label + ": " + get(); parent.appendChild(l);
+    const el = document.createElement("input"); el.type = "range"; el.min = min; el.max = max; el.step = step; el.value = get(); el.style.width = "100%";
+    el.addEventListener("input", () => { set(+el.value); l.textContent = label + ": " + el.value; draw(); });
+    parent.appendChild(el); return el;
+  }
+  function check(parent, label, get, set) {
+    const l = document.createElement("label"); l.className = "inline";
+    const el = document.createElement("input"); el.type = "checkbox"; el.checked = !!get();
+    el.addEventListener("change", () => { set(el.checked); draw(); });
+    l.append(el, label); parent.appendChild(l); return el;
+  }
+  const iconName = (id) => K.ICON_LABELS[id] || id.replace(/_/g, " ");
+  const iconOptions = () => K.ICONS.map((id) => [id, iconName(id)]);
+  /* icon picker: single (radio) or multiple (checkbox, keeps click order) */
+  function iconGrid(parent, label, multi, get, set, max) {
+    const l = document.createElement("label"); l.textContent = label; parent.appendChild(l);
+    const g = document.createElement("div"); g.className = "icongrid"; parent.appendChild(g);
+    const name = "g" + Math.random().toString(36).slice(2);
+    const refresh = () => { const v = get(); g.querySelectorAll("label").forEach((lb) => lb.classList.toggle("on", multi ? (v || []).includes(lb.dataset.id) : v === lb.dataset.id)); };
+    K.ICONS.forEach((id) => {
+      const lb = document.createElement("label"); lb.dataset.id = id; lb.title = iconName(id);
+      lb.innerHTML = `<input type="${multi ? "checkbox" : "radio"}" name="${name}"><img src="${K.iconURL(id)}" alt=""><span>${iconName(id)}</span>`;
+      lb.addEventListener("click", (e) => {
+        e.preventDefault();
+        if (multi) { let v = (get() || []).slice(); v = v.includes(id) ? v.filter((x) => x !== id) : v.concat(id); if (max && v.length > max) v = v.slice(v.length - max); set(v); }
+        else set(id);
+        refresh(); draw();
+      });
+      g.appendChild(lb);
+    });
+    refresh();
+    if (multi && max) { const h = document.createElement("div"); h.className = "hint"; h.textContent = `Pick up to ${max}, in the order you want them.`; parent.appendChild(h); }
+  }
+  function paints(parent) {
+    const l = document.createElement("label"); l.textContent = "Board colour"; parent.appendChild(l);
+    const s = document.createElement("div"); s.className = "swatches"; parent.appendChild(s);
+    Object.entries(K.PAINTS).forEach(([k, col]) => {
+      const b = document.createElement("button"); b.style.background = col; b.title = k; b.type = "button";
+      if (spec.paint === k) b.classList.add("on");
+      b.onclick = () => { spec.paint = k; s.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); draw(); };
+      s.appendChild(b);
+    });
+  }
+
+  /* ---------------------------------------------------------------- per-layout forms */
+  function buildForm() {
+    fields.innerHTML = "";
+    $("template").value = spec.template; $("ink").checked = !!spec.ink;
+    const t = spec.template;
+    const words = section("Words");
+    if (t === "door") {
+      text(words, "Small top line", () => spec.kicker, (v) => (spec.kicker = v), { pixel: true });
+      text(words, "Heading", () => spec.heading, (v) => (spec.heading = v), { pixel: true });
+      text(words, "Big word", () => spec.title, (v) => (spec.title = v), { pixel: true, hint: "Sized automatically to fill the board." });
+      text(words, "Handwritten note (leave blank for none)", () => spec.note, (v) => (spec.note = v), { area: true });
+      range(words, "Note size (pt)", 14, 34, 1, () => spec.noteSize || 26, (v) => (spec.noteSize = v));
+    } else if (t === "poster") {
+      text(words, "Plaque at the top (blank for none)", () => spec.kicker, (v) => (spec.kicker = v), { pixel: true });
+      text(words, "Title", () => spec.title, (v) => (spec.title = v), { pixel: true, area: true, hint: "Sized automatically. Press Enter to force a line break." });
+      text(words, "Handwritten note", () => spec.note, (v) => (spec.note = v), { area: true });
+      range(words, "Note size (pt)", 14, 34, 1, () => spec.noteSize || 26, (v) => (spec.noteSize = v));
+      range(words, "Largest title size", 1, 7, 1, () => spec.titleMax || 5, (v) => (spec.titleMax = v));
+      text(words, "Footer (blank for none)", () => spec.footer, (v) => (spec.footer = v), { pixel: true });
+    } else if (t === "tag") {
+      text(words, "Machine name", () => spec.title, (v) => (spec.title = v), { pixel: true });
+      text(words, "Rules (one per line, keep them short)", () => (spec.rules || []).join("\n"), (v) => (spec.rules = v.split("\n")), { area: true });
+      range(words, "Rule text size (pt)", 6, 11, 0.2, () => spec.noteSize || 9, (v) => (spec.noteSize = v));
+      text(words, "Bottom line", () => spec.footer, (v) => (spec.footer = v), { pixel: true, hint: "About 33 characters fit." });
+    } else if (t === "meter") {
+      text(words, "Title", () => spec.title, (v) => (spec.title = v), { pixel: true });
+      text(words, "Pointer note", () => spec.cutNote, (v) => (spec.cutNote = v), { area: true });
+      text(words, "Footer", () => spec.footer, (v) => (spec.footer = v), { pixel: true });
+      const z = section("Zones (bottom to top)");
+      (spec.zones || []).forEach((zone, i) => {
+        const d = document.createElement("div"); d.className = "zone"; z.appendChild(d);
+        const r = document.createElement("div"); r.className = "row"; d.appendChild(r);
+        const a = document.createElement("div"), b = document.createElement("div"), cc = document.createElement("div"); r.append(a, b, cc);
+        text(a, "From %", () => String(zone.from), (v) => (zone.from = +v || 0));
+        text(b, "To %", () => String(zone.to), (v) => (zone.to = +v || 0));
+        const cl = document.createElement("label"); cl.textContent = "Colour"; cc.appendChild(cl);
+        const ci = document.createElement("input"); ci.type = "color"; ci.value = zone.colour; ci.style.width = "100%"; ci.oninput = () => { zone.colour = ci.value; draw(); }; cc.appendChild(ci);
+        text(d, "Label", () => zone.label, (v) => (zone.label = v), { pixel: true });
+        text(d, "Note", () => zone.note, (v) => (zone.note = v));
+      });
+    }
+    const look = section("Look");
+    paints(look);
+    if (t === "door") {
+      iconGrid(look, "Tools on the shelf", true, () => spec.shelf, (v) => (spec.shelf = v), 6);
+      check(look, "Squirrel on the shelf", () => spec.squirrel, (v) => (spec.squirrel = v));
+    }
+    if (t === "tag") {
+      iconGrid(look, "Machine picture", false, () => spec.icon, (v) => (spec.icon = v));
+      iconGrid(look, "Wear (PPE)", true, () => spec.ppe, (v) => (spec.ppe = v), 4);
+    }
+    if (t === "poster") pictureForm(look);
+  }
+  function pictureForm(parent) {
+    spec.picture = spec.picture || { type: "none" };
+    const p = spec.picture;
+    select(parent, "Picture", Object.entries(K.PICTURES).map(([k, v]) => [k, v.label]), () => p.type, (v) => { spec.picture = Object.assign({ type: v }, defaultsFor(v)); buildForm(); });
+    if (p.type === "icon") { range(parent, "Picture size", 1, 4, 1, () => p.scale || 3, (v) => (p.scale = v)); iconGrid(parent, "Tool", false, () => p.icon, (v) => (p.icon = v)); }
+    if (p.type === "icons") iconGrid(parent, "Tools", true, () => p.icons, (v) => (p.icons = v), 5);
+    if (p.type === "noYes") {
+      select(parent, "Crossed out", [["squint", "squinting face"]].concat(iconOptions()), () => p.no, (v) => (p.no = v));
+      text(parent, "Crossed-out label", () => p.noLabel, (v) => (p.noLabel = v), { pixel: true });
+      select(parent, "Ticked", iconOptions(), () => p.yes, (v) => (p.yes = v));
+      text(parent, "Ticked label", () => p.yesLabel, (v) => (p.yesLabel = v), { pixel: true });
+    }
+    if (p.type === "shadowBoard") {
+      iconGrid(parent, "Tools on the wall", true, () => p.tools, (v) => (p.tools = v), 5);
+      range(parent, "Which one is missing (1 = left)", 1, 5, 1, () => (p.missing || 0) + 1, (v) => (p.missing = v - 1));
+    }
+    if (p.type === "askHelp") {
+      text(parent, "Bubble line 1", () => p.bubble, (v) => (p.bubble = v), { pixel: true });
+      text(parent, "Bubble line 2", () => p.bubble2, (v) => (p.bubble2 = v), { pixel: true });
+    }
+  }
+  function defaultsFor(type) {
+    return ({ icon: { icon: "hammer", scale: 3 }, icons: { icons: ["hammer", "tape_measure", "framing_square"] }, noYes: { no: "squint", noLabel: "NOPE", yes: "safety_glasses", yesLabel: "PPE" },
+      shadowBoard: { tools: ["hammer", "screwdriver", "tape_measure", "framing_square", "crosscut_saw"], missing: 0 }, askHelp: { bubble: "CAN YOU", bubble2: "SHOW ME?" } })[type] || {};
+  }
+
+  /* ---------------------------------------------------------------- drawing */
+  const preview = $("preview");
+  let pending = 0;
+  function draw() {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => { K.render(spec, preview); preview.classList.toggle("tag", spec.template === "tag"); });
+  }
+
+  /* ---------------------------------------------------------------- top controls */
+  Object.entries(K.TEMPLATES).forEach(([k, v]) => { const o = document.createElement("option"); o.value = k; o.textContent = v.label; $("template").appendChild(o); });
+  $("template").onchange = () => { spec = clone(Object.assign({ template: $("template").value, ink: spec.ink }, K.TEMPLATES[$("template").value].defaults)); buildForm(); draw(); };
+  $("ink").onchange = () => { spec.ink = $("ink").checked; draw(); };
+  const examples = (window.SignSet && SignSet.list) || [];
+  $("example").innerHTML = `<option value="">Choose...</option>` + examples.map((e, i) => `<option value="${i}">${e.name}</option>`).join("");
+  $("example").onchange = () => { const e = examples[$("example").value]; if (!e) return; spec = clone(Object.assign({ ink: spec.ink }, e.spec)); buildForm(); draw(); $("example").value = ""; };
+
+  /* ---------------------------------------------------------------- save / load */
+  const KEY = "blomidon-signs";
+  const loadAll = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
+  const storeAll = (a) => localStorage.setItem(KEY, JSON.stringify(a));
+  function listSaved() {
+    const ul = $("saved"); ul.innerHTML = "";
+    loadAll().forEach((d, i) => {
+      const li = document.createElement("li");
+      const s = document.createElement("span"); s.textContent = d.name; s.onclick = () => { spec = clone(d.spec); buildForm(); draw(); $("saveName").value = d.name; };
+      const del = document.createElement("button"); del.className = "wood small"; del.textContent = "Delete";
+      del.onclick = () => { if (confirm(`Delete "${d.name}"?`)) { const a = loadAll(); a.splice(i, 1); storeAll(a); listSaved(); } };
+      li.append(s, del); ul.appendChild(li);
+    });
+  }
+  $("btnSave").onclick = () => {
+    const name = $("saveName").value.trim() || (spec.title || "Untitled").toString().slice(0, 40);
+    const a = loadAll(), i = a.findIndex((d) => d.name === name);
+    if (i >= 0) a[i].spec = clone(spec); else a.push({ name, spec: clone(spec) });
+    storeAll(a); listSaved(); $("saveName").value = name;
+  };
+  $("btnExport").onclick = () => {
+    const blob = new Blob([JSON.stringify(loadAll(), null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "blomidon-signs.json"; a.click();
+  };
+  $("btnImport").onclick = () => $("importFile").click();
+  $("importFile").onchange = async () => {
+    const f = $("importFile").files[0]; if (!f) return;
+    try {
+      const incoming = JSON.parse(await f.text()), a = loadAll();
+      (Array.isArray(incoming) ? incoming : [incoming]).forEach((d) => { if (d && d.spec && d.name) { const i = a.findIndex((x) => x.name === d.name); if (i >= 0) a[i] = d; else a.push(d); } });
+      storeAll(a); listSaved();
+    } catch (e) { alert("That file isn't a sign export."); }
+    $("importFile").value = "";
+  };
+
+  /* ---------------------------------------------------------------- output */
+  function snapshot() {
+    const cv = document.createElement("canvas"), info = K.render(spec, cv);
+    return { url: cv.toDataURL("image/png"), inches: info.inches, kind: spec.template === "tag" ? "tag" : info.inches[0] > info.inches[1] ? "land" : "port", name: (spec.title || "sign").toString() };
+  }
+  const fileName = (n) => (n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "sign") + (spec.ink ? "-ink-saver" : "") + ".png";
+  $("btnPng").onclick = () => { const s = snapshot(); const a = document.createElement("a"); a.href = s.url; a.download = fileName(s.name); a.click(); };
+  function printItems(items) {
+    const area = $("print-area"); area.innerHTML = "";
+    const full = items.filter((i) => i.kind !== "tag"), tags = items.filter((i) => i.kind === "tag");
+    full.forEach((i) => { const p = document.createElement("div"); p.className = "page " + i.kind; p.innerHTML = `<img class="full" src="${i.url}">`; area.appendChild(p); });
+    // tags: 10 per page (2 columns x 5 rows), 0.75 in side and 0.5 in top margins, with cut marks
+    const cards = items.length === 1 && tags.length === 1 ? Array(10).fill(tags[0]) : tags;
+    for (let p0 = 0; p0 < cards.length; p0 += 10) {
+      const p = document.createElement("div"); p.className = "page port"; area.appendChild(p);
+      cards.slice(p0, p0 + 10).forEach((cd, k) => {
+        const col = k % 2, row = Math.floor(k / 2), d = document.createElement("div"); d.className = "card";
+        d.style.left = 0.75 + col * 3.5 + "in"; d.style.top = 0.5 + row * 2 + "in"; d.innerHTML = `<img src="${cd.url}">`; p.appendChild(d);
+      });
+      const mark = (l, t, w, h) => { const m = document.createElement("div"); m.className = "mark"; Object.assign(m.style, { left: l + "in", top: t + "in", width: w + "in", height: h + "in" }); p.appendChild(m); };
+      for (const x of [0.75, 4.25, 7.75]) { mark(x - 0.004, 0.1, 0.008, 0.3); mark(x - 0.004, 10.6, 0.008, 0.3); }
+      for (let r = 0; r <= 5; r++) { const y = 0.5 + r * 2; mark(0.25, y - 0.004, 0.4, 0.008); mark(7.85, y - 0.004, 0.4, 0.008); }
+    }
+    setTimeout(() => window.print(), 300);
+  }
+  $("btnPrint").onclick = () => printItems([snapshot()]);
+  const showQueue = () => ($("queueInfo").textContent = queue.length ? `${queue.length} in batch (${queue.filter((q) => q.kind === "tag").length} tags)` : "");
+  $("btnQueue").onclick = () => { queue.push(snapshot()); showQueue(); };
+  $("btnPrintQueue").onclick = () => { if (!queue.length) return alert("The batch is empty. Use 'Add to print batch' first."); printItems(queue); };
+  $("btnClearQueue").onclick = () => { queue.length = 0; showQueue(); };
+
+  K.ready().then(() => { buildForm(); listSaved(); draw(); });
+})();
+</script>
+</body>
+</html>

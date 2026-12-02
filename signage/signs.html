@@ -2,258 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Blomidon Millworks: classroom signs</title>
+<title>Blomidon Millworks: classroom sign set</title>
 <style>
   @font-face { font-family: "Patrick Hand"; src: url("fonts/PatrickHand.woff2") format("woff2"); }
   body { margin: 0; background: #231710; color: #f5ebd6; font-family: "Patrick Hand", sans-serif; }
-  #sheet { display: block; max-width: 100vw; max-height: 100vh; margin: 0 auto; image-rendering: pixelated; }
-  #menu { position: fixed; top: 8px; left: 8px; font-size: 18px; }
-  #menu a { color: #f0be59; margin-right: 10px; }
-  @media print { #menu { display: none; } }
+  #sheet { display: block; max-width: 100vw; max-height: 100vh; margin: 0 auto; }
+  #menu { padding: 8px; font-size: 18px; } #menu a { color: #f0be59; margin-right: 10px; }
 </style>
 </head>
 <body>
+<!-- Renders one sign from sign-set.js:  signs.html?sign=<id>[&ink=1]   (used by export.js; the Sign Maker is editor.html) -->
 <div id="menu"></div>
 <canvas id="sheet"></canvas>
-<!-- art reused straight from the game, so the signs match it exactly -->
 <script src="../pixel-font.js"></script>
 <script src="../art-icons.js"></script>
 <script src="../art-critters.js"></script>
+<script src="sign-kit.js"></script>
+<script src="sign-set.js"></script>
 <script>
-/*
- * Classroom signs in the Blomidon Millworks style.
- * Every sign is painted at low "art" resolution with whole pixels (the game's pixel font and 32x32 tool icons),
- * scaled up with nearest-neighbour to 300 dpi, then the handwritten notes are lettered on top at full resolution.
- *   signs.html?sign=open | closed | rule-squints | ...      (no ?sign shows a menu)
- */
-const DPI = 300, PX = 10;                         // 10 printer pixels per art pixel: 255 x 330 art pixels on letter paper
-const PF = ACM.PixelFont;
-const COL = {
-  outline: "#2a1a0e", cream: "#f6e7bf", parchment: "#f5ebd6", parchDark: "#e3d2b0", ink: "#241811",
-  wood: "#6b4a2c", woodHi: "#7e5a37", woodLo: "#4e3420", wall: "#3b2416", brass: "#d49b35", brassHi: "#f0be59", brassLo: "#8a5a14",
-  green: "#3c7a47", red: "#b5382a"
-};
-
-/* ------------------------------------------------------------------ helpers */
-function rng(seed) { return function () { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16), q = (v) => Math.max(0, Math.min(255, Math.round(v * f)));
-  return "#" + ((1 << 24) + (q((n >> 16) & 255) << 16) + (q((n >> 8) & 255) << 8) + q(n & 255)).toString(16).slice(1);
-}
-function mix(a, b, t) {
-  const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16);
-  const ch = (s) => Math.round(((A >> s) & 255) * (1 - t) + ((B >> s) & 255) * t);
-  return "#" + ((1 << 24) + (ch(16) << 16) + (ch(8) << 8) + ch(0)).toString(16).slice(1);
-}
-let c;                                            // current art context
-const R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w || 1), Math.round(h || 1)); };
-function ellipse(cx, cy, rx, ry, col) {
-  c.fillStyle = col;
-  for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry)))); c.fillRect(cx - w, cy + y, w * 2 + 1, 1); }
-}
-
-function ring(cx, cy, r, t, col, inner) { ellipse(cx, cy, r, r, col); ellipse(cx, cy, r - t, r - t, inner); }
-function slash(cx, cy, r, t, col) { for (let i = -r; i <= r; i++) R(col, cx + i - t / 2, cy + i - t / 2, t, t); }
-
-/* planks: horizontal boards with grain, knots, seams and nail heads */
-function planks(x, y, w, h, base, opts) {
-  opts = opts || {};
-  const r = rng(opts.seed || 7), ph = opts.plank || 16;
-  for (let py = y, i = 0; py < y + h; py += ph, i++) {
-    const hh = Math.min(ph, y + h - py), col = shade(base, 0.9 + r() * 0.2);
-    R(col, x, py, w, hh);
-    for (let g = 0; g < hh / 3; g++) {                       // grain streaks
-      const gy = py + 2 + Math.floor(r() * (hh - 3)), gx = x + Math.floor(r() * w), gl = 10 + Math.floor(r() * 50);
-      R(shade(col, r() < 0.5 ? 0.86 : 1.08), gx, gy, Math.min(gl, x + w - gx), 1);
-    }
-    if (r() < 0.45 && hh > 8) {                               // a knot
-      const kx = x + 12 + Math.floor(r() * (w - 24)), ky = py + Math.floor(hh / 2);
-      ellipse(kx, ky, 3, 2, shade(col, 0.7)); ellipse(kx, ky, 1, 1, shade(col, 0.5));
-    }
-    R(shade(col, 1.15), x, py, w, 1);                         // light top edge
-    if (py + hh < y + h) R(shade(base, 0.55), x, py + hh - 1, w, 1); // dark seam
-    if (opts.nails) { R(shade(base, 0.45), x + 4, py + 4, 2, 2); R(shade(base, 0.45), x + w - 6, py + 4, 2, 2); }
-    if (opts.joints && r() < 0.7) { const jx = x + 30 + Math.floor(r() * (w - 60)); R(shade(base, 0.55), jx, py, 1, hh); }
-  }
-}
-
-/* a timber frame with brass corner brackets around a rectangle */
-function frame(x, y, w, h, t) {
-  R(COL.outline, x - t - 1, y - t - 1, w + 2 * t + 2, h + 2 * t + 2);
-  planks(x - t, y - t, w + 2 * t, t, COL.wood, { plank: t, seed: 11 });
-  planks(x - t, y + h, w + 2 * t, t, COL.wood, { plank: t, seed: 12 });
-  for (const fx of [x - t, x + w]) { R(COL.woodLo, fx, y, t, h); R(COL.woodHi, fx + 1, y, 1, h); R(shade(COL.wood, 0.95), fx + 2, y, t - 3, h); }
-  for (const [bx, by] of [[x - t, y - t], [x + w + t - 8, y - t], [x - t, y + h + t - 8], [x + w + t - 8, y + h + t - 8]]) {
-    R(COL.brassLo, bx, by, 8, 8); R(COL.brass, bx, by, 7, 7); R(COL.brassHi, bx, by, 7, 1); R(COL.brassLo, bx + 3, by + 3, 1, 1);
-  }
-  R(COL.outline, x - 1, y - 1, w + 2, h + 2);
-}
-
-/* parchment: warm paper with a darker rim and a little speckle */
-function parchment(x, y, w, h) {
-  const r = rng(3);
-  R(COL.parchDark, x, y, w, h); R(COL.parchment, x + 2, y + 2, w - 4, h - 4);
-  for (let i = 0; i < (w * h) / 60; i++) R(r() < 0.5 ? "#eadcbf" : "#fbf4e3", x + 2 + r() * (w - 4), y + 2 + r() * (h - 4), 1, 1);
-}
-
-/* lettering in the game's pixel font, with an outline and a drop shadow so it reads across a room */
-function letters(text, x, y, scale, col, opts) {
-  opts = opts || {};
-  const o = opts.outline === undefined ? COL.outline : opts.outline, align = opts.align || "center";
-  if (o) {
-    for (let d = 1; d <= (opts.depth || Math.max(1, Math.round(scale / 2))); d++) PF.draw(c, text, x, y + d, { color: o, align, scale });
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) PF.draw(c, text, x + dx, y + dy, { color: o, align, scale });
-  }
-  PF.draw(c, text, x, y, { color: col, align, scale });
-}
-function wrapPixel(text, maxW, scale) {
-  const words = text.toUpperCase().split(" "), lines = [];
-  let cur = "";
-  for (const w of words) { const t = cur ? cur + " " + w : w; if (PF.width(t, scale) <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
-  if (cur) lines.push(cur);
-  return lines;
-}
-function icon(key, x, y, scale) {
-  const im = ACM.Icons.get(key);
-  c.imageSmoothingEnabled = false; c.drawImage(im, Math.round(x), Math.round(y), 32 * scale, 32 * scale);
-}
-
-/* hanging painted board: chains up to brass hooks, painted planks, dark outline */
-function hangingBoard(x, y, w, h, paint, opts) {
-  opts = opts || {};
-  const hookY = opts.hookY == null ? 4 : opts.hookY;
-  for (const hx of [x + 18, x + w - 20]) {                   // chains
-    R(COL.brassLo, hx - 2, hookY - 2, 6, 4); R(COL.brass, hx - 1, hookY - 1, 4, 2);
-    for (let cy = hookY + 2, k = 0; cy < y; cy += 4, k++) {
-      if (k % 2) { R("#5a4a2a", hx, cy, 2, 4); R(COL.brassHi, hx, cy, 1, 3); }
-      else { R("#5a4a2a", hx - 1, cy, 4, 4); R(COL.brass, hx, cy + 1, 2, 2); R(COL.outline, hx, cy + 1, 2, 2); }
-    }
-  }
-  R("rgba(0,0,0,0.35)", x + 4, y + 5, w, h);                 // shadow on the wall
-  R(COL.outline, x - 2, y - 2, w + 4, h + 4);
-  planks(x, y, w, h, paint, { plank: opts.plank || 14, seed: opts.seed || 5, joints: true });
-  R(shade(paint, 1.25), x, y, w, 1); R(shade(paint, 0.6), x, y + h - 1, w, 1);
-  R(shade(paint, 0.55), x + 3, y + 3, w - 6, 1); R(shade(paint, 0.55), x + 3, y + h - 4, w - 6, 1);   // routed border
-  R(shade(paint, 0.55), x + 3, y + 3, 1, h - 6); R(shade(paint, 0.55), x + w - 4, y + 3, 1, h - 6);
-  for (const [nx, ny] of [[x + 7, y + 7], [x + w - 9, y + 7], [x + 7, y + h - 9], [x + w - 9, y + h - 9]]) { R(COL.brassLo, nx, ny, 2, 2); R(COL.brassHi, nx, ny, 1, 1); }
-}
-
-/* a pegboard shelf of tools */
-function toolRail(x, y, w, keys, scale) {
-  R(COL.outline, x - 1, y + 32 * scale - 2, w + 2, 6); R(COL.woodHi, x, y + 32 * scale - 1, w, 1); R(COL.wood, x, y + 32 * scale, w, 3);
-  const gap = (w - keys.length * 32 * scale) / (keys.length + 1);
-  keys.forEach((k, i) => icon("tool:" + k, x + gap + i * (32 * scale + gap), y, scale));
-}
-
-/* ------------------------------------------------------------------ hi-res text layer */
-const textJobs = [];
-function note(text, x, y, sizePt, opts) { textJobs.push(Object.assign({ text, x, y, size: sizePt }, opts || {})); }
-function paintText(ctx) {
-  for (const t of textJobs) {
-    ctx.font = `${t.weight || ""} ${Math.round((t.size * DPI) / 72)}px "Patrick Hand"`;
-    ctx.textAlign = t.align || "center"; ctx.textBaseline = "top"; ctx.fillStyle = t.color || COL.ink;
-    const maxW = (t.maxW || 200) * PX, lh = Math.round((t.size * DPI) / 72 * 1.18), lines = [];
-    let cur = "";
-    for (const w of t.text.split(" ")) { const s = cur ? cur + " " + w : w; if (ctx.measureText(s).width <= maxW || !cur) cur = s; else { lines.push(cur); cur = w; } }
-    lines.push(cur);
-    lines.forEach((l, i) => ctx.fillText(l, t.x * PX, t.y * PX + i * lh));
-  }
-}
-
-/* ------------------------------------------------------------------ the signs */
-const LAND = { w: 330, h: 255 }, PORT = { w: 255, h: 330 };
-
-function doorSign(open) {
-  const W = LAND.w, H = LAND.h;
-  planks(0, 0, W, H, COL.wall, { plank: 18, seed: 21, nails: true });
-  // the board
-  const bx = 22, by = 34, bw = W - 44, bh = 118;
-  hangingBoard(bx, by, bw, bh, open ? "#3f7d48" : "#9e3426", { seed: open ? 4 : 9 });
-  letters("BLOMIDON MILLWORKS", W / 2, by + 12, 1, COL.brassHi, { depth: 1 });
-  letters("SHOP", W / 2, by + 26, 3, COL.cream);
-  letters(open ? "OPEN" : "CLOSED", W / 2, by + 52, open ? 8 : 7, COL.cream, { depth: 3 });
-  // little lantern by the door: lit when open, dark when closed
-  // parchment notice under the board
-  const px = open ? 46 : 24, py = by + bh + 12, pw = open ? W - 92 : W - 112, ph = 22;
-  R(COL.outline, px - 1, py - 1, pw + 2, ph + 2); parchment(px, py, pw, ph);
-  R(COL.brass, px + pw / 2 - 2, py - 3, 4, 4);                 // tack
-  note(open ? "Come on in! Glasses on, apron on, sign in at the bench." : "Shop's closed for now. Check back when the sign flips!",
-    px + pw / 2, py + 4, open ? 26 : 24, { maxW: pw - 8 });
-  // tools along the bottom shelf
-  const kit = ["safety_glasses", "tape_measure", "hammer", "framing_square", "crosscut_saw", "ear_muffs"];
-  if (open) toolRail(20, H - 56, W - 40, kit, 1);
-  else {                                                          // a squirrel has the run of the closed shop
-    toolRail(20, H - 56, W - 104, kit.slice(0, 5), 1);
-    const sq = document.createElement("canvas"); ACM.ArtCritters.drawSquirrel(sq);
-    c.imageSmoothingEnabled = false; c.drawImage(sq, W - 74, H - 56 + 32 - 62);
-  }
-}
-
-function rulePoster(n, title, sub, art) {
-  const W = PORT.w, H = PORT.h;
-  planks(0, 0, W, H, COL.wall, { plank: 18, seed: 30 + n, nails: true });
-  // header plaque
-  hangingBoard(40, 16, W - 80, 30, COL.wood, { hookY: 2, plank: 10, seed: 40 + n });
-  letters("SHOP EXPECTATION", W / 2, 22, 1, COL.brassHi, { depth: 1 });
-  letters("NO. " + n, W / 2, 32, 1, COL.cream, { depth: 1 });
-  // parchment panel in a timber frame
-  const fx = 22, fy = 62, fw = W - 44, fh = H - 92;
-  frame(fx, fy, fw, fh, 8); parchment(fx, fy, fw, fh);
-  const artBottom = art(W / 2, fy + 10);
-  // title
-  const scale = 3, lines = wrapPixel(title, fw - 16, scale);
-  let ty = artBottom + 8;
-  lines.forEach((l) => { PF.draw(c, l, W / 2, ty + 2, { color: "#d9c08e", align: "center", scale }); PF.draw(c, l, W / 2, ty, { color: "#4a2c18", align: "center", scale }); ty += 7 * scale + 7; });
-  note(sub, W / 2, ty + 4, 22, { maxW: fw - 24 });
-  // footer
-  letters("BLOMIDON MILLWORKS", W / 2, H - 19, 1, COL.brassHi, { depth: 1 });
-}
-
-/* rule art: squinting is not protection, safety glasses are */
-function squintArt(cx, y) {
-  const lx = cx - 54, rx = cx + 54, ry = y + 36, bg = COL.parchment;
-  // left: a squinting face, crossed out
-  ring(lx, ry, 36, 5, COL.red, bg);
-  ellipse(lx, ry, 27, 27, COL.outline); ellipse(lx, ry, 26, 26, "#e9b98c"); ellipse(lx + 4, ry + 5, 20, 19, "#e2ad80");
-  ellipse(lx, ry - 19, 22, 8, "#5a3a22"); R("#5a3a22", lx - 25, ry - 19, 50, 6);   // hair
-  const eye = (ex, d) => { for (let i = 0; i < 4; i++) { R(COL.outline, ex + d * (i * 2) - 1, ry - 9 + i * 2, 3, 2); R(COL.outline, ex + d * (i * 2) - 1, ry + 3 - i * 2, 3, 2); } };
-  eye(lx - 15, 1); eye(lx + 15, -1);                                               // >  <  squeezed shut
-  R(COL.outline, lx - 6, ry + 13, 12, 2); R(COL.outline, lx - 8, ry + 11, 2, 2); R(COL.outline, lx + 6, ry + 11, 2, 2);   // grimace
-  R("#d98a6a", lx - 21, ry + 3, 5, 3); R("#d98a6a", lx + 16, ry + 3, 5, 3);
-  slash(lx, ry, 25, 5, COL.red);
-  // right: safety glasses with a green check
-  ring(rx, ry, 36, 5, COL.green, "#e2efdb");
-  icon("tool:safety_glasses", rx - 32, ry - 34, 2);
-  ellipse(rx + 22, ry + 22, 9, 9, COL.outline); ellipse(rx + 22, ry + 22, 8, 8, COL.green);
-  for (let i = 0; i < 3; i++) R("#fff", rx + 17 + i, ry + 21 + i, 2, 2);
-  for (let i = 0; i < 6; i++) R("#fff", rx + 20 + i, ry + 23 - i, 2, 2);
-  letters("NOPE", lx, ry + 42, 2, COL.red, { outline: null });
-  letters("PPE", rx, ry + 42, 2, COL.green, { outline: null });
-  return ry + 58;
-}
-
-const SIGNS = {
-  open: { size: LAND, draw: () => doorSign(true) },
-  closed: { size: LAND, draw: () => doorSign(false) },
-  "rule-squints": { size: PORT, draw: () => rulePoster(5, "Safety squints are not PPE", "Squinting won't stop a wood chip. Glasses on before the machine turns on, and keep them on until you leave the shop.", squintArt) }
-};
-
-/* ------------------------------------------------------------------ render */
-async function render() {
-  await document.fonts.load('40px "Patrick Hand"');
-  const id = new URLSearchParams(location.search).get("sign");
-  const menu = document.getElementById("menu");
-  menu.innerHTML = Object.keys(SIGNS).map((k) => `<a href="?sign=${k}">${k}</a>`).join("");
-  const s = SIGNS[id || "open"];
-  const art = document.createElement("canvas"); art.width = s.size.w; art.height = s.size.h;
-  c = art.getContext("2d"); c.imageSmoothingEnabled = false;
-  textJobs.length = 0; s.draw();
-  const out = document.getElementById("sheet"); out.width = s.size.w * PX; out.height = s.size.h * PX;
-  const o = out.getContext("2d"); o.imageSmoothingEnabled = false; o.drawImage(art, 0, 0, out.width, out.height);
-  paintText(o);
-  document.body.dataset.ready = "1";
-}
-render();
+  const q = new URLSearchParams(location.search), ink = q.get("ink") === "1";
+  const entry = SignSet.list.find((e) => e.id === q.get("sign")) || SignSet.list[0];
+  document.getElementById("menu").innerHTML = SignSet.list.map((e) => `<a href="?sign=${e.id}${ink ? "&ink=1" : ""}">${e.name}</a>`).join("");
+  SignKit.ready().then(() => {
+    const info = SignKit.render(Object.assign({}, entry.spec, { ink }), document.getElementById("sheet"));
+    document.body.dataset.inches = info.inches.join("x");
+    document.body.dataset.ready = "1";
+  });
 </script>
 </body>
 </html>
