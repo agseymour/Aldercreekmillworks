@@ -1857,6 +1857,17 @@ ACM.Game = (function () {
     return { html: `earn <strong>$${short}</strong> more for ${what}: ${logs ? "sell logs at the <strong>Lumber Rack</strong>" : "fell a tree and sell the logs at the <strong>Lumber Rack</strong>"}, or answer trade questions at the <strong>Blueprint Desk</strong>`,
       target: logs ? { station: "lumber_rack" } : { tree: true } };
   };
+  /* the milling steps: machines are used at the machine, hand and portable tools at the Layout Bench */
+  function millNote() {
+    const MG = ACM.Minigames, nx = MG && MG.nextMillStep ? MG.nextMillStep(ACM.Game) : null;
+    if (!nx) return "run the shop operations at the <strong>Layout Bench</strong>";
+    const route = MG.routeHtml ? ` <span class="item-meta">(${MG.routeHtml(ACM.Game)})</span>` : "";
+    return MG.isMachine(nx) ? `take your boards to the <strong>${escapeHtml(toolDef(nx).name)}</strong> and press E${route}` : `use the <strong>${escapeHtml(toolDef(nx).name)}</strong> at the <strong>Layout Bench</strong>${route}`;
+  }
+  function millTarget() {
+    const MG = ACM.Minigames, nx = MG && MG.nextMillStep ? MG.nextMillStep(ACM.Game) : null;
+    return nx && MG.isMachine(nx) && (state.ownedTools || []).includes(nx) ? { machine: nx } : { station: "layout_bench" };
+  }
   function jobPlan(j) {
     const p = state.jobProgress || {}, steps = [];
     const owned = (id) => (state.ownedTools || []).includes(id);
@@ -1906,7 +1917,7 @@ ACM.Game = (function () {
     // 6. the work itself
     const cutsLeft = j.cuts && (p.cutIndex || 0) < j.cuts.length;
     add("bench", p.lumberAssigned && !cutsLeft && partsReady(j, p),
-      !p.lumberAssigned ? "choose your lumber at the <strong>Layout Bench</strong>" : cutsLeft ? "measure and cut at the <strong>Layout Bench</strong>" : "run the shop operations at the <strong>Layout Bench</strong>", { station: "layout_bench" });
+      !p.lumberAssigned ? "choose your lumber at the <strong>Layout Bench</strong>" : cutsLeft ? "measure and cut at the <strong>Layout Bench</strong>" : millNote(), millTarget());
     add("assemble", false, "put it together and finish it at the <strong>Assembly Table</strong>", { station: "assembly_table" });
     return steps;
   }
@@ -2795,6 +2806,7 @@ ACM.Game = (function () {
     else if (id === "tool_shop") openToolShop();
     else if (id === "lumber_mill") openLumberMill();
     else if (id === "layout_bench") ACM.Minigames.openLayoutBench(this);
+    else if (String(id).indexOf("machine:") === 0) ACM.Minigames.runMachine(this, id.slice(8));
     else if (id === "assembly_table") ACM.Minigames.openAssemblyTable(this);
     else if (id === "town_board") openTownBoard();
     else if (id === "permit_desk" && ACM.Stories) ACM.Stories.openPermitDesk();
@@ -3311,7 +3323,7 @@ ACM.Game = (function () {
           setText(hintEl, st.prompt);
           interactBtn.disabled = false;
           const ek = `[${KL("interact")}]`;
-          setText(interactBtn, st.id === "exit" ? `Leave ${ek}` : String(st.id).indexOf("forage:") === 0 || String(st.id).indexOf("treasure:") === 0 ? `Pick ${ek}` : st.measure ? `Measure ${ek}` : st.npc ? `Talk to ${st.shortLabel} ${ek}` : `Open ${st.shortLabel} ${ek}`);
+          setText(interactBtn, st.id === "exit" ? `Leave ${ek}` : String(st.id).indexOf("forage:") === 0 || String(st.id).indexOf("treasure:") === 0 ? `Pick ${ek}` : st.measure ? `Measure ${ek}` : st.machine ? `Use ${st.shortLabel} ${ek}` : st.npc ? `Talk to ${st.shortLabel} ${ek}` : `Open ${st.shortLabel} ${ek}`);
         } else {
           setText(hintEl, selectedSaplingId()
             ? `Planting mode: click an open grass tile within reach (or face one and press ${KL("interact")}). ${KL("cycle")} or ← → changes slot.`

@@ -1104,6 +1104,10 @@ ACM.World = (function () {
           const d = (b) => p ? Math.hypot(b.x + b.w / 2 - p[0], b.y + b.h / 2 - p[1]) : 0; return d(a) - d(b2); });
         if (bs[0]) goalPt = door(bs[0]);
       }
+    } else if (g.machine) {
+      const m = M.machines.find((q) => q.tool === g.machine);
+      const t = (ACM.TOOLS || []).find((x) => x.id === g.machine) || { name: g.machine };
+      if (m) goalPt = { x: (m.x + m.w / 2) * T, y: m.y * T - 22, label: t.name };
     } else if (g.station) {
       const s = M.stations.find((q) => q.id === g.station);
       if (s) goalPt = { x: s.ix * T, y: s.iy * T - 30, label: s.shortLabel };
@@ -1239,6 +1243,20 @@ ACM.World = (function () {
       const score = s.measure ? d + 48 : d;
       if (d < STATION_RANGE && score < minScore) { minScore = score; nearest = s; }
     });
+    if (!scene) {
+      const nextMill = ACM.Minigames && ACM.Minigames.nextMillStep ? ACM.Minigames.nextMillStep(ACM.Game) : null;
+      M.machines.forEach((m) => {
+        if (!(state.ownedTools || []).includes(m.tool) || m.tool === "dust_collector") return;
+        const sx = (m.x + m.w / 2) * T, sy = (m.y + m.h / 2) * T;
+        const d = Math.hypot(player.x - sx, player.y - sy);
+        const score = d + (m.tool === nextMill ? -6 : 12);           // the bench wins a tie, unless this machine is next
+        if (d < STATION_RANGE + 6 && score < minScore) {
+          const t = (ACM.TOOLS || []).find((x) => x.id === m.tool) || { name: m.tool };
+          minScore = score;
+          nearest = { id: "machine:" + m.tool, shortLabel: t.name, prompt: m.tool === nextMill ? `${t.name}: run the next step of your commission` : `${t.name}: look it over`, sx, sy, machine: true };
+        }
+      });
+    }
     (scene ? (scene.npc ? [scene.npc] : []) : npcs).forEach((n) => {
       if (n.hidden || n.goingHome) return;
       const d = Math.hypot(player.x - n.px, player.y - n.py);
@@ -1427,6 +1445,22 @@ ACM.World = (function () {
     }
     return null;
   }
+  /* the stack of boards you carry from machine to machine (coloured like the wood on the bench) */
+  const WOOD_COL = { softwood: ["#e4c48e", "#c9a46a"], hardwood: ["#b07a4a", "#8a5a34"] };
+  function drawCarriedBoards(ctx, state) {
+    const lid = state.jobProgress && state.jobProgress.lumberAssigned;
+    const l = (ACM.LUMBER || []).find((q) => q.id === lid) || {};
+    const [c1, c2] = WOOD_COL[l.hardwood ? "hardwood" : "softwood"];
+    const bob = ACM.ArtSprites.gait ? ACM.ArtSprites.gait(player.frame).bob : 0;
+    const side = player.facing === "left" ? -1 : player.facing === "right" ? 1 : 0;
+    const x = Math.round(player.x - 28 + side * 8), y = Math.round(player.y - 44 + bob);
+    ctx.fillStyle = "#2a1a0e"; ctx.fillRect(x - 2, y - 12, 60, 19);          // dark outline so the boards read against the floor
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i % 2 ? c2 : c1; ctx.fillRect(x, y - i * 5, 56, 5);
+      ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(x, y - i * 5 + 4, 56, 1);
+      ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(x + 3 + i * 9, y - i * 5 + 1, 14, 1);
+    }
+  }
   const edgeLight = (ctx, cv, x, y) => { if (atm && ACM.Atmos && GFX() === "full") ACM.Atmos.rim(ctx, cv, x, y, atm); };
 
   /* the morning after the voyage: clothes darker, damp with sea water */
@@ -1505,7 +1539,10 @@ ACM.World = (function () {
         const held = hk && hk.indexOf("tool:") === 0 && ACM.Icons ? ACM.Icons.get(hk) : null;
         if (held && player.facing === "up") ctx.drawImage(held, Math.round(player.x + 4), Math.round(player.y - 32), 20, 20);
         const wet = state.saltwater != null && state.saltwater === state.dayCount;
+        const carrying = !scene && !!(ACM.Minigames && ACM.Minigames.nextMillStep && ACM.Minigames.nextMillStep(ACM.Game)) && inWorkshop();
+        if (carrying && player.facing === "up") drawCarriedBoards(ctx, state);
         ACM.ArtSprites.drawCharacter(ctx, player.x, player.y - 19, wet ? wetLook(state.appearance) : state.appearance, 1.3, player.frame, player.facing, gear);
+        if (carrying && player.facing !== "up") drawCarriedBoards(ctx, state);
         if (outdoorWinter(state) && GFX() !== "off") drawBreath(ctx, player.x + (player.facing === "left" ? -4 : player.facing === "right" ? 4 : 0), player.y - 33, player.facing, 0);
         if (wet) {
           // the odd drop of sea water falling from the hem

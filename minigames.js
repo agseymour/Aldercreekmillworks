@@ -362,17 +362,22 @@ ACM.Minigames = (function () {
       const tool = ACM.TOOLS.find((x) => x.id === tid);
       const owned = game.state.ownedTools.includes(tid);
       const done = prog.completedTools.includes(tid);
+      const atMachine = isMachine(tid);
+      const isNext = owned && !done && nextMillStep(game) === tid;
       html += `
         <div class="item-card ${done ? "owned" : !owned ? "locked" : ""}">
-          <div class="item-title">${tool.name}</div>
+          <div class="item-title">${tool.name}${atMachine ? ` <span class="tag">machine</span>` : ` <span class="tag">at the bench</span>`}</div>
           <div class="item-meta">${owned ? (ACM.Edge ? ACM.Edge.badge(game.state, tid) : "") : "Not owned — visit Seymour's Hardware"}</div>
-          <button class="btn-wood btn-sm run-tool-btn" data-tid="${tid}" ${!owned || done ? "disabled" : ""} ${owned && !done && millingTools.find((x) => game.state.ownedTools.includes(x) && !prog.completedTools.includes(x)) === tid ? "data-space" : ""}>
-            ${done ? "Completed" : owned ? `Run Operation (${Math.round(game.toolEnergy() * (ACM.Edge ? ACM.Edge.energyMult(game.state, tid) : 1))}⚡)` : "Locked"}
-          </button>
+          ${done ? `<button class="btn-wood btn-sm" disabled>Completed</button>`
+            : !owned ? `<button class="btn-wood btn-sm" disabled>Locked</button>`
+            : atMachine ? `<button class="${isNext ? "btn-brass" : "btn-wood"} btn-sm" data-act="close" ${isNext ? "data-space" : ""}>${isNext ? "🚶 Next: take the boards to the" : "Later: at the"} ${tool.name.replace(/^[^A-Za-z]*\d+\S*\s+/, "")}</button>`
+            : `<button class="btn-wood btn-sm run-tool-btn" data-tid="${tid}" ${isNext ? "data-space" : ""}>Run Operation (${Math.round(game.toolEnergy() * (ACM.Edge ? ACM.Edge.energyMult(game.state, tid) : 1))}⚡)</button>`}
         </div>
       `;
     });
     html += `</div>`;
+    if (millingTools.some((tid) => isMachine(tid) && !prog.completedTools.includes(tid)))
+      html += `<p class="item-meta" style="margin-top:8px;">🚶 Machine steps happen <strong>at the machine</strong>: carry your boards over and press <strong>E</strong> in front of it. The yellow arrow shows the next machine in the production sequence. Hand and portable tools are used right here at the bench.</p>`;
 
     if (millingTools.every((tid) => prog.completedTools.includes(tid))) {
       html += `<div style="margin-top:14px; text-align:center;"><p style="color:#15803d; font-weight:bold;">All parts milled and cut to spec! Walk to the <strong>Assembly & Finishing Table</strong> to fasten and deliver.</p><button class="btn-brass" data-act="close" data-space>OK</button></div>`;
@@ -390,48 +395,105 @@ ACM.Minigames = (function () {
     }
 
     document.querySelectorAll(".run-tool-btn").forEach((btn) => {
-      btn.onclick = () => {
-        const tid = btn.dataset.tid;
-        if (tid === "planer" && millingTools.includes("jointer") && !prog.completedTools.includes("jointer")) {
-          prog.mistakes++;
-          ACM.Game.playTone(180, 0.25);
-          game.toast("Milling Error! Flatten one reference face on the Jointer BEFORE using the Planer.", "bad");
-          return;
-        }
-        if ((tid === "jointer" || tid === "planer") && lumberObj.nailRisk > 0 && !prog.nailChecked) {
-          game.state.cash = Math.max(0, game.state.cash - 45);
-          prog.nailChecked = true;
-          game.updateHUD();
-          ACM.Game.playTone(140, 0.3);
-          game.toast("CLANG! Hit a hidden nail in reclaimed wood! -$45 cutterhead knife repair.", "bad");
-          openLayoutBench(game);
-          return;
-        }
+      btn.onclick = () => runToolStep(game, btn.dataset.tid, () => openLayoutBench(game));
+    });
+  }
 
-        if (ACM.Safety && !ACM.Safety.gate(game, tid)) return;
-        const toolObj = ACM.TOOLS.find((x) => x.id === tid);
-        const missingGear = toolObj.requiresSafety.filter((sid) => !game.state.ownedTools.includes(sid));
-        if (missingGear.length > 0) {
-          const names = missingGear.map((sid) => ACM.TOOLS.find((x) => x.id === sid).name).join(", ");
-          game.toast(`Safety Stop! Buy ${names} at Seymour's Hardware first.`, "bad");
-          return;
-        }
-        if (ACM.Daily && !ACM.Daily.machinesOk()) { game.toast(ACM.Daily.tagOutMessage(), "bad"); return; }
-        // a dull edge makes the machine labour (more energy) and can tear the wood (see sharpening.js)
-        const tEnergy = Math.round(game.toolEnergy() * (ACM.Edge ? ACM.Edge.energyMult(game.state, tid) : 1));
-        if (!game.canWork(tEnergy, "run the " + toolObj.name, true)) return;
-        if (ACM.Edge) ACM.Edge.afterStep(game, tid, lumberObj, prog);
+  // ---------------------------------------------------------------
+  //  THE SHOP FLOOR: machine steps happen at the machine itself. Hand and portable tools stay at the bench.
+  // ---------------------------------------------------------------
+  const isMachine = (tid) => ((ACM.Map && ACM.Map.machines) || []).some((m) => m.tool === tid);
+  const toolName = (tid) => (ACM.TOOLS.find((x) => x.id === tid) || { name: tid }).name;
+  /** the milling steps of the active job, in production order */
+  function millSteps(game) {
+    const job = game.getActiveProject();
+    return job ? job.workflow.filter((tid) => !BENCH_ONLY.includes(tid)) : [];
+  }
+  /** the next milling step still to do (null before the layout is done, or when all are done) */
+  function nextMillStep(game) {
+    const job = game.getActiveProject(), prog = game.state.jobProgress;
+    if (!job || !prog || !prog.lumberAssigned || prog.cutIndex < job.cuts.length) return null;
+    return millSteps(game).find((tid) => !prog.completedTools.includes(tid)) || null;
+  }
+  /** a short "Jointer ✓ → Planer → Table Saw" route for the mission bar */
+  function routeHtml(game) {
+    const prog = game.state.jobProgress, steps = millSteps(game), nx = nextMillStep(game);
+    return steps.map((tid) => { const n = toolName(tid).replace(/^[^A-Za-z]*\d+\S*\s+/, ""); return prog.completedTools.includes(tid) ? `<span style="opacity:.6">${n} ✓</span>` : tid === nx ? `<strong>${n}</strong>` : n; }).join(" → ");
+  }
 
-        const dustAdded = game.state.ownedTools.includes("dust_collector") ? 2 : 12;
-        game.state.sawdustHazard = Math.min(100, game.state.sawdustHazard + dustAdded);
-        game.checkShopHazards();
+  /* one milling step, from the bench or from a machine. Checks the order (jointer before planer), hidden nails,
+     the safety permit and gear, tag-outs, energy and the blade's edge, then runs the tool. */
+  function runToolStep(game, tid, after) {
+    const job = game.getActiveProject(), prog = game.state.jobProgress;
+    if (!job || !prog) return;
+    const lumberObj = ACM.LUMBER.find((l) => l.id === prog.lumberAssigned) || {};
+    const millingTools = millSteps(game);
+    if (tid === "planer" && millingTools.includes("jointer") && !prog.completedTools.includes("jointer")) {
+      prog.mistakes++;
+      ACM.Game.playTone(180, 0.25);
+      game.toast("Milling Error! Flatten one reference face on the Jointer BEFORE using the Planer.", "bad");
+      return;
+    }
+    if ((tid === "jointer" || tid === "planer") && lumberObj.nailRisk > 0 && !prog.nailChecked) {
+      game.state.cash = Math.max(0, game.state.cash - 45);
+      prog.nailChecked = true;
+      game.updateHUD();
+      ACM.Game.playTone(140, 0.3);
+      game.toast("CLANG! Hit a hidden nail in reclaimed wood! -$45 cutterhead knife repair. Inspect reclaimed boards at the Layout Bench first.", "bad");
+      return;
+    }
 
-        prog.completedTools.push(tid);
-        game.spendWork(25, tEnergy, toolObj.name.toLowerCase() + " step", true);
-        ACM.Game.playTone(440, 0.12);
-        game.updateHUD();
-        if (ACM.ShopFX) ACM.ShopFX.use(tid, () => openLayoutBench(game)); else openLayoutBench(game);
-      };
+    if (ACM.Safety && !ACM.Safety.gate(game, tid)) return;
+    const toolObj = ACM.TOOLS.find((x) => x.id === tid);
+    const missingGear = toolObj.requiresSafety.filter((sid) => !game.state.ownedTools.includes(sid));
+    if (missingGear.length > 0) {
+      const names = missingGear.map((sid) => ACM.TOOLS.find((x) => x.id === sid).name).join(", ");
+      game.toast(`Safety Stop! Buy ${names} at Seymour's Hardware first.`, "bad");
+      return;
+    }
+    if (ACM.Daily && !ACM.Daily.machinesOk()) { game.toast(ACM.Daily.tagOutMessage(), "bad"); return; }
+    // a dull edge makes the machine labour (more energy) and can tear the wood (see sharpening.js)
+    const tEnergy = Math.round(game.toolEnergy() * (ACM.Edge ? ACM.Edge.energyMult(game.state, tid) : 1));
+    if (!game.canWork(tEnergy, "run the " + toolObj.name, true)) return;
+    if (ACM.Edge) ACM.Edge.afterStep(game, tid, lumberObj, prog);
+
+    const dustAdded = game.state.ownedTools.includes("dust_collector") ? 2 : 12;
+    game.state.sawdustHazard = Math.min(100, game.state.sawdustHazard + dustAdded);
+    game.checkShopHazards();
+
+    prog.completedTools.push(tid);
+    game.spendWork(25, tEnergy, toolObj.name.toLowerCase() + " step", true);
+    ACM.Game.playTone(440, 0.12);
+    game.updateHUD();
+    if (game.updateObjectiveNow) game.updateObjectiveNow();
+    if (ACM.ShopFX) ACM.ShopFX.use(tid, after); else after();
+  }
+
+  /* pressing E at a machine on the shop floor */
+  function runMachine(game, tid) {
+    const job = game.getActiveProject(), prog = game.state.jobProgress, name = toolName(tid);
+    const edge = ACM.Edge && ACM.Edge.wears(tid) ? `<p class="item-meta">Edge: ${ACM.Edge.badge(game.state, tid)}</p>` : "";
+    const learn = ACM.ShopFX ? `<button class="btn-wood btn-sm" id="mach-learn">🔍 Learn about it</button>` : "";
+    const info = (msg) => {
+      game.openModal(name, `<p>${msg}</p>${edge}<div class="dialog-actions">${learn}<button class="btn-brass btn-sm" data-act="close" data-space>OK</button></div>`);
+      const lb = document.getElementById("mach-learn");
+      if (lb) lb.onclick = () => ACM.ShopFX.inspect(tid, game, () => runMachine(game, tid));
+    };
+    if (!job || !job.workflow.includes(tid)) return info(job ? `The <strong>${job.title}</strong> doesn't need the ${name}.` : "No commission on the bench right now. The machine is ready when you are.");
+    if (ACM.Stories && ACM.Stories.needsPermit(job) && !ACM.Stories.hasPermit(job.id)) return info(`The <strong>${job.title}</strong> needs its permit from the Town Hall before you start cutting.`);
+    if (!prog.lumberAssigned || prog.cutIndex < job.cuts.length) return info("Choose your lumber and mark out every cut at the <strong>Layout Bench</strong> first, then bring the boards over.");
+    if (prog.completedTools.includes(tid)) {
+      const nx = nextMillStep(game);
+      return info(`This step is done. ${nx ? (isMachine(nx) ? `Next: the <strong>${toolName(nx)}</strong>.` : `Next: the <strong>${toolName(nx)}</strong>, back at the Layout Bench.`) : "Everything's milled: on to the <strong>Assembly Table</strong>."}`);
+    }
+    const lumberObj = ACM.LUMBER.find((l) => l.id === prog.lumberAssigned) || {};
+    if (lumberObj.nailRisk > 0 && !prog.nailChecked && (tid === "jointer" || tid === "planer"))
+      return info("These are reclaimed boards. Inspect them for hidden nails at the <strong>Layout Bench</strong> before they go anywhere near the cutterhead!");
+    runToolStep(game, tid, () => {
+      const nx = nextMillStep(game);
+      const next = nx ? (isMachine(nx) ? `Next, take the boards to the <strong>${toolName(nx)}</strong>. Follow the yellow arrow.` : `Next, the <strong>${toolName(nx)}</strong>: that one's used back at the <strong>Layout Bench</strong>.`)
+        : "Every part is milled and cut to spec. Take them to the <strong>Assembly & Finishing Table</strong>.";
+      game.openModal(name, `<p style="color:#15803d;font-weight:bold;">✓ ${name} step done.</p><p>${next}</p><p class="item-meta">Production route: ${routeHtml(game)}</p>${ACM.Edge && ACM.Edge.wears(tid) ? `<p class="item-meta">Edge: ${ACM.Edge.badge(game.state, tid)}</p>` : ""}<div class="dialog-actions"><button class="btn-brass btn-sm" data-act="close" data-space>Go</button></div>`);
     });
   }
 
@@ -721,7 +783,7 @@ ACM.Minigames = (function () {
     };
   }
 
-  return {
+  return { runMachine, nextMillStep, isMachine, routeHtml,
     openBlueprintDesk,
     openLayoutBench,
     openAssemblyTable,
