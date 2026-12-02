@@ -383,6 +383,7 @@ ACM.Daily = (function () {
     let mult = 1; const notes = [];
     if (b.kiln) { mult += b.kiln; notes.push("kiln-dry wood +10%"); }
     if (b.glue) { mult += b.glue; notes.push("overnight glue-up +10%"); }
+    if (b.keen) { mult += b.keen; notes.push("crisp cuts from keen edges +5%"); }
     if (b.green) { mult -= b.green; notes.push("green wood -10%: the joints opened a little as it dried"); }
     return { mult, notes };
   }

@@ -359,9 +359,9 @@ ACM.Minigames = (function () {
       html += `
         <div class="item-card ${done ? "owned" : !owned ? "locked" : ""}">
           <div class="item-title">${tool.name}</div>
-          <div class="item-meta">${owned ? `Sharpness: ${game.state.toolDurability[tid] ?? tool.maxDurability}/${tool.maxDurability}` : "Not owned — visit Seymour's Hardware"}</div>
+          <div class="item-meta">${owned ? (ACM.Edge ? ACM.Edge.badge(game.state, tid) : "") : "Not owned — visit Seymour's Hardware"}</div>
           <button class="btn-wood btn-sm run-tool-btn" data-tid="${tid}" ${!owned || done ? "disabled" : ""} ${owned && !done && millingTools.find((x) => game.state.ownedTools.includes(x) && !prog.completedTools.includes(x)) === tid ? "data-space" : ""}>
-            ${done ? "Completed" : owned ? `Run Operation (${game.toolEnergy()}⚡)` : "Locked"}
+            ${done ? "Completed" : owned ? `Run Operation (${Math.round(game.toolEnergy() * (ACM.Edge ? ACM.Edge.energyMult(game.state, tid) : 1))}⚡)` : "Locked"}
           </button>
         </div>
       `;
@@ -411,16 +411,10 @@ ACM.Minigames = (function () {
           return;
         }
         if (ACM.Daily && !ACM.Daily.machinesOk()) { game.toast(ACM.Daily.tagOutMessage(), "bad"); return; }
-        const tEnergy = game.toolEnergy();
+        // a dull edge makes the machine labour (more energy) and can tear the wood (see sharpening.js)
+        const tEnergy = Math.round(game.toolEnergy() * (ACM.Edge ? ACM.Edge.energyMult(game.state, tid) : 1));
         if (!game.canWork(tEnergy, "run the " + toolObj.name, true)) return;
-
-        if (game.state.toolDurability[tid] !== undefined && game.state.toolDurability[tid] < 500) {
-          game.state.toolDurability[tid] = Math.max(0, game.state.toolDurability[tid] - 1);
-          if (game.state.toolDurability[tid] === 0) {
-            prog.mistakes++;
-            game.toast(`${toolObj.name} blade is dull! Tear-out occurred. Sharpen it at Seymour's Hardware.`, "bad");
-          }
-        }
+        if (ACM.Edge) ACM.Edge.afterStep(game, tid, lumberObj, prog);
 
         const dustAdded = game.state.ownedTools.includes("dust_collector") ? 2 : 12;
         game.state.sawdustHazard = Math.min(100, game.state.sawdustHazard + dustAdded);

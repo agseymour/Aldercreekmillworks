@@ -338,7 +338,7 @@ ACM.Game = (function () {
           <div>
             ${owned
               ? needsSharpen
-                ? `<button class="btn-brass btn-sm sharpen-btn" data-tid="${tool.id}">Sharpen Blade ($${tool.sharpenCost}) [${dur}/${tool.maxDurability}]</button>`
+                ? `${ACM.Edge ? `<div class="item-meta">${ACM.Edge.badge(state, tool.id)}</div>` : ""}<button class="btn-brass btn-sm sharpen-btn" data-tid="${tool.id}">${tool.id === "japanese_back_saw" ? "Fit a new blade" : tool.id === "jointer" ? "Rotate the inserts" : "Sharpen it"} ($${tool.sharpenCost})</button>`
                 : `<span class="tag" style="background:#bbf7d0;">Owned & Ready</span>`
               : !fit.ok
               ? (ACM.Workshop.building(state, fit.add.id)
@@ -1247,6 +1247,7 @@ ACM.Game = (function () {
         if (missingMillTools(L).length) { toast("You don't own the machines for that yet.", "bad"); return; }
         if (!needEnergy(2)) return;
         spendTime(15, 2);
+        if (ACM.Edge) ACM.Edge.wearMill(state, L.needs, count);
       }
       state.logs[type] -= count;
       state.lumberStock[L.lumberId] = (state.lumberStock[L.lumberId] || 0) + ACM.LOG_BOARDS * count;
@@ -2071,15 +2072,18 @@ ACM.Game = (function () {
       ["In your backpack", owned.filter((t) => CARRIED_TOOLS.includes(t.id))]
     ];
     const card = (t) => {
-      const dur = (state.toolDurability || {})[t.id], worn = t.maxDurability < 500 && dur != null;
+      const worn = t.maxDurability < 500;
       return `<div class="tw-card"><canvas width="32" height="32" data-icon="tool:${t.id}"></canvas><div><div class="item-title" style="font-size:0.9rem">${escapeHtml(t.name)}</div>
-        ${worn ? `<div class="item-meta">Blade ${dur}/${t.maxDurability}${dur <= t.maxDurability * 0.3 ? ' · <span style="color:#b91c1c">needs sharpening at Seymour\'s</span>' : ""}</div>` : ""}
+        ${worn && ACM.Edge ? `<div class="item-meta">${ACM.Edge.badge(state, t.id)}</div>${ACM.Edge.kind(t.id) !== "service"
+          ? `<button class="btn-brass btn-sm" data-tw-sharpen="${t.id}" ${ACM.Edge.pct(state, t.id) >= 1 ? "disabled" : ""}>${ACM.Edge.kind(t.id) === "file" ? "🪚 File the teeth" : "🔪 Hone the edge"}</button>`
+          : `<div class="item-meta" style="font-size:0.75rem">Machine blade: sharpened at Seymour's</div>`}` : ""}
         ${ACM.ShopFX ? `<button class="btn-wood btn-sm" data-tw-learn="${t.id}">🔍 Learn about it</button>` : ""}</div></div>`;
     };
     const body = groups.filter(([, list]) => list.length).map(([title, list]) => `<h4 class="tw-head">${title}</h4><div class="tw-grid">${list.map(card).join("")}</div>`).join("");
-    openModal("Tool Wall", `<p class="item-meta">Workshop tools stay here in the shop, ready at the benches, so your backpack only carries what you need out in the world. Buy new tools at Seymour's Hardware.</p>${body}`);
+    openModal("Tool Wall", `<p class="item-meta">Workshop tools stay here in the shop, ready at the benches, so your backpack only carries what you need out in the world. Buy new tools at Seymour's Hardware. Blades dull a little with every cut: <strong>file</strong> saw teeth and <strong>hone</strong> knives and bits here yourself, or pay Seymour to do it. A commission cut entirely with <strong>keen</strong> edges pays +5%.</p>${body}`);
     document.querySelectorAll("#modal-body canvas[data-icon]").forEach((cv) => { const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.drawImage(ACM.Icons.get(cv.dataset.icon), 0, 0); });
     document.querySelectorAll("#modal-body [data-tw-learn]").forEach((b) => (b.onclick = () => ACM.ShopFX.inspect(b.dataset.twLearn, ACM.Game, openToolWall)));
+    document.querySelectorAll("#modal-body [data-tw-sharpen]").forEach((b) => (b.onclick = () => ACM.Edge.open(ACM.Game, b.dataset.twSharpen, openToolWall)));
   }
 
   // ---- full backpack window ----
@@ -2484,7 +2488,7 @@ ACM.Game = (function () {
     }
     // the build is finished: wrap it up. It sits in the backpack until it is handed to the client.
     if (!Array.isArray(state.products)) state.products = [];
-    const prod = { id: "pr" + Date.now().toString(36) + state.products.length, pid: job.id, quality: Q, mistakes: prog.mistakes, lumber: prog.lumberAssigned, built: state.dayCount, bonus: { kiln: prog.kiln ? 0.1 : 0, green: prog.green ? 0.1 : 0 } };
+    const prod = { id: "pr" + Date.now().toString(36) + state.products.length, pid: job.id, quality: Q, mistakes: prog.mistakes, lumber: prog.lumberAssigned, built: state.dayCount, bonus: { kiln: prog.kiln ? 0.1 : 0, green: prog.green ? 0.1 : 0, keen: ACM.Edge ? ACM.Edge.keenBonus(prog) : 0 } };
     const clamped = !!(opts.clamp && ACM.Daily && ACM.Daily.canClamp(job));
     if (clamped) ACM.Daily.clamp(prod); else state.products.push(prod);
     state.accepted = state.accepted.filter((x) => x !== job.id);

@@ -1245,3 +1245,7 @@ body.fs #game-canvas { max-width: none; }
 .npc-tab { flex: 1; padding: 10px 8px; font-size: 1rem; font-weight: bold; }
 .npc-tab:disabled { opacity: 0.45; cursor: default; }
 .npc-count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: #c0392b; color: #fff; font-size: 0.75rem; line-height: 18px; }
+/* blade edge condition (sharpening.js) */
+.edge-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; }
+.edge-bar { display: inline-block; width: 54px; height: 8px; border-radius: 4px; background: #e6d7b6; overflow: hidden; border: 1px solid #b89a6a; }
+.edge-bar b { display: block; height: 100%; }
