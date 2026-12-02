@@ -53,7 +53,7 @@ ACM.Eggs = (function () {
     ["Mateo gave me a free apple and winked.", "Best grocer ever. 10/10."],
     ["Mrs. Gable's pie went missing again.", "Suspects: squirrels, the ghost, my brother."],
     ["I SAW IT. The GIANT SQUIRREL.", "It was as big as a DOG!!!", "Nobody believes me."],
-    ["Squirrel facts:", "1. They hide nuts", "2. Some are HUGE", "3. Don't chop too many trees in one day"],
+    ["Squirrel facts:", "1. They hide nuts", "2. Some are HUGE", "3. The more trees you chop, the closer it gets"],
     ["Science project: How big can a squirrel get?", "Hypothesis: very."],
     ["WANTED: Giant Squirrel", "Reward: one (1) acorn"],
     ["The old burned house has a GHOST.", "It's a nice ghost. It hums.", "My cousin heard it. My cousin is very honest."],

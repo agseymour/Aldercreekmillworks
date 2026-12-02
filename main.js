@@ -981,13 +981,15 @@ ACM.Game = (function () {
     maybeSquirrel(tx, ty);
   }
 
-  // A rare surprise: a giant squirrel lives in some hollow trunks. The more trees you fell in one day, the likelier it is.
+  // A rare surprise: a giant squirrel lives in some hollow trunks. Every tree felled since the last sighting makes the
+  // next one likelier (the count carries over from day to day); seeing the squirrel starts the count again.
   function squirrelChance(n) { return Math.min(0.4, 0.02 + 0.015 * (n - 1)); }
   function maybeSquirrel(tx, ty) {
-    if (!state.feltToday || state.feltToday.day !== state.dayCount) state.feltToday = { day: state.dayCount, n: 0 };
-    state.feltToday.n++;
-    const n = state.feltToday.n;
+    if (!state.squirrelOdds) state.squirrelOdds = { n: (state.feltToday && state.feltToday.day === state.dayCount) ? state.feltToday.n : 0 };
+    state.squirrelOdds.n++;
+    const n = state.squirrelOdds.n;
     if (Math.random() >= squirrelChance(n)) return false;
+    state.squirrelOdds.n = 0;                                                  // a sighting: the odds start over
     logEvent("squirrel", { n });
     if (ACM.Achievements) ACM.Achievements.squirrel();                        // Animal Spotter
     setTimeout(() => {
@@ -1003,7 +1005,7 @@ ACM.Game = (function () {
         const caught = () => collapseAtMidnight({
           noLoss: true, event: "squirrel_day_end", title: "Chased home",
           html: `<p><strong>The giant squirrel caught up with you!</strong></p>
-            <p class="item-meta">You hid in the workshop until dark, bruised and out of breath. The day is over. Felling lots of trees in a single day makes it more likely that you'll disturb something living in them.</p>
+            <p class="item-meta">You hid in the workshop until dark, bruised and out of breath. The day is over. The more trees you fell, the more likely you are to disturb something living in them.</p>
             <div class="dialog-actions"><button class="btn-wood" data-act="close">OK</button></div>`
         });
         const safe = () => { logEvent("squirrel_escape", {}); toast("You made it to cover and the squirrel gave up. Phew!", "good"); };
