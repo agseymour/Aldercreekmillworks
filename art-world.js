@@ -1604,6 +1604,14 @@ ACM.ArtWorld = (function () {
     // All the drops go in one path and one stroke (a stroke per drop was dozens of GPU draws a frame);
     // Lite rain is plain straight streaks (rectangles, no anti-aliased lines at all).
     const kind = particles.length ? particles[0].kind : "none";
+    // nothing falls through a roof: skip drops over the workshop (drawn roofless so you can see in)
+    const zones = ACM.Workshop && ACM.Workshop.zones ? ACM.Workshop.zones(state) : null;
+    const wz = cam.wz || 1;
+    const roofed = (sx, sy) => !!(M.roofedAt && M.roofedAt(Math.floor((sx + cam.x) / wz / T), Math.floor((sy + cam.y) / wz / T), zones));
+    if (kind !== "none" && M.roofedAt) particles = particles.filter((q) => {
+      const x = wrap(q.x - cam.x, VIEW_W), y = wrap(q.y - cam.y, VIEW_H);
+      return !roofed(x, y) && !roofed(x - 4, y + 12);
+    });
     if (kind === "rain" && gfx === "lite") {
       ctx.fillStyle = "rgba(200, 236, 255, 0.6)";
       particles.forEach((q) => ctx.fillRect(Math.round(wrap(q.x - cam.x, VIEW_W)), Math.round(wrap(q.y - cam.y, VIEW_H)), 2, 12));
