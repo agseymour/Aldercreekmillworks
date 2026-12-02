@@ -74,6 +74,8 @@ ACM.Story = (function () {
     const s = st(game), ch = ACM.STORY_CHAPTERS.find((c) => c.k === job.chapter);
     if (!ch || s.stage >= ch.k) return;
     s.stage = ch.k;
+    s.built = s.built || {};
+    s.built[ch.k] = game.state.dayCount;
     game.logEvent("story", { ev: "piece", k: ch.k });
     game.state.stars = Math.min(5, game.state.stars + (game.repGain ? game.repGain(0.05) : 0.05));
     game.updateHUD();
@@ -82,7 +84,10 @@ ACM.Story = (function () {
     } else {
       game.state.legacyTitle = "Keeper of the Family Kitchen";
       game.state.stars = Math.min(5, game.state.stars + (game.repGain ? game.repGain(0.1) : 0.1));
-      game.openModal("The Kitchen Is Home Again", `<div style="display:flex;align-items:center;">${ghostImg(64)}<strong>Chapter 5 of 5 complete</strong></div>${dialogue(ACM.STORY_ENDING)}<p class="item-meta" style="margin-top:10px;">The old house is now open to you. Nell's kettle gives you a cup of tea once a day, enough for a fresh start.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Thank you, Nell</button></div>`);
+      // Nell's magic: the whole house is made new (the scene, then the ending)
+      s.restored = true;
+      const ending = () => game.openModal("The House Is Home Again", `<div style="display:flex;align-items:center;">${ghostImg(64)}<strong>Chapter 5 of 5 complete</strong></div>${dialogue(ACM.STORY_ENDING)}<p class="item-meta" style="margin-top:10px;">The family house stands whole again, and it's open to you: walk up to the gate and step inside to see your work. Nell's kettle gives you a cup of tea once a day, enough for a fresh start.</p><div class="dialog-actions"><button class="btn-brass" data-act="close">Thank you, Nell</button></div>`);
+      if (ACM.Restoration) { game.closeModal(); ACM.Restoration.play({ onEnd: ending }); } else ending();
     }
     if (ACM.Audio) ACM.Audio.sfx("heart");
   }
@@ -104,5 +109,23 @@ ACM.Story = (function () {
     game.openModal("Nell's Kitchen", `<p>${esc(line)}</p><p style="margin-top:8px;color:#15803d;font-weight:bold;">A warm cup of tea. +40 energy.</p><div class="dialog-actions"><button class="btn-wood btn-sm" data-act="close">Close</button></div>`);
   }
 
-  return { openHouse, onDelivered, tea, objective, stage, chapter, ghostKnown, ghostName };
+  /* a save that finished the story before the house could be restored: play Nell's magic the next time you visit */
+  function ensureRestored(game, then) {
+    const s = st(game);
+    if (s.stage < 5 || s.restored) { then(); return; }
+    s.restored = true;
+    game.logEvent("story", { ev: "restored" });
+    if (ACM.Restoration) ACM.Restoration.play({ onEnd: then }); else then();
+  }
+  /* the family book on the parlour table: the five pieces, who made them and when */
+  function openBook(game) {
+    const s = st(game), b = s.built || {};
+    const rows = ACM.STORY_CHAPTERS.map((ch) => `<tr><td><strong>${esc(ch.piece)}</strong><br><span class="item-meta">${esc(ch.title)}</span></td><td class="item-meta">${b[ch.k] ? "built by you on day " + b[ch.k] : "built by you"}</td></tr>`).join("");
+    game.openModal("The Family Book", `<div style="display:flex;align-items:center;gap:10px;">${ghostImg(56)}<p style="margin:0;">Inside the cover, in your grandmother's neat handwriting: <em>"This house was built by your grandfather's hands, and rebuilt by yours. Wood remembers."</em></p></div>
+      <table class="shop-table" style="margin-top:8px;"><tbody>${rows}</tbody></table>
+      <p class="item-meta" style="margin-top:8px;">The last page is new. Someone has pressed an alder sprig between the pages, and written: <em>"Five pieces, one family, and a little magic to hold it all together. Thank you, dear. N."</em></p>
+      <div class="dialog-actions"><button class="btn-brass btn-sm" data-act="close" data-space>Close the book</button></div>`);
+  }
+
+  return { openHouse, onDelivered, tea, objective, stage, chapter, ghostKnown, ghostName, ensureRestored, openBook };
 })();

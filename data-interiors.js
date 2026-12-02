@@ -71,7 +71,7 @@ ACM.INTERIORS = {
     stations: [{ id: "safety_board", label: "Safety Permit Board", prompt: "The Safety Board: take shop safety tests and earn your machine permits", sx: 6, sy: 3, hit: { x: 5, y: 0, w: 6, h: 2 } }]
   },
   council: {
-    name: "Blomidon Town Hall", w: 18, h: 10, exit: 9, floor: "tile", wall: "#c8c1ae", wallTrim: "#4a5568", open: [450, 1020], owner: null,
+    name: "Blomidon Town Hall", w: 18, h: 10, exit: 9, floor: "tile", wall: "#c8c1ae", wallTrim: "#4a5568", open: [450, 1020], owner: "doucet",
     windows: [3, 14],
     objs: [
       { t: "rug", x: 5, y: 4, w: 8, h: 4, c: "#6b2f3a" },
@@ -79,10 +79,21 @@ ACM.INTERIORS = {
       { t: "board", x: 6, y: 1, w: 4, h: 2, wall: true },
       { t: "trophy", x: 12, y: 2, w: 3, h: 1, solid: true, fix: "anchor_5_centennial" },
       { t: "long_table", x: 6, y: 5, w: 6, h: 2, solid: true, fix: "anchor_4_lighthouse" },
+      { t: "desk", x: 2, y: 4, w: 2, h: 1, solid: true },
       { t: "plant", x: 1, y: 7, w: 1, h: 1, solid: true }, { t: "plant", x: 16, y: 7, w: 1, h: 1, solid: true }
     ],
-    npc: null,
+    // Captain Doucet chairs the Village Council: he works at the permit desk by the west window
+    npc: { id: "doucet", x: 3, y: 3, stand: { x: 3, y: 5 } },
+    // after the Village Meeting a Trail Fund board goes up beside the trophy case (the Cape Split restoration, coming later)
+    variant(state) {
+      const base = ACM.INTERIORS.council;
+      if (!(state && state.flags && state.flags.capeSplitTrust)) return base;
+      return Object.assign({}, base, { bgKey: "council-fund",
+        objs: base.objs.concat([{ t: "chalkboard", x: 11, y: 0, w: 3, h: 2, wall: true }]),
+        stations: base.stations.concat([{ id: "trail_fund", label: "Trail Fund", prompt: "The Cape Split Trail Fund: help restore the old trail", sx: 11, sy: 3, hit: { x: 11, y: 0, w: 3, h: 2 } }]) });
+    },
     stations: [
+      { id: "permit_desk", label: "Permit desk", prompt: "The permit desk: building permits for work on public land, and the village notices", sx: 2, sy: 5, hit: { x: 2, y: 4, w: 1, h: 1 } },
       { id: "town_board", label: "Commission board", prompt: "The Commission Board: take on jobs from the village", sx: 8, sy: 3, hit: { x: 6, y: 1, w: 4, h: 2 } },
       { id: "leaderboard", label: "Class leaderboard", prompt: "The trophy case: see how the class workshops compare", sx: 13, sy: 3, hit: { x: 12, y: 2, w: 3, h: 1 } }
     ]
@@ -99,7 +110,8 @@ ACM.INTERIORS = {
       { t: "lamp", x: 7, y: 3, w: 1, h: 1, solid: true }
     ],
     npc: { id: "macleod", x: 7, y: 5, stand: { x: 7, y: 6 } },
-    stations: [{ id: "ranger_map", label: "Forest map", prompt: "The ranger's map: check the health of Blomidon's forest", sx: 4, sy: 4, hit: { x: 3, y: 3, w: 3, h: 1 } }]
+    stations: [{ id: "ranger_map", label: "Forest map", prompt: "The ranger's map: check the health of Blomidon's forest", sx: 4, sy: 4, hit: { x: 3, y: 3, w: 3, h: 1 } },
+      { id: "trail_log", label: "Ranger's task board", prompt: "The ranger's task board: this week's forest job and the Cape Split trail news", sx: 9, sy: 4, hit: { x: 9, y: 2, w: 2, h: 1 } }]
   },
   shed: {
     name: "Forestry Shed", w: 10, h: 8, exit: 5, floor: "dirt", wall: "#6b5030", wallTrim: "#d9b36a", open: [0, 1440], owner: null,
@@ -116,38 +128,112 @@ ACM.INTERIORS = {
   home: {
     name: "Your Homestead", w: 14, h: 10, exit: 7, floor: "plank", wall: "#9c7a52", wallTrim: "#f1e3c4", open: [0, 1440], owner: null, needsStage: 3,
     windows: [3, 10],
-    objs: [
-      { t: "rug", x: 4, y: 5, w: 6, h: 3, c: "#7a4a2a" },
-      { t: "bed", x: 1, y: 2, w: 2, h: 2, solid: true },
-      { t: "kitchen", x: 6, y: 2, w: 5, h: 1, solid: true },
-      { t: "table", x: 6, y: 5, w: 3, h: 2, solid: true },
-      { t: "plant", x: 12, y: 3, w: 1, h: 1, solid: true }, { t: "lamp", x: 4, y: 3, w: 1, h: 1, solid: true }
-    ],
+    // what's inside depends on how far the homestead is built: see ACM.HOME_ROOMS below
+    objs: [],
     npc: null,
+    stations: [],
+    variant(state) { return ACM.homeRoom(state); }
+  }
+};
+/* Your homestead, room by room. Stage 3 (walls, roof, porch): you can move in, but it's bare. Stage 4 (floors,
+   windows and the stone hearth): a real kitchen, a hearth, books and a rug. Stage 5 (veranda and conservatory): the
+   finishing touches, plants and a wall of photos of the pieces you've built for the village. */
+ACM.HOME_ROOMS = {
+  3: {
+    wall: "#9c7a52",
+    objs: [
+      { t: "rug", x: 5, y: 5, w: 4, h: 2, c: "#7a5a3a" },
+      { t: "bed", x: 1, y: 2, w: 2, h: 2, solid: true },
+      { t: "drafting", x: 6, y: 2, w: 3, h: 1, solid: true },
+      { t: "table", x: 9, y: 5, w: 2, h: 2, solid: true },
+      { t: "crate", x: 12, y: 2, w: 1, h: 1, solid: true }, { t: "barrel", x: 12, y: 3, w: 1, h: 1, solid: true },
+      { t: "crate", x: 1, y: 7, w: 1, h: 1, solid: true },
+      { t: "lamp", x: 4, y: 3, w: 1, h: 1, solid: true }
+    ],
     stations: [
       { id: "bed", label: "Bed", prompt: "Your bed: sleep until morning (restores energy, trees grow)", sx: 3, sy: 4, hit: { x: 1, y: 2, w: 2, h: 2 } },
-      { id: "homestead", label: "Homestead plans", prompt: "Your plans table: build and upgrade your home", sx: 7, sy: 4, hit: { x: 6, y: 2, w: 5, h: 1 } }
+      { id: "homestead", label: "Homestead plans", prompt: "Your plans table: build and upgrade your home", sx: 7, sy: 3, hit: { x: 6, y: 2, w: 3, h: 1 } }
+    ]
+  },
+  4: {
+    wall: "#a8845a",
+    objs: [
+      { t: "rug", x: 4, y: 4, w: 7, h: 4, c: "#8a3a2a" },
+      { t: "bed", x: 1, y: 2, w: 2, h: 2, solid: true },
+      { t: "drafting", x: 4, y: 2, w: 2, h: 1, solid: true },
+      { t: "kitchen", x: 7, y: 2, w: 4, h: 1, solid: true },
+      { t: "stove", x: 11, y: 2, w: 2, h: 1, solid: true },
+      { t: "shelf", x: 12, y: 5, w: 1, h: 1, items: "jars", solid: true },
+      { t: "table", x: 8, y: 5, w: 3, h: 2, solid: true },
+      { t: "bookcase", x: 1, y: 5, w: 2, h: 1, solid: true },
+      { t: "lamp", x: 3, y: 4, w: 1, h: 1, solid: true },
+      { t: "plant", x: 12, y: 7, w: 1, h: 1, solid: true }
+    ],
+    stations: [
+      { id: "bed", label: "Bed", prompt: "Your bed: sleep until morning (restores energy, trees grow)", sx: 3, sy: 3, hit: { x: 1, y: 2, w: 2, h: 2 } },
+      { id: "homestead", label: "Homestead plans", prompt: "Your plans table: build and upgrade your home", sx: 5, sy: 3, hit: { x: 4, y: 2, w: 2, h: 1 } },
+      { id: "home_kitchen", label: "Kitchen", prompt: "Your kitchen: cook a hot meal from what's in your pack", sx: 9, sy: 3, hit: { x: 7, y: 2, w: 6, h: 1 } }
+    ]
+  },
+  5: {
+    wall: "#b38e62",
+    objs: [
+      { t: "rug", x: 4, y: 4, w: 7, h: 4, c: "#6b2f4a" },
+      { t: "frames", x: 4, y: 0, w: 3, h: 2, wall: true },
+      { t: "frames", x: 7, y: 0, w: 2, h: 2, wall: true },
+      { t: "bed", x: 1, y: 2, w: 2, h: 2, solid: true },
+      { t: "nightstand", x: 3, y: 2, w: 1, h: 1, solid: true },
+      { t: "drafting", x: 4, y: 2, w: 2, h: 1, solid: true },
+      { t: "kitchen", x: 7, y: 2, w: 4, h: 1, solid: true },
+      { t: "stove", x: 11, y: 2, w: 2, h: 1, solid: true },
+      { t: "shelf", x: 12, y: 5, w: 1, h: 1, items: "jars", solid: true },
+      { t: "table", x: 8, y: 5, w: 3, h: 2, solid: true },
+      { t: "bookcase", x: 1, y: 5, w: 2, h: 1, solid: true },
+      { t: "coffeetable", x: 4, y: 6, w: 2, h: 1, solid: true },
+      { t: "lamp", x: 3, y: 4, w: 1, h: 1, solid: true },
+      { t: "plant", x: 12, y: 7, w: 1, h: 1, solid: true }, { t: "plant", x: 1, y: 7, w: 1, h: 1, solid: true },
+      { t: "plant", x: 13, y: 4, w: 1, h: 1, solid: true }
+    ],
+    stations: [
+      { id: "bed", label: "Bed", prompt: "Your bed: sleep until morning (restores energy, trees grow)", sx: 3, sy: 3, hit: { x: 1, y: 2, w: 2, h: 2 } },
+      { id: "homestead", label: "Homestead plans", prompt: "Your plans table: build and upgrade your home", sx: 5, sy: 3, hit: { x: 4, y: 2, w: 2, h: 1 } },
+      { id: "home_kitchen", label: "Kitchen", prompt: "Your kitchen: cook a hot meal from what's in your pack", sx: 9, sy: 3, hit: { x: 7, y: 2, w: 6, h: 1 } },
+      { id: "home_photos", label: "Photo wall", prompt: "The photo wall: pictures of everything you've built for Blomidon", sx: 6, sy: 3, hit: { x: 4, y: 0, w: 5, h: 2 } }
     ]
   }
 };
+ACM.homeRoom = function (state) {
+  const st = Math.max(3, Math.min(5, (state && state.homeStage) || 3)), room = ACM.HOME_ROOMS[st], base = ACM.INTERIORS.home;
+  return Object.assign({}, base, { wall: room.wall, objs: room.objs, stations: room.stations, bgKey: "home" + st });
+};
 ACM.INTERIORS.legacy = {
-  name: "The Family Kitchen", w: 14, h: 10, exit: 7, floor: "plank", wall: "#b08a5a", wallTrim: "#f1e3c4", open: [0, 1440], owner: null, needsLegacy: true,
-  windows: [3, 10],
-  // Nell's kitchen, as the five heritage pieces left it: the pantry shelves of jars by the left wall, the counter
-  // and stove along the back with the family photos above, the kitchen table on the rug, the butcher block by the
-  // pantry and the jam cabinet on the right. The doorway (bottom middle) and the path in stay clear.
+  name: "The Family House", w: 18, h: 10, exit: 9, floor: "plank", wall: "#c9a46a", wallTrim: "#f6ecd2", open: [0, 1440], owner: null, needsLegacy: true,
+  windows: [3, 14],
+  /* Restored by Nell's magic and your five heritage pieces: the kitchen (pantry shelves, the counter and stove with
+     the family photos above, the butcher block, the jam cabinet) on the left; a parlour with the hearth, the
+     bookcase and the old rocking-chair corner on the right. The doorway (bottom middle) and the path in stay clear. */
   objs: [
-    { t: "rug", x: 4, y: 4, w: 6, h: 4, c: "#8a4a3a" },
-    { t: "frames", x: 5, y: 0, w: 3, h: 2, wall: true },
+    { t: "rug", x: 3, y: 4, w: 5, h: 4, c: "#8a4a3a" },
+    { t: "rug", x: 11, y: 4, w: 5, h: 4, c: "#3a5a7a" },
+    { t: "frames", x: 4, y: 0, w: 3, h: 2, wall: true },
+    { t: "frames", x: 10, y: 0, w: 3, h: 2, wall: true },
     { t: "shelf", x: 1, y: 2, w: 2, h: 1, items: "jars", solid: true },
-    { t: "kitchen", x: 3, y: 2, w: 7, h: 1, solid: true },
-    { t: "stove", x: 11, y: 2, w: 2, h: 1, solid: true },
+    { t: "kitchen", x: 3, y: 2, w: 4, h: 1, solid: true },
+    { t: "stove", x: 7, y: 2, w: 1, h: 1, solid: true },
     { t: "butcher", x: 1, y: 4, w: 1, h: 1, solid: true },
-    { t: "table", x: 5, y: 5, w: 3, h: 2, solid: true },
-    { t: "shelf", x: 11, y: 5, w: 2, h: 1, items: "jars", solid: true },
-    { t: "lamp", x: 1, y: 7, w: 1, h: 1, solid: true }, { t: "plant", x: 12, y: 7, w: 1, h: 1, solid: true }
+    { t: "table", x: 4, y: 5, w: 3, h: 2, solid: true },
+    { t: "shelf", x: 1, y: 6, w: 2, h: 1, items: "jars", solid: true },
+    { t: "stove", x: 12, y: 2, w: 2, h: 1, solid: true },
+    { t: "bookcase", x: 15, y: 2, w: 2, h: 1, solid: true },
+    { t: "coffeetable", x: 12, y: 6, w: 2, h: 1, solid: true },
+    { t: "nightstand", x: 16, y: 5, w: 1, h: 1, solid: true },
+    { t: "lamp", x: 10, y: 3, w: 1, h: 1, solid: true }, { t: "lamp", x: 16, y: 7, w: 1, h: 1, solid: true },
+    { t: "plant", x: 1, y: 8, w: 1, h: 1, solid: true }, { t: "plant", x: 16, y: 8, w: 1, h: 1, solid: true }
   ],
   npc: null,
-  stations: [{ id: "nell_tea", label: "Nell's kettle", prompt: "Nell's kettle: sit a moment for a cup of tea (once a day)", sx: 6, sy: 4, hit: { x: 3, y: 2, w: 7, h: 1 } }]
+  stations: [
+    { id: "nell_tea", label: "Nell's kettle", prompt: "Nell's kettle: sit a moment for a cup of tea (once a day)", sx: 5, sy: 3, hit: { x: 3, y: 2, w: 5, h: 1 } },
+    { id: "legacy_book", label: "The family book", prompt: "The family book on the parlour table: the story of the house, and your part in it", sx: 13, sy: 5, hit: { x: 12, y: 6, w: 2, h: 1 } }
+  ]
 };
 ACM.INTERIOR_DOORS = { hardware: "hardware", sawmill: "sawmill", cafe: "cafe", school: "school", council: "council", ranger: "ranger", shed: "shed" };

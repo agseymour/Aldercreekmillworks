@@ -118,6 +118,10 @@ ACM.PROJECTS = [
       { part: "Header Beam", target: 24.375, display: "24 3/8\"" },
       { part: "Side Post", target: 18.875, display: "18 7/8\"" }
     ],
+    permit: { kind: "Park structure permit", fee: 5,
+      rule: "Anything built on provincial park land needs a permit. Sign posts must be set below the frost line, about 4 feet deep in Nova Scotia, or the frozen ground will lift them out over the winter.",
+      q: "Why are sign posts set below the frost line?", options: ["Frost heave would lift shallow posts out of the ground", "Deeper holes are cheaper to dig", "So the sign stands taller"], a: 0,
+      why: "Wet ground expands when it freezes and pushes shallow posts upward a little every winter. Below the frost line the ground doesn't freeze." },
     workflow: ["tape_measure", "framing_square", "crosscut_saw", "cordless_drill", "screwdriver"],
     requiresPilotHole: true,
     basePay: 135,
@@ -163,14 +167,14 @@ ACM.PROJECTS = [
     title: "45° Mitred Gallery Picture Frames",
     client: "Clara (Harbor Café)",
     tier: 2,
-    desc: "Set of oak display frames for local photography. Demands crisp 45° mitres and 1/16\" accuracy.",
+    desc: "Set of oak display frames for local photography. Demands crisp 45° mitres and 1/16\" accuracy, pinned tight with the brad nailer.",
     lumberReq: { allowedIds: ["red_oak_s4s", "poplar_s4s"], units: 2 },
     precisionDenom: 16,
     cuts: [
       { part: "Long Mitre Rail", target: 14.3125, display: "14 5/16\"" },
       { part: "Short Mitre Stile", target: 10.6875, display: "10 11/16\"" }
     ],
-    workflow: ["tape_measure", "mitre_saw", "back_saw", "hammer"],
+    workflow: ["tape_measure", "mitre_saw", "back_saw", "brad_nailer"],
     requiresPilotHole: false,
     basePay: 155,
     starGain: 0.3
@@ -180,14 +184,14 @@ ACM.PROJECTS = [
     title: "3-Tier Cottage Bookcase",
     client: "Dr. Alverez (Schoolhouse)",
     tier: 2,
-    desc: "Compact classroom reading shelf built from Poplar or Baltic Birch plywood.",
+    desc: "Compact classroom reading shelf built from Poplar or Baltic Birch plywood. Break the big sheet down with the circular saw first.",
     lumberReq: { allowedIds: ["poplar_s4s", "birch_ply", "red_oak_s4s"], units: 3 },
     precisionDenom: 16,
     cuts: [
       { part: "Vertical Side Gable", target: 32.1875, display: "32 3/16\"" },
       { part: "Fixed Shelf", target: 23.8125, display: "23 13/16\"" }
     ],
-    workflow: ["tape_measure", "framing_square", "mitre_saw", "cordless_drill", "screwdriver"],
+    workflow: ["tape_measure", "framing_square", "circular_saw", "mitre_saw", "cordless_drill", "screwdriver"],
     requiresPilotHole: true,
     basePay: 185,
     starGain: 0.35
@@ -197,14 +201,14 @@ ACM.PROJECTS = [
     title: "Harbor Café Pastry & Merch Shelving",
     client: "Clara (Harbor Café)",
     tier: 2,
-    desc: "Wall-mounted Baltic Birch and Oak display rack with back-saw shoulder joinery and square carcass assembly.",
+    desc: "Wall-mounted Baltic Birch and Oak display rack with jigsaw-cut curved brackets, back-saw shoulder joinery, sanded edges and square carcass assembly.",
     lumberReq: { allowedIds: ["birch_ply", "red_oak_s4s"], preferredId: "birch_ply", units: 3 },
     precisionDenom: 16,
     cuts: [
       { part: "Shelf Carcass", target: 28.5625, display: "28 9/16\"" },
       { part: "Cleat Brace", target: 15.1875, display: "15 3/16\"" }
     ],
-    workflow: ["tape_measure", "framing_square", "mitre_saw", "back_saw", "cordless_drill", "screwdriver"],
+    workflow: ["tape_measure", "framing_square", "mitre_saw", "jigsaw", "back_saw", "belt_sander", "cordless_drill", "screwdriver"],
     requiresPilotHole: true,
     basePay: 250,
     starGain: 0.5,
@@ -260,20 +264,55 @@ ACM.PROJECTS = [
     starGain: 0.4
   },
 
+  {
+    id: "side_2_owlbox",
+    title: "Owl & Bat Box Program",
+    client: "Ranger MacLeod (Parks)",
+    tier: 2,
+    desc: "Nest boxes for barred owls and little brown bats along the Split trail: panels broken down with the circular saw, entrance holes cut with the jigsaw, and everything brad-nailed tight.",
+    lumberReq: { allowedIds: ["cedar_s4s", "pine_s4s", "spf_s4s"], preferredId: "cedar_s4s", units: 3 },
+    precisionDenom: 8,
+    cuts: [
+      { part: "Box Side", target: 15.5, display: "15 1/2\"" },
+      { part: "Entrance Panel", target: 9.75, display: "9 3/4\"" }
+    ],
+    workflow: ["tape_measure", "framing_square", "circular_saw", "jigsaw", "brad_nailer"],
+    requiresPilotHole: false,
+    basePay: 190,
+    starGain: 0.35
+  },
+  {
+    id: "side_2_ballot",
+    title: "Council Ballot Box & Gavel Block",
+    client: "Captain Doucet (Village Council)",
+    tier: 2,
+    desc: "A locking oak ballot box for village votes, with a scroll-sawn Blomidon crest on the lid, and a new block for the chair's gavel. Mitred, sanded and pinned.",
+    lumberReq: { allowedIds: ["red_oak_s4s", "poplar_s4s", "pine_s4s"], preferredId: "red_oak_s4s", units: 2 },
+    precisionDenom: 16,
+    cuts: [
+      { part: "Box Side", target: 10.25, display: "10 1/4\"" },
+      { part: "Lid Panel", target: 11.875, display: "11 7/8\"" }
+    ],
+    workflow: ["tape_measure", "mitre_saw", "scroll_saw", "belt_sander", "brad_nailer"],
+    requiresPilotHole: false,
+    basePay: 175,
+    starGain: 0.35
+  },
+
   // --- TIER 3 COMMISSIONS ---
   {
     id: "side_3_butcher",
     title: "Hard Maple Edge-Grain Prep Block",
     client: "Harbor Bistro",
     tier: 3,
-    desc: "Mill rough-sawn Hard Maple into flat, square strips and rip to exact width on the table saw.",
+    desc: "Mill rough-sawn Hard Maple into flat, square strips, rip to exact width on the table saw and sand the glued-up block dead flat.",
     lumberReq: { allowedIds: ["hard_maple_rough"], units: 3 },
     precisionDenom: 16,
     cuts: [
       { part: "Milled Maple Stave", target: 18.8125, display: "18 13/16\"" },
       { part: "End Trim Strip", target: 12.4375, display: "12 7/16\"" }
     ],
-    workflow: ["tape_measure", "jointer", "planer", "table_saw", "mitre_saw"],
+    workflow: ["tape_measure", "jointer", "planer", "table_saw", "mitre_saw", "belt_sander"],
     requiresPilotHole: false,
     basePay: 320,
     starGain: 0.35
@@ -283,14 +322,14 @@ ACM.PROJECTS = [
     title: "Shaker Cherry Bedside Table",
     client: "Seymour (Hardware Shop)",
     tier: 3,
-    desc: "Seymour wants a solid Black Cherry nightstand with dadoed drawer runners and tapered legs.",
+    desc: "Seymour wants a solid Black Cherry nightstand with dadoed drawer runners, tapered legs and a knob hole bored dead straight on the drill press.",
     lumberReq: { allowedIds: ["cherry_rough", "hard_maple_rough"], preferredId: "cherry_rough", units: 4 },
     precisionDenom: 16,
     cuts: [
       { part: "Tabletop Plank", target: 20.375, display: "20 3/8\"" },
       { part: "Drawer Front", target: 14.625, display: "14 5/8\"" }
     ],
-    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "mitre_saw", "cordless_drill"],
+    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "mitre_saw", "drill_press", "cordless_drill"],
     requiresPilotHole: true,
     basePay: 380,
     starGain: 0.4
@@ -300,14 +339,18 @@ ACM.PROJECTS = [
     title: "Town Square Commemorative Bench",
     client: "Blomidon Council",
     tier: 3,
-    desc: "Heavy-duty public bench milled from rough Cherry or Reclaimed Hemlock. Full S4S milling and table saw ripping required.",
+    desc: "Heavy-duty public bench milled from rough Cherry or Reclaimed Hemlock, with a scroll-sawn commemorative plaque and every edge rounded over with the router.",
     lumberReq: { allowedIds: ["cherry_rough", "reclaimed_barn", "hard_maple_rough"], units: 4 },
     precisionDenom: 16,
     cuts: [
       { part: "Seat Plank", target: 42.625, display: "42 5/8\"" },
       { part: "Mortised Stretcher", target: 16.9375, display: "16 15/16\"" }
     ],
-    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "mitre_saw", "cordless_drill"],
+    permit: { kind: "Public works permit", fee: 10,
+      rule: "Public seating must be safe for everyone: sturdy, no sharp edges or splinters, and a seat height of about 17 to 18 inches, so most people can sit down and stand up easily.",
+      q: "What is a comfortable seat height for a public bench?", options: ["About 17 to 18 inches", "About 24 inches", "About 10 inches"], a: 0,
+      why: "17 to 18 inches puts most adults' knees at a right angle with their feet flat on the ground. It's the height of most chairs." },
+    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "mitre_saw", "scroll_saw", "hand_router", "cordless_drill"],
     requiresPilotHole: true,
     basePay: 440,
     starGain: 0.55,
@@ -341,7 +384,11 @@ ACM.PROJECTS = [
       { part: "Side Plank", target: 71.4375, display: "71 7/16\"" },
       { part: "Transom Board", target: 34.8125, display: "34 13/16\"" }
     ],
-    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "mitre_saw", "cordless_drill"],
+    permit: { kind: "Small vessel registration", fee: 10,
+      rule: "Every small boat needs a capacity plate showing how many people and how much weight it can safely carry, and there must be a lifejacket or PFD on board for every person.",
+      q: "What must be on board for every person in the boat?", options: ["A lifejacket or PFD", "A paddle each", "A flag"], a: 0,
+      why: "Most people who drown in boating accidents weren't wearing a lifejacket. One for every person on board is the law." },
+    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "mitre_saw", "drill_press", "cordless_drill"],
     requiresPilotHole: true,
     basePay: 520,
     starGain: 0.5
@@ -366,18 +413,60 @@ ACM.PROJECTS = [
 
   // --- TIER 4 COMMISSIONS ---
   {
+    id: "side_3_boardwalk",
+    title: "Blomidon Marsh Boardwalk",
+    client: "Ranger MacLeod (Parks)",
+    tier: 3,
+    desc: "Replace a rotten section of the marsh boardwalk: cut the old stringers out with the reciprocating saw, cut new deck boards, and screw everything down with pilot holes so nothing splits.",
+    lumberReq: { allowedIds: ["cedar_s4s", "white_oak_rough", "spf_s4s"], preferredId: "cedar_s4s", units: 5 },
+    precisionDenom: 16,
+    cuts: [
+      { part: "Deck Board", target: 47.875, display: "47 7/8\"" },
+      { part: "Stringer", target: 71.5625, display: "71 9/16\"" }
+    ],
+    permit: { kind: "Wetland work permit", fee: 10,
+      rule: "Work in a wetland must not block the water or the wildlife. Boardwalks stand on posts above the marsh so water flows freely underneath, and work stops during the spring nesting season.",
+      q: "Why is a marsh boardwalk built up on posts?", options: ["So water and wildlife can move freely underneath", "So it looks taller", "To use fewer screws"], a: 0,
+      why: "A solid path would act like a dam. Raised on posts, the boardwalk lets the marsh keep working the way it always has." },
+    workflow: ["tape_measure", "framing_square", "recip_saw", "circular_saw", "mitre_saw", "cordless_drill", "screwdriver"],
+    requiresPilotHole: true,
+    basePay: 430,
+    starGain: 0.5
+  },
+  {
+    id: "side_3_ramp",
+    title: "Town Hall Accessible Ramp",
+    client: "Captain Doucet (Village Council)",
+    tier: 3,
+    desc: "The Town Hall has three stone steps and no ramp. Build one at a gentle 1:12 slope with a sturdy handrail, so everyone in Blomidon can come to council meetings.",
+    lumberReq: { allowedIds: ["cedar_s4s", "white_oak_rough", "spf_s4s"], preferredId: "cedar_s4s", units: 6 },
+    precisionDenom: 16,
+    cuts: [
+      { part: "Ramp Stringer", target: 72, display: "72\"" },
+      { part: "Handrail", target: 75.25, display: "75 1/4\"" }
+    ],
+    permit: { kind: "Accessibility permit", fee: 10,
+      rule: "A wheelchair ramp may rise at most 1 inch for every 12 inches of length (a 1:12 slope). Steeper than that is too hard to push up and too fast coming down. Ramps need a handrail on both sides.",
+      q: "The Town Hall door is 6 inches above the path. At 1:12, how long must the ramp be?", options: ["72 inches (6 feet)", "36 inches (3 feet)", "12 inches (1 foot)"], a: 0,
+      why: "Each inch of rise needs 12 inches of ramp: 6 × 12 = 72 inches. That's why your stringer is cut to 72 inches." },
+    workflow: ["tape_measure", "framing_square", "circular_saw", "recip_saw", "table_saw", "cordless_drill", "screwdriver"],
+    requiresPilotHole: true,
+    basePay: 460,
+    starGain: 0.55
+  },
+  {
     id: "side_4_rocker",
     title: "Curved White Oak Rocker Runners",
     client: "Captain Doucet",
     tier: 4,
-    desc: "Resaw and cut matching curved White Oak runners on the band saw to 1/16\" accuracy.",
+    desc: "Resaw and cut matching curved White Oak runners on the band saw to 1/16\" accuracy, then fair the curves smooth on the sander.",
     lumberReq: { allowedIds: ["white_oak_rough", "walnut_rough"], units: 3 },
     precisionDenom: 16,
     cuts: [
       { part: "Curved Runner Blank", target: 31.4375, display: "31 7/16\"" },
       { part: "Back Slat", target: 19.25, display: "19 1/4\"" }
     ],
-    workflow: ["tape_measure", "jointer", "planer", "band_saw", "back_saw"],
+    workflow: ["tape_measure", "jointer", "planer", "band_saw", "back_saw", "belt_sander"],
     requiresPilotHole: true,
     basePay: 490,
     starGain: 0.4
@@ -387,14 +476,14 @@ ACM.PROJECTS = [
     title: "Black Walnut Live-Edge Coffee Table",
     client: "Routledge (Sawmill Owner)",
     tier: 4,
-    desc: "Routledge saved his best slab of Black Walnut for a low-profile living room table with arched stretchers.",
+    desc: "Routledge saved his best slab of Black Walnut for a low-profile living room table with arched stretchers and a soft routed round-over on every edge.",
     lumberReq: { allowedIds: ["walnut_rough", "white_oak_rough"], preferredId: "walnut_rough", units: 4 },
     precisionDenom: 16,
     cuts: [
       { part: "Bookmatched Top", target: 40.1875, display: "40 3/16\"" },
       { part: "Arched Apron", target: 28.8125, display: "28 13/16\"" }
     ],
-    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "screwdriver"],
+    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "hand_router", "screwdriver"],
     requiresPilotHole: true,
     basePay: 560,
     starGain: 0.45
@@ -404,14 +493,18 @@ ACM.PROJECTS = [
     title: "Lighthouse Keeper's Archival Table",
     client: "Historical Society",
     tier: 4,
-    desc: "Period-accurate White Oak & Walnut council table with band-sawn arched aprons and 1/16\" joinery.",
+    desc: "Period-accurate White Oak & Walnut council table with band-sawn arched aprons, lathe-turned legs, a routed edge moulding and 1/16\" joinery.",
     lumberReq: { allowedIds: ["white_oak_rough", "walnut_rough"], preferredId: "white_oak_rough", units: 5 },
     precisionDenom: 16,
     cuts: [
       { part: "Breadboard End", target: 36.6875, display: "36 11/16\"" },
       { part: "Arched Apron Rail", target: 27.125, display: "27 1/8\"" }
     ],
-    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "back_saw", "screwdriver"],
+    permit: { kind: "Heritage restoration permit", fee: 15,
+      rule: "Restoring a heritage piece means matching the original: the same kind of wood, the same joinery and a period-correct finish, so the piece stays true to its history.",
+      q: "A heritage restoration should be built with...", options: ["Materials and joinery that match the original", "Whatever is cheapest", "Modern plastic parts that look similar"], a: 0,
+      why: "A restored heritage piece keeps its value and its story only if it's made the way the original was." },
+    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "wood_lathe", "router_table", "back_saw", "screwdriver"],
     requiresPilotHole: true,
     basePay: 660,
     starGain: 0.6,
@@ -456,14 +549,14 @@ ACM.PROJECTS = [
     title: "Centennial Hall Display Case & Lectern",
     client: "Centennial Restoration Committee",
     tier: 5,
-    desc: "Heirloom Curly Maple & Walnut casework with resawn bookmatched panels and Japanese pull-saw dovetails, laid out to 1/16\".",
+    desc: "Heirloom Curly Maple & Walnut casework with resawn bookmatched panels, a lathe-turned lectern column, routed mouldings and Japanese pull-saw dovetails, laid out to 1/16\".",
     lumberReq: { allowedIds: ["figured_maple_rough", "walnut_rough"], preferredId: "figured_maple_rough", units: 6 },
     precisionDenom: 16,
     cuts: [
       { part: "Dovetail Case Side", target: 38.25, display: "38 1/4\"" },
       { part: "Mullion Stile", target: 22.625, display: "22 5/8\"" }
     ],
-    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "japanese_back_saw", "screwdriver"],
+    workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "wood_lathe", "router_table", "japanese_back_saw", "screwdriver"],
     requiresPilotHole: true,
     basePay: 1150,
     starGain: 0.8

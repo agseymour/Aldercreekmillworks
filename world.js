@@ -143,8 +143,9 @@ ACM.World = (function () {
   }
 
   function enterBuilding(id) {
-    const def = ACM.INTERIORS && ACM.INTERIORS[id];
-    if (!def) return false;
+    const base = ACM.INTERIORS && ACM.INTERIORS[id];
+    if (!base) return false;
+    const def = base.variant ? base.variant(curState) : base;          // e.g. the homestead furnishes itself stage by stage
     const grid = new Uint8Array(def.w * def.h);
     def.objs.forEach((o) => { if (o.solid) for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y * def.w + x] = 1; });
     let npc = null;
@@ -1104,6 +1105,10 @@ ACM.World = (function () {
           const d = (b) => p ? Math.hypot(b.x + b.w / 2 - p[0], b.y + b.h / 2 - p[1]) : 0; return d(a) - d(b2); });
         if (bs[0]) goalPt = door(bs[0]);
       }
+    } else if (g.machine) {
+      const m = M.machines.find((q) => q.tool === g.machine);
+      const t = (ACM.TOOLS || []).find((x) => x.id === g.machine) || { name: g.machine };
+      if (m) goalPt = { x: (m.x + m.w / 2) * T, y: m.y * T - 22, label: t.name };
     } else if (g.station) {
       const s = M.stations.find((q) => q.id === g.station);
       if (s) goalPt = { x: s.ix * T, y: s.iy * T - 30, label: s.shortLabel };
@@ -1239,6 +1244,20 @@ ACM.World = (function () {
       const score = s.measure ? d + 48 : d;
       if (d < STATION_RANGE && score < minScore) { minScore = score; nearest = s; }
     });
+    if (!scene) {
+      const nextMill = ACM.Minigames && ACM.Minigames.nextMillStep ? ACM.Minigames.nextMillStep(ACM.Game) : null;
+      M.machines.forEach((m) => {
+        if (!(state.ownedTools || []).includes(m.tool) || m.tool === "dust_collector") return;
+        const sx = (m.x + m.w / 2) * T, sy = (m.y + m.h / 2) * T;
+        const d = Math.hypot(player.x - sx, player.y - sy);
+        const score = d + (m.tool === nextMill ? -6 : 12);           // the bench wins a tie, unless this machine is next
+        if (d < STATION_RANGE + 6 && score < minScore) {
+          const t = (ACM.TOOLS || []).find((x) => x.id === m.tool) || { name: m.tool };
+          minScore = score;
+          nearest = { id: "machine:" + m.tool, shortLabel: t.name, prompt: m.tool === nextMill ? `${t.name}: run the next step of your commission` : `${t.name}: look it over`, sx, sy, machine: true };
+        }
+      });
+    }
     (scene ? (scene.npc ? [scene.npc] : []) : npcs).forEach((n) => {
       if (n.hidden || n.goingHome) return;
       const d = Math.hypot(player.x - n.px, player.y - n.py);
@@ -1402,7 +1421,7 @@ ACM.World = (function () {
       case "ntree": { const t = e.t; return { cv: AW.getTree(t.type, season, t.variant, 2), x: t.tx * T - 16, y: t.ty * T - 62, base: t.ty * T + 28 }; }
       case "wtree": { const t = e.t; return { cv: AW.getTree(t.type, season, Math.floor(M.hash(t.tx, t.ty, 6) * 3), Math.max(0, Math.min(2, t.stage || 0))), x: t.tx * T - 16, y: t.ty * T - 62, base: t.ty * T + 28 }; }
       case "ptree": { const t = e.t; return { cv: plantedSprite(t, season), x: t.tx * T - 16, y: t.ty * T - 62, base: t.ty * T + 28 }; }
-      case "bld": { const sp = AB.getSprite(e.b, season, e.b.kind === "legacy" ? ((state.story && state.story.stage) || 0) : 0); return { cv: sp.cv, x: e.b.x * T - sp.ox, y: e.b.y * T - sp.oy, base: (e.b.y + e.b.h) * T - 2 }; }
+      case "bld": { const sp = AB.getSprite(e.b, season, e.b.kind === "legacy" ? legacyStage(state) : 0); return { cv: sp.cv, x: e.b.x * T - sp.ox, y: e.b.y * T - sp.oy, base: (e.b.y + e.b.h) * T - 2 }; }
       case "home": { const sp = AB.getSprite(M.home, season, state.homeStage || 0); return { cv: sp.cv, x: M.home.x * T - sp.ox, y: M.home.y * T - sp.oy, base: (M.home.y + M.home.h) * T - 2 }; }
       case "prop": {
         if (!AW.propSprite || e.p.kind === "dock" || e.p.kind === "flowerbed") return null;
@@ -1426,6 +1445,41 @@ ACM.World = (function () {
       }
     }
     return null;
+  }
+  /* the stack of boards you carry from machine to machine (coloured like the wood on the bench) */
+  const WOOD_COL = { softwood: ["#e4c48e", "#c9a46a"], hardwood: ["#b07a4a", "#8a5a34"] };
+  function drawCarriedBoards(ctx, state) {
+    const lid = state.jobProgress && state.jobProgress.lumberAssigned;
+    const l = (ACM.LUMBER || []).find((q) => q.id === lid) || {};
+    const [c1, c2] = WOOD_COL[l.hardwood ? "hardwood" : "softwood"];
+    const bob = ACM.ArtSprites.gait ? ACM.ArtSprites.gait(player.frame).bob : 0;
+    const side = player.facing === "left" ? -1 : player.facing === "right" ? 1 : 0;
+    const x = Math.round(player.x - 28 + side * 8), y = Math.round(player.y - 44 + bob);
+    ctx.fillStyle = "#2a1a0e"; ctx.fillRect(x - 2, y - 12, 60, 19);          // dark outline so the boards read against the floor
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i % 2 ? c2 : c1; ctx.fillRect(x, y - i * 5, 56, 5);
+      ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(x, y - i * 5 + 4, 56, 1);
+      ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(x + 3 + i * 9, y - i * 5 + 1, 14, 1);
+    }
+  }
+  /* the burned house shows the pieces restored so far (1-5), then the whole house once Nell's magic has run (6) */
+  function legacyStage(state) {
+    const sg = state.story || {};
+    if (M.legacy) M.legacy.restored = !!sg.restored;
+    if (sg.restored && !yardRestored) restoreYard();
+    return sg.restored ? 6 : sg.stage || 0;
+  }
+  /* once the house is whole, the scorched yard grows back to grass and the charred logs and the warning sign go */
+  let yardRestored = false;
+  function restoreYard() {
+    yardRestored = true;
+    for (let ty = 37; ty <= 49; ty++) for (let tx = 74; tx <= 88; tx++) { const k = ty * M.W + tx; if (M.tiles[k] === M.TYPE.SCORCH) M.tiles[k] = M.TYPE.GRASS; }
+    const gone = M.props.filter((p) => p.kind === "charlog" || (p.kind === "sign" && /UNSAFE/i.test(p.text || "")));
+    gone.forEach((p) => { M.blocked[p.ty * M.W + p.tx] = 0; M.props.splice(M.props.indexOf(p), 1); });
+    for (let i = statics.length - 1; i >= 0; i--) if (statics[i].k === "prop" && gone.includes(statics[i].p)) statics.splice(i, 1);
+    const st = M.stations.find((s) => s.id === "legacy_house");
+    if (st) { st.shortLabel = "Family House"; st.prompt = "The family house, made whole again by Nell's magic and your five heritage pieces. Step inside."; }
+    if (AW.forgetGround) AW.forgetGround();
   }
   const edgeLight = (ctx, cv, x, y) => { if (atm && ACM.Atmos && GFX() === "full") ACM.Atmos.rim(ctx, cv, x, y, atm); };
 
@@ -1466,7 +1520,7 @@ ACM.World = (function () {
       case "scen": AW.drawScenery(ctx, e.s, season); break;
       case "prop": AW.drawProp(ctx, e.p, season, tick); break;
       case "bld": {
-        const sp = AB.getSprite(e.b, season, e.b.kind === "legacy" ? ((state.story && state.story.stage) || 0) : 0);
+        const sp = AB.getSprite(e.b, season, e.b.kind === "legacy" ? legacyStage(state) : 0);
         ctx.drawImage(sp.cv, e.b.x * T - sp.ox, e.b.y * T - sp.oy); edgeLight(ctx, sp.cv, e.b.x * T - sp.ox, e.b.y * T - sp.oy);
         break;
       }
@@ -1505,7 +1559,10 @@ ACM.World = (function () {
         const held = hk && hk.indexOf("tool:") === 0 && ACM.Icons ? ACM.Icons.get(hk) : null;
         if (held && player.facing === "up") ctx.drawImage(held, Math.round(player.x + 4), Math.round(player.y - 32), 20, 20);
         const wet = state.saltwater != null && state.saltwater === state.dayCount;
+        const carrying = !scene && !!(ACM.Minigames && ACM.Minigames.nextMillStep && ACM.Minigames.nextMillStep(ACM.Game)) && inWorkshop();
+        if (carrying && player.facing === "up") drawCarriedBoards(ctx, state);
         ACM.ArtSprites.drawCharacter(ctx, player.x, player.y - 19, wet ? wetLook(state.appearance) : state.appearance, 1.3, player.frame, player.facing, gear);
+        if (carrying && player.facing !== "up") drawCarriedBoards(ctx, state);
         if (outdoorWinter(state) && GFX() !== "off") drawBreath(ctx, player.x + (player.facing === "left" ? -4 : player.facing === "right" ? 4 : 0), player.y - 33, player.facing, 0);
         if (wet) {
           // the odd drop of sea water falling from the hem

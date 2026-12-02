@@ -31,6 +31,14 @@ The dashboard's **Daily care** column shows how many of the last 10 class days e
 
 **Setup:** run `supabase-daily.sql` once in Supabase (after `supabase-secure.sql`). Until then, the game uses each computer's own clock and treats only weekends as days off, and saved days off stay on the teacher's device. To try the chores without waiting, use **Daily chores: next class day** in the hidden test panel.
 
+## Workshop flow, blades and permits
+- **Machines are used at the machine.** After marking out at the Layout Bench, students carry their boards to each machine in production order (jointer, planer, table saw...) and press E there. The yellow arrow and the mission bar show the next machine and the whole route. Hand and portable tools (hand saws, jigsaw, circular saw, brad nailer, plunge router) are still used at the bench.
+- **Blades dull with use.** Every machine step wears the edge a little (more for hardwood and reclaimed boards). Dull edges cost more energy and can cause tear-out (a mistake). Students can **file** saw teeth and **hone** knives, bits and gouges themselves at the **Tool Wall** (a timing mini-game about holding a steady angle), or pay Seymour. Machine and carbide blades go to Seymour. A commission cut entirely with keen edges pays +5%.
+- **Building permits.** Work on public land (the trailhead kiosk, the square bench, the boardwalk, the Town Hall ramp, the row boat, the lighthouse table) needs a permit from Captain Doucet's desk in the **Town Hall** before cutting starts. Each permit shows a short rule (frost lines, seat height, lifejackets, the 1:12 ramp slope, wetlands, heritage materials) and asks one question about it. Wrong answers cost nothing; students just try again.
+
+## Village stories
+Each neighbour has a three-part story that opens at 4, 6 and 8 hearts (open the menu's **📜 Stories** tab to see them). Some parts ask for a small favour: bring boards, logs or food, plant saplings, build a particular commission, or pass a message to another neighbour. A village-wide story starts once a student reaches a 2★ rating and has built the trailhead kiosk: a developer wants to put a gate across the Cape Split trail. Students choose whether to take his money for a gate sign, collect petition signatures, and speak at a Village Meeting in the Town Hall. Ranger MacLeod also posts a weekly forest task at the Parks Office.
+
 ## Things to know
 - Run `supabase-secure.sql` once (see `SUPABASE_SETUP.md`) to lock down saves. Until the cloud is set up, the dashboard only sees saves made on the same device.
 - Safety questions marked unconfirmed in `SAFETY_ANSWER_KEY.md` are not graded until you confirm them.

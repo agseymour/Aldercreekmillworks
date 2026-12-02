@@ -10,7 +10,7 @@ window.ACM = window.ACM || {};
  */
 ACM.OddJobs = (function () {
   const G = () => ACM.Game, S = () => ACM.Game.state;
-  const WHERE = { seymour: "at Seymour's Hardware", routledge: "at the sawmill", clara: "at the Harbor Café", mateo: "at the market", macleod: "at the Parks Office", alverez: "at the schoolhouse", doucet: "down by the River Dock", gable: "in her orchard" };
+  const WHERE = { seymour: "at Seymour's Hardware", routledge: "at the sawmill", clara: "at the Harbor Café", mateo: "at the market", macleod: "at the Parks Office", alverez: "at the schoolhouse", doucet: "at the Town Hall", gable: "in her orchard" };
   // tools: all needed. min: minutes. e: energy. pay: dollars. tip: what doing it well looks like.
   const JOBS = [
     { id: "shims", npc: "mateo", title: "Cut a set of door shims", tools: ["crosscut_saw"], min: 30, e: 2, pay: 14, tip: "Shims are tapered wedges. Cut them from straight-grained softwood so they compress evenly instead of splitting." },
@@ -32,6 +32,11 @@ ACM.OddJobs = (function () {
     { id: "trim", npc: "seymour", title: "Re-nail loose trim in the shop", tools: ["brad_nailer"], min: 35, e: 2, pay: 34, tip: "Angle brads slightly toward each other so the trim locks on, and keep your free hand well away from the nose." },
     { id: "edge", npc: "clara", title: "Round over the café counter edge", tools: ["hand_router"], min: 45, e: 3, pay: 48, tip: "Rout counter-clockwise around an outside edge, so the bit pulls the router into the work instead of away from it." },
     { id: "flatten", npc: "routledge", title: "Flatten boards for a sawmill sign", tools: ["jointer", "planer"], min: 60, e: 4, pay: 56, tip: "Joint one face flat first, then send that face down through the planer. The planer only copies what's beneath it." },
+    { id: "blowdown", npc: "macleod", title: "Clear a blowdown off the Split trail", tools: ["felling_axe"], min: 50, e: 4, pay: 24, tip: "A fallen tree under tension can spring when cut. Look at which way it's bent, and cut from the side the wood is pushing toward last." },
+    { id: "step", npc: "macleod", title: "Replace a rotten trail step", tools: ["circular_saw", "cordless_drill"], min: 45, e: 3, pay: 40, tip: "Pre-drill near the ends of a board so the screws don't split it, and set the step with a slight slope so rain runs off." },
+    { id: "railcut", npc: "macleod", title: "Cut out a broken bridge rail", tools: ["recip_saw"], min: 40, e: 3, pay: 38, tip: "Cut the old fasteners with a metal-cutting blade first, then the wood. A wood blade dulls in seconds on a nail." },
+    { id: "notice", npc: "doucet", title: "Hang the council notice board", tools: ["cordless_drill", "screwdriver"], min: 35, e: 2, pay: 26, tip: "On a plaster or stone wall, drill with the right masonry bit and use proper anchors. A level line keeps the notices from looking lopsided." },
+    { id: "gavel", npc: "doucet", title: "Sand the council's old gavel block", tools: ["belt_sander"], min: 30, e: 2, pay: 24, tip: "Hold small parts firmly against the table and keep fingers well back from the belt. Small pieces can be grabbed and thrown." },
     { id: "rip", npc: "doucet", title: "Rip new oarlock blocks", tools: ["table_saw", "push_blocks"], min: 45, e: 3, pay: 52, tip: "Use a push stick for anything narrow and stand to the side of the blade, out of the kickback line." }
   ];
   const byId = (id) => JOBS.find((j) => j.id === id);

@@ -204,7 +204,7 @@ ACM.Map = (function () {
     { id: 'drafting_table', shortLabel: 'Drafting Table', prompt: 'Drafting Table — learn to draw plans to scale, then design your own piece to build', ix: 16, iy: 8.5, hit: furniture[5] },
     { id: 'layout_bench', shortLabel: 'Layout & Milling', prompt: 'Layout & Milling Bench — Fractional tape measure, Jointer, Planer, Table & Band Saws', ix: 13, iy: 12.5, hit: furniture[1] },
     { id: 'assembly_table', shortLabel: 'Assembly & Finish', prompt: 'Assembly & Finishing Table — Framing square check, pilot holes, fastening & delivery', ix: 18, iy: 12.5, hit: furniture[2] },
-    { id: 'tool_wall', shortLabel: 'Tool Wall', prompt: 'Tool Wall: your workshop tools hang here. Look them over and learn about each one.', ix: 17.5, iy: 7.5, hit: furniture[6] },
+    { id: 'tool_wall', shortLabel: 'Tool Wall', prompt: 'Tool Wall: your workshop tools hang here. Look them over, learn about each one, and file or hone dull edges.', ix: 17.5, iy: 7.5, hit: furniture[6] },
     { id: 'lumber_rack', shortLabel: 'Lumber Rack & Milling', prompt: 'Lumber Rack — check your boards and logs, and mill logs into lumber if you own the right machines', ix: 19.5, iy: 8.5, hit: furniture[3] },
     { id: 'broom', shortLabel: 'Broom & Dustpan', prompt: 'Broom & Dustpan: sweep the sawdust off the workshop floor', ix: 14.5, iy: 7.9, hit: broomSpot },
     { id: 'drying_stack', shortLabel: 'Drying Stack', prompt: 'Drying Stack: sticker boards to air-dry, and check them with the moisture meter each class day', ix: 31.5, iy: 16.6, hit: dryStack },
@@ -268,6 +268,8 @@ ACM.Map = (function () {
   // legacy yard: charred remains
   [[77, 49, 0], [84, 49, 1], [74, 43, 2], [88, 45, 0], [75, 47, 1], [87, 38, 2]].forEach(([x, y, v]) => addProp('charlog', x, y, true, { v }));
   addProp('sign', 79, 49, true, { text: 'UNSAFE — Keep Out' });
+  // the old Cape Split trail heads into the north-east woods from here; washed out and closed (for now)
+  addProp('sign', 92, 7, true, { text: 'Split Trail: Closed' });
   addProp('well', 73, 41);
 
   // measuring easter eggs on outdoor props: pick a free neighbouring tile to stand on

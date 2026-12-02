@@ -261,10 +261,10 @@ ACM.WOOD_PROPS = {
 };
 ACM.PROJECT_USE = {
   side_1_birdhouse: "outdoor", side_1_planter: "outdoor", anchor_1_kiosk: "outdoor", side_1_campsign: "outdoor", side_2_woodshed: "outdoor",
-  anchor_3_square: "outdoor", boat_rowboat: "boat",
+  anchor_3_square: "outdoor", boat_rowboat: "boat", side_2_owlbox: "outdoor", side_3_boardwalk: "outdoor", side_3_ramp: "outdoor",
   side_3_butcher: "food", side_4_bowls: "food",
   side_2_toys: "toy",
-  side_3_nightstand: "furniture", side_3_pantry: "furniture", side_4_rocker: "furniture", side_4_coffeetable: "furniture",
+  side_2_ballot: "furniture", side_3_nightstand: "furniture", side_3_pantry: "furniture", side_4_rocker: "furniture", side_4_coffeetable: "furniture",
   anchor_4_lighthouse: "furniture", anchor_5_centennial: "furniture"
 };
 ACM.USE_LABEL = { outdoor: "Outdoor piece: needs to stand up to rain and fog", boat: "Boat: sits in water", food: "Touches food: needs a hard, closed-grain wood", toy: "For children: must be clean and smooth", furniture: "Fine furniture: needs a hard, attractive wood", general: "Indoor piece" };

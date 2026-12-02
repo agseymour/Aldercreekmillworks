@@ -2012,7 +2012,14 @@ ACM.ArtWorld = (function () {
     else { ctx.fillRect(x - 5, y - 6 + bob, 3, 3); ctx.fillRect(x - 1, y - 6 + bob, 3, 3); ctx.fillRect(x + 3, y - 6 + bob, 3, 3); }
   }
 
+  /* the ground changed under a cached picture (the family house's scorched yard grows back): repaint it */
+  function forgetGround() {
+    Object.keys(groundCache).forEach((k) => { groundCache[k].cv.width = 0; delete groundCache[k]; });
+    Object.keys(miniCache).forEach((k) => delete miniCache[k]);
+  }
+
   return {
+    forgetGround,
     PAL,
     skyAt,
     drawLighting,

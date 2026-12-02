@@ -250,18 +250,50 @@ ACM.Game = (function () {
     }
   }
 
+  /* A window that redraws itself after a click (buy 1, mill 1, sell 1...) should stay put: its top edge
+     doesn't move, its size doesn't change (content that grows scrolls inside it instead), and the clicked
+     button stays under the pointer. Switching tabs may grow the box downward, never shift it.
+     anchorKey() finds "the same button" again in the new HTML by its data attributes. */
+  function anchorKey(el) {
+    if (!el || !el.closest || !el.closest("#modal-body") || !el.dataset) return null;
+    const ds = Object.keys(el.dataset).sort().map((k) => `[data-${k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())}="${CSS.escape(el.dataset[k])}"]`).join("");
+    return ds ? el.tagName.toLowerCase() + ds : null;
+  }
+  function unpinModal(box) {
+    ["minHeight", "maxHeight", "height", "alignSelf", "marginTop"].forEach((k) => (box.style[k] = ""));
+  }
   function openModal(title, bodyHtml) {
     if (ACM.World && ACM.World.clearKeys) ACM.World.clearKeys();
-    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard");
-    document.getElementById("modal-title").textContent = title;
-    document.getElementById("modal-body").innerHTML = bodyHtml;
-    document.getElementById("modal-overlay").classList.remove("hidden");
+    const box = document.getElementById("modal-box"), bodyEl = document.getElementById("modal-body");
+    const overlay = document.getElementById("modal-overlay"), titleEl = document.getElementById("modal-title");
+    const refresh = !overlay.classList.contains("hidden") && titleEl.textContent === title;
+    let keep = null;
+    if (refresh) {
+      const a = document.activeElement, key = anchorKey(a), r = box.getBoundingClientRect();
+      const isTab = !!(a && a.closest && a.closest('[role="tab"], .page-btn, .npc-tab, .rv-tab'));
+      keep = { scroll: bodyEl.scrollTop, h: r.height, top: r.top, key, aTop: key ? a.getBoundingClientRect().top : 0, isTab };
+    } else unpinModal(box);
+    box.classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard");
+    titleEl.textContent = title;
+    bodyEl.innerHTML = bodyHtml;
+    overlay.classList.remove("hidden");
+    if (keep) {
+      const padTop = parseFloat(getComputedStyle(overlay).paddingTop) || 0;
+      box.style.alignSelf = "flex-start";
+      box.style.marginTop = Math.max(0, Math.round(keep.top - padTop)) + "px";
+      box.style.minHeight = Math.round(keep.h) + "px";
+      box.style.maxHeight = keep.isTab ? Math.max(keep.h, window.innerHeight - keep.top - padTop) + "px" : Math.round(keep.h) + "px";
+      bodyEl.scrollTop = keep.isTab ? 0 : keep.scroll;
+      const again = !keep.isTab && keep.key && bodyEl.querySelector(keep.key);
+      if (again) { bodyEl.scrollTop += again.getBoundingClientRect().top - keep.aTop; again.focus({ preventScroll: true }); }
+    }
     if (ACM.Calculator) ACM.Calculator.sync(title, bodyHtml);
   }
 
   function closeModal() {
     if (ACM.ShopFX && ACM.ShopFX.locked) return;   // a tool or build is still running: it closes itself when done
     document.getElementById("modal-overlay").classList.add("hidden");
+    unpinModal(document.getElementById("modal-box"));
     document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard", "fx-locked");
     if (ACM.Calculator) ACM.Calculator.hide();
     if (ACM.World) {
@@ -306,7 +338,7 @@ ACM.Game = (function () {
           <div>
             ${owned
               ? needsSharpen
-                ? `<button class="btn-brass btn-sm sharpen-btn" data-tid="${tool.id}">Sharpen Blade ($${tool.sharpenCost}) [${dur}/${tool.maxDurability}]</button>`
+                ? `${ACM.Edge ? `<div class="item-meta">${ACM.Edge.badge(state, tool.id)}</div>` : ""}<button class="btn-brass btn-sm sharpen-btn" data-tid="${tool.id}">${tool.id === "japanese_back_saw" ? "Fit a new blade" : tool.id === "jointer" ? "Rotate the inserts" : "Sharpen it"} ($${sharpenPrice(tool)})</button>`
                 : `<span class="tag" style="background:#bbf7d0;">Owned & Ready</span>`
               : !fit.ok
               ? (ACM.Workshop.building(state, fit.add.id)
@@ -366,11 +398,12 @@ ACM.Game = (function () {
     document.querySelectorAll(".sharpen-btn").forEach((btn) => {
       btn.onclick = () => {
         const tool = ACM.TOOLS.find((t) => t.id === btn.dataset.tid);
-        if (state.cash < tool.sharpenCost) {
+        const cost = sharpenPrice(tool);
+        if (state.cash < cost) {
           toast("Not enough cash to sharpen blades.", "bad");
           return;
         }
-        state.cash -= tool.sharpenCost;
+        state.cash -= cost;
         state.toolDurability[tool.id] = tool.maxDurability;
         playTone(640, 0.12);
         updateHUD();
@@ -378,6 +411,37 @@ ACM.Game = (function () {
         openToolShop();
       };
     });
+  }
+
+  // Seymour's Fix-It Clinic (his story) halves the price
+  function sharpenPrice(tool) { return ACM.Stories && ACM.Stories.flag("seymourClinic") ? Math.ceil(tool.sharpenCost / 2) : tool.sharpenCost; }
+
+  /* your own kitchen (homestead stage 4+): cook something from your pack into a hot meal, 50% more energy */
+  function openHomeKitchen(note) {
+    const foods = Object.keys(state.pantry || {}).filter((id) => ACM.FOODS[id] && foodCount(id) > 0);
+    const mm = perkFx().mealMult;
+    const rows = foods.map((id) => { const f = ACM.FOODS[id]; return `<tr><td>${f.icon} <strong>${escapeHtml(f.name)}</strong> × ${foodCount(id)} <span class="item-meta">cold +${Math.round(f.energy * mm)}⚡ · cooked +${Math.round(f.energy * 1.5 * mm)}⚡</span></td><td><button class="btn-brass btn-sm" data-home-cook="${id}">Cook it</button></td></tr>`; }).join("");
+    openModal("Your Kitchen", `${note ? `<p class="tag" style="background:#bbf7d0;margin-bottom:8px;">${escapeHtml(note)}</p>` : ""}
+      <p class="item-meta">A hot meal goes further than a cold one. Cook anything from your pack on the stove: it takes 20 minutes and gives <strong>50% more energy</strong> than eating it cold.</p>
+      ${rows ? `<table class="shop-table"><tbody>${rows}</tbody></table>` : `<p class="item-meta">Your pack has no food in it. Forage in the woods, or buy provisions at Clara's café.</p>`}`);
+    document.querySelectorAll("#modal-body [data-home-cook]").forEach((b) => (b.onclick = () => {
+      const id = b.dataset.homeCook, f = ACM.FOODS[id];
+      if (!f || foodCount(id) < 1) return;
+      takeFood(id);
+      const e = Math.round(f.energy * 1.5 * perkFx().mealMult);
+      state.energy = Math.min(state.maxEnergy, state.energy + e);
+      spendTime(20, 0);
+      if (ACM.Audio) ACM.Audio.sfx("good");
+      logEvent("home_cook", { id });
+      updateHUD();
+      openHomeKitchen(`You cooked the ${f.name.toLowerCase()} on your own stove. +${e} energy.`);
+    }));
+  }
+  /* the photo wall (homestead stage 5): every piece you've built for the village */
+  function openPhotoWall() {
+    const done = [...new Set(state.completedProjectIds || [])].map((pid) => projectById(pid)).filter(Boolean);
+    const cards = done.map((p) => `<div class="item-card"><div class="item-title">📷 ${escapeHtml(p.title)}</div><div class="item-meta">for ${escapeHtml(String(p.client || "").replace(/\s*\(.*\)\s*/, ""))}${ACM.REPAIRS && ACM.REPAIRS[p.id] ? ` · ${escapeHtml(ACM.REPAIRS[p.id].pride)}` : ""}</div></div>`).join("");
+    openModal("The Photo Wall", `<p class="item-meta">A photo of everything you've built for Blomidon, pinned up in your own home. <strong>${done.length}</strong> so far.</p>${cards ? `<div class="card-grid">${cards}</div>` : `<p class="item-meta">Nothing yet. Every commission you deliver gets a photo here.</p>`}`);
   }
 
   // --- ROUTLEDGE'S SAWMILL & TREE NURSERY ---
@@ -580,6 +644,8 @@ ACM.Game = (function () {
         });
       });
     });
+    const cafe = ACM.CAFE && ACM.CAFE.buff(state);
+    if (cafe) Object.entries(cafe.fx).forEach(([k, v]) => { if (k in fx && typeof fx[k] === "number") fx[k] = ["maxEnergy", "payBonus", "freeMistakes", "growBonus"].includes(k) ? fx[k] + v : fx[k] * v; });
     return fx;
   }
   function applyMaxEnergy() {
@@ -823,13 +889,54 @@ ACM.Game = (function () {
       <div class="dialog-actions"><button class="btn-brass" data-act="close" data-space>Pocket it</button></div>`);
   }
   let cafePage = "menu";
+  /* Clara's menu: staples, today's two specials (each gives a small buff for the day) and the forager's plate */
+  function cafeMenuHtml() {
+    const C = ACM.CAFE, mm = perkFx().mealMult, buff = C.buff(state);
+    const row = (m, special) => `<tr><td>${m.icon} <strong>${escapeHtml(m.name)}</strong> <span class="item-meta">+${Math.round(m.energy * mm)}⚡</span><br>
+        <span class="item-meta">${special ? `<span style="color:#15803d;font-weight:bold">${escapeHtml(m.buff.label)}:</span> ${escapeHtml(m.buff.desc)}` : escapeHtml(m.blurb)}</span></td>
+        <td><button class="btn-brass btn-sm" data-act="cafe-eat" data-id="${m.id}" ${state.cash < m.cost ? "disabled" : ""}>$${m.cost}</button></td></tr>`;
+    const ck = C.cook, have = ck.from.reduce((a, id) => a + foodCount(id), 0);
+    return `<div class="tut-box"><strong>Clara:</strong> "Sit down, eat something hot. Woodworking on an empty stomach is how fingers go missing."</div>
+      ${buff ? `<p class="tag" style="background:#fde68a;margin:6px 0;">Today's boost, <strong>${escapeHtml(buff.label)}</strong>: ${escapeHtml(buff.desc)}</p>` : ""}
+      <h3>Today's specials <span class="item-meta">(${escapeHtml(state.season)}: a special's boost lasts the rest of the day)</span></h3>
+      <table class="shop-table"><tbody>${C.todays(state).map((m) => row(m, true)).join("")}</tbody></table>
+      <h3 style="margin-top:10px;">Always on the menu</h3>
+      <table class="shop-table"><tbody>${C.staplesFor(state).map((m) => row(m, false)).join("")}</tbody></table>
+      <h3 style="margin-top:10px;">Cook my forage</h3>
+      <p class="item-meta">Bring Clara ${ck.need} berries or mushrooms and she'll cook you a ${ck.name} for $${ck.cost} (+${Math.round((ck.energy + ck.need * ck.perItem) * mm)}⚡). You have ${have}.</p>
+      <button class="btn-green btn-sm" data-act="cafe-cook" ${have < ck.need || state.cash < ck.cost ? "disabled" : ""}>Cook me a ${ck.name} ($${ck.cost})</button>`;
+  }
+  function cafeEat(id) {
+    const m = ACM.CAFE.find(id);
+    if (!m) return;
+    if (!businessOpen("clara")) { toast("The café is closed. Clara serves from 7:30 AM to 5 PM.", "bad"); return; }
+    if (!eat(m.cost, m.energy, m.name)) return;
+    if (m.buff) { state.cafeBuff = { id: m.id, day: state.dayCount }; applyMaxEnergy(); setTimeout(() => toast(`${m.buff.label}! ${m.buff.desc}`, "good"), 900); }
+    state.stats.cafeMeals = (state.stats.cafeMeals || 0) + 1;
+    logEvent("cafe", { id: m.id });
+    openProvisions(m.buff ? `Enjoy your ${m.name}. ${m.buff.desc}` : "Enjoy! Eat well, work well.", "menu");
+  }
+  function cafeCook() {
+    const ck = ACM.CAFE.cook;
+    if (!businessOpen("clara")) { toast("The café is closed. Clara serves from 7:30 AM to 5 PM.", "bad"); return; }
+    let left = ck.need;
+    // use whatever there is most of first
+    const order = ck.from.filter((id) => foodCount(id) > 0).sort((a, b) => foodCount(b) - foodCount(a));
+    const have = order.reduce((a, id) => a + foodCount(id), 0);
+    if (have < ck.need) { toast(`Clara needs ${ck.need} berries or mushrooms to cook with.`, "bad"); return; }
+    if (state.cash < ck.cost) { toast("Not enough cash for that.", "bad"); return; }
+    const used = [];
+    order.forEach((id) => { while (left > 0 && foodCount(id) > 0) { takeFood(id); left--; used.push(ACM.FOODS[id].name); } });
+    if (!eat(ck.cost, ck.energy + ck.need * ck.perItem, ck.name)) return;
+    logEvent("cafe", { id: "forage_plate" });
+    openProvisions(`Clara turned your ${[...new Set(used)].join(" and ").toLowerCase()} into a ${ck.name}. Delicious!`, "menu");
+  }
   function openProvisions(note, page) {
     if (page) cafePage = page;
     const rows = ACM.PROVISIONS.map((id) => {
       const f = ACM.FOODS[id];
       return `<tr><td>${f.icon} <strong>${f.name}</strong> <span class="item-meta">+${f.energy}⚡ · never spoils</span></td><td>You have ${foodCount(id)}</td><td><button class="btn-brass btn-sm" data-act="buy-food" data-id="${id}">Buy ($${f.price})</button></td></tr>`;
     }).join("");
-    const hot = MEALS.clara;
     // foraged food Clara will buy: fresh pays full price, food on its last day pays half (sold oldest first)
     const forage = Object.keys(state.pantry || {}).filter((id) => ACM.FOODS[id] && ACM.FOODS[id].sell && foodCount(id) > 0);
     const left = cafeBuysLeft();
@@ -843,8 +950,7 @@ ACM.Game = (function () {
     const tabs = [["menu", "🍲 Menu"], ["pantry", "🥫 Pantry food"], ["sell", "💵 Sell forage", forageN]];
     const nav = `<div class="page-nav" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" class="page-btn ${k === cafePage ? "on" : ""}" data-cafe-page="${k}">${l}${n ? ` <span class="rv-n">${n}</span>` : ""}</button>`).join("")}</div>`;
     const pages = {
-      menu: `<div class="tut-box"><strong>Clara:</strong> "Sit down, eat something hot. Woodworking on an empty stomach is how fingers go missing."</div>
-        <p><button class="btn-brass" data-act="meal" data-npc="clara" data-space>${hot.name}, hot ($${hot.cost}, +${Math.round(hot.energy * perkFx().mealMult)}⚡)</button></p>`,
+      menu: cafeMenuHtml(),
       pantry: `<div class="tut-box"><strong>Clara:</strong> "Folks who work out in the bush take provisions. They keep in your pack and won't spoil. Eat one any time with the <strong>F</strong> key or from your Inventory."</div>
         <table class="shop-table"><tbody>${rows}</tbody></table>`,
       sell: `<p class="item-meta" id="cafe-sell">Clara: "Fresh berries and wild mushrooms go straight into my muffins and chowder. I'll pay full price for fresh picks, half for anything on its last day." ${left ? `She'll buy ${left} more today.` : "<strong>She has all she needs today.</strong>"}</p>
@@ -1215,6 +1321,7 @@ ACM.Game = (function () {
         if (missingMillTools(L).length) { toast("You don't own the machines for that yet.", "bad"); return; }
         if (!needEnergy(2)) return;
         spendTime(15, 2);
+        if (ACM.Edge) ACM.Edge.wearMill(state, L.needs, count);
       }
       state.logs[type] -= count;
       state.lumberStock[L.lumberId] = (state.lumberStock[L.lumberId] || 0) + ACM.LOG_BOARDS * count;
@@ -1618,7 +1725,9 @@ ACM.Game = (function () {
       const open = businessOpen(id);
       const jobs = npcJobs(npc), prods = productsFor(id), odd = ACM.OddJobs ? ACM.OddJobs.open().filter((j) => j.npc === id) : [];
       let need = "";
+      const story = ACM.Stories ? ACM.Stories.card(id) : "";
       if (prods.length) need = `<div class="npc-need"><span>★ Your <strong>${escapeHtml((projectById(prods[0].pid) || {}).title || "piece")}</strong> is ready for ${escapeHtml(npc.name)}.</span>${prods.map((pp) => `<button class="btn-brass btn-sm" data-act="handover" data-prod="${pp.id}" data-space>Hand it over (${pp.quality.name})</button>`).join("")}</div>`;
+      else if (story) need = story;
       else if (jobs.length) need = `<div class="npc-need"><span>★ ${escapeHtml(npc.name)} has a commission for you: <strong>${escapeHtml(jobs[0].title)}</strong> (pays ${payNote(jobs[0])}).</span><button class="btn-brass btn-sm" data-act="npc" data-npc="${id}" data-view="offer:${jobs[0].id}" data-space>See the offer</button></div>`;
       else if (odd.length) need = `<div class="npc-need"><span>★ ${escapeHtml(npc.name)} could use a hand: <strong>${escapeHtml(odd[0].title)}</strong> (+$${odd[0].pay}, ${odd[0].min} min, ${odd[0].e}⚡).</span><button class="btn-brass btn-sm" data-act="odd-do" data-id="${odd[0].id}" data-space>Help out</button></div>`;
       const shopKind = { seymour: "shop-tools", routledge: "shop-mill", clara: "provisions" }[id];
@@ -1706,6 +1815,7 @@ ACM.Game = (function () {
   function npcBubble(id) {
     const r = relOf(id);
     if (state.tut && state.tut.target === id) return "job";
+    if (ACM.Stories && ACM.Stories.hasCard(id)) return "job";
     if (r.talkDay === state.dayCount) return null;
     return npcJobs(npcById(id)).length ? "job" : "talk";
   }
@@ -1775,6 +1885,17 @@ ACM.Game = (function () {
     return { html: `earn <strong>$${short}</strong> more for ${what}: ${logs ? "sell logs at the <strong>Lumber Rack</strong>" : "fell a tree and sell the logs at the <strong>Lumber Rack</strong>"}, or answer trade questions at the <strong>Blueprint Desk</strong>`,
       target: logs ? { station: "lumber_rack" } : { tree: true } };
   };
+  /* the milling steps: machines are used at the machine, hand and portable tools at the Layout Bench */
+  function millNote() {
+    const MG = ACM.Minigames, nx = MG && MG.nextMillStep ? MG.nextMillStep(ACM.Game) : null;
+    if (!nx) return "run the shop operations at the <strong>Layout Bench</strong>";
+    const route = MG.routeHtml ? ` <span class="item-meta">(${MG.routeHtml(ACM.Game)})</span>` : "";
+    return MG.isMachine(nx) ? `take your boards to the <strong>${escapeHtml(toolDef(nx).name)}</strong> and press E${route}` : `use the <strong>${escapeHtml(toolDef(nx).name)}</strong> at the <strong>Layout Bench</strong>${route}`;
+  }
+  function millTarget() {
+    const MG = ACM.Minigames, nx = MG && MG.nextMillStep ? MG.nextMillStep(ACM.Game) : null;
+    return nx && MG.isMachine(nx) && (state.ownedTools || []).includes(nx) ? { machine: nx } : { station: "layout_bench" };
+  }
   function jobPlan(j) {
     const p = state.jobProgress || {}, steps = [];
     const owned = (id) => (state.ownedTools || []).includes(id);
@@ -1799,6 +1920,8 @@ ACM.Game = (function () {
     // 3. safety permits (Orientation first, then one per machine)
     const permits = [...new Set(tools.flatMap((id) => (ACM.Safety ? ACM.Safety.missingFor(ACM.Game, id) : [])))];
     add("permits", !permits.length, `earn the <strong>${escapeHtml(listNames(permits))}</strong> permit${permits.length === 1 ? "" : "s"} at the <strong>Safety Permit Board</strong> in the Schoolhouse${hoursNote("school")}`, { station: "school", inside: { scene: "school", station: "safety_board" } });
+    // 3b. a building permit from the Town Hall for work on public land
+    if (ACM.Stories && ACM.Stories.needsPermit(j)) add("bpermit", ACM.Stories.hasPermit(j.id), `get the <strong>${escapeHtml(j.permit.kind)}</strong> from Captain Doucet's desk at the <strong>Town Hall</strong>${hoursNote("council")}`, { station: "council", inside: { scene: "council", station: "permit_desk" } });
     // 4. lumber: enough of one kind of board in the rack
     const units = j.lumberReq.units;
     const okWood = j.lumberReq.allowedIds;
@@ -1822,7 +1945,7 @@ ACM.Game = (function () {
     // 6. the work itself
     const cutsLeft = j.cuts && (p.cutIndex || 0) < j.cuts.length;
     add("bench", p.lumberAssigned && !cutsLeft && partsReady(j, p),
-      !p.lumberAssigned ? "choose your lumber at the <strong>Layout Bench</strong>" : cutsLeft ? "measure and cut at the <strong>Layout Bench</strong>" : "run the shop operations at the <strong>Layout Bench</strong>", { station: "layout_bench" });
+      !p.lumberAssigned ? "choose your lumber at the <strong>Layout Bench</strong>" : cutsLeft ? "measure and cut at the <strong>Layout Bench</strong>" : millNote(), millTarget());
     add("assemble", false, "put it together and finish it at the <strong>Assembly Table</strong>", { station: "assembly_table" });
     return steps;
   }
@@ -2039,15 +2162,18 @@ ACM.Game = (function () {
       ["In your backpack", owned.filter((t) => CARRIED_TOOLS.includes(t.id))]
     ];
     const card = (t) => {
-      const dur = (state.toolDurability || {})[t.id], worn = t.maxDurability < 500 && dur != null;
+      const worn = t.maxDurability < 500;
       return `<div class="tw-card"><canvas width="32" height="32" data-icon="tool:${t.id}"></canvas><div><div class="item-title" style="font-size:0.9rem">${escapeHtml(t.name)}</div>
-        ${worn ? `<div class="item-meta">Blade ${dur}/${t.maxDurability}${dur <= t.maxDurability * 0.3 ? ' · <span style="color:#b91c1c">needs sharpening at Seymour\'s</span>' : ""}</div>` : ""}
+        ${worn && ACM.Edge ? `<div class="item-meta">${ACM.Edge.badge(state, t.id)}</div>${ACM.Edge.kind(t.id) !== "service"
+          ? `<button class="btn-brass btn-sm" data-tw-sharpen="${t.id}" ${ACM.Edge.pct(state, t.id) >= 1 ? "disabled" : ""}>${ACM.Edge.kind(t.id) === "file" ? "🪚 File the teeth" : "🔪 Hone the edge"}</button>`
+          : `<div class="item-meta" style="font-size:0.75rem">Machine blade: sharpened at Seymour's</div>`}` : ""}
         ${ACM.ShopFX ? `<button class="btn-wood btn-sm" data-tw-learn="${t.id}">🔍 Learn about it</button>` : ""}</div></div>`;
     };
     const body = groups.filter(([, list]) => list.length).map(([title, list]) => `<h4 class="tw-head">${title}</h4><div class="tw-grid">${list.map(card).join("")}</div>`).join("");
-    openModal("Tool Wall", `<p class="item-meta">Workshop tools stay here in the shop, ready at the benches, so your backpack only carries what you need out in the world. Buy new tools at Seymour's Hardware.</p>${body}`);
+    openModal("Tool Wall", `<p class="item-meta">Workshop tools stay here in the shop, ready at the benches, so your backpack only carries what you need out in the world. Buy new tools at Seymour's Hardware. Blades dull a little with every cut: <strong>file</strong> saw teeth and <strong>hone</strong> knives and bits here yourself, or pay Seymour to do it. A commission cut entirely with <strong>keen</strong> edges pays +5%.</p>${body}`);
     document.querySelectorAll("#modal-body canvas[data-icon]").forEach((cv) => { const ctx = cv.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.drawImage(ACM.Icons.get(cv.dataset.icon), 0, 0); });
     document.querySelectorAll("#modal-body [data-tw-learn]").forEach((b) => (b.onclick = () => ACM.ShopFX.inspect(b.dataset.twLearn, ACM.Game, openToolWall)));
+    document.querySelectorAll("#modal-body [data-tw-sharpen]").forEach((b) => (b.onclick = () => ACM.Edge.open(ACM.Game, b.dataset.twSharpen, openToolWall)));
   }
 
   // ---- full backpack window ----
@@ -2058,6 +2184,7 @@ ACM.Game = (function () {
     if (invTab === "pause") return openPause();
     if (invTab === "badges") return openBadgesTab();
     if (invTab === "friends") return openFriendsTab();
+    if (invTab === "stories" && ACM.Stories) return openModal(`${state.shopName}: Village Stories`, `${menuTabs("stories")}${ACM.Stories.journalHtml()}`);
     if (invTab === "projects") return openProjectsTab();
     if (invTab === "home") return openHomeTab();
     if (invTab === "progress") return openProgressTab();
@@ -2128,7 +2255,7 @@ ACM.Game = (function () {
   // =====================================================================
   //  THE MENU (Esc / I): one window with tabs. The game is paused while any window is open.
   // =====================================================================
-  const MENU_TABS = [["pause", "🎮 Game"], ["items", "🎒 Backpack"], ["friends", "♥ Friends"], ["badges", "🏅 Badges"], ["projects", "🔨 Projects"], ["home", "🏡 Homestead"], ["progress", "📊 Progress"]];
+  const MENU_TABS = [["pause", "🎮 Game"], ["items", "🎒 Backpack"], ["friends", "♥ Friends"], ["stories", "📜 Stories"], ["badges", "🏅 Badges"], ["projects", "🔨 Projects"], ["home", "🏡 Homestead"], ["progress", "📊 Progress"]];
   function menuTabs(active) {
     invTab = active;
     return `<div class="inv-tabs menu-tabs" role="tablist">${MENU_TABS.map(([k, l]) => `<button class="${k === active ? "btn-brass active" : "btn-wood"} btn-sm" role="tab" data-act="inv-tab" data-tab="${k}">${l}</button>`).join("")}</div>`;
@@ -2452,7 +2579,7 @@ ACM.Game = (function () {
     }
     // the build is finished: wrap it up. It sits in the backpack until it is handed to the client.
     if (!Array.isArray(state.products)) state.products = [];
-    const prod = { id: "pr" + Date.now().toString(36) + state.products.length, pid: job.id, quality: Q, mistakes: prog.mistakes, lumber: prog.lumberAssigned, built: state.dayCount, bonus: { kiln: prog.kiln ? 0.1 : 0, green: prog.green ? 0.1 : 0 } };
+    const prod = { id: "pr" + Date.now().toString(36) + state.products.length, pid: job.id, quality: Q, mistakes: prog.mistakes, lumber: prog.lumberAssigned, built: state.dayCount, bonus: { kiln: prog.kiln ? 0.1 : 0, green: prog.green ? 0.1 : 0, keen: ACM.Edge ? ACM.Edge.keenBonus(prog) : 0 } };
     const clamped = !!(opts.clamp && ACM.Daily && ACM.Daily.canClamp(job));
     if (clamped) ACM.Daily.clamp(prod); else state.products.push(prod);
     state.accepted = state.accepted.filter((x) => x !== job.id);
@@ -2707,12 +2834,19 @@ ACM.Game = (function () {
     else if (id === "tool_shop") openToolShop();
     else if (id === "lumber_mill") openLumberMill();
     else if (id === "layout_bench") ACM.Minigames.openLayoutBench(this);
+    else if (String(id).indexOf("machine:") === 0) ACM.Minigames.runMachine(this, id.slice(8));
     else if (id === "assembly_table") ACM.Minigames.openAssemblyTable(this);
     else if (id === "town_board") openTownBoard();
+    else if (id === "home_kitchen") openHomeKitchen();
+    else if (id === "home_photos") openPhotoWall();
+    else if (id === "legacy_book" && ACM.Story && ACM.Story.openBook) ACM.Story.openBook(ACM.Game);
+    else if (id === "permit_desk" && ACM.Stories) ACM.Stories.openPermitDesk();
+    else if (id === "trail_log" && ACM.Stories) ACM.Stories.openTrailLog();
+    else if (id === "trail_fund" && ACM.Stories) ACM.Stories.openTrailFund();
     else if (id === "dock") ACM.Dock.open(ACM.Game);
     else if (id === "woodlot") openWoodlotModal();
     else if (id === "homestead") openHomesteadModal();
-    else if (id === "legacy_house") { if (ACM.Story.stage(ACM.Game) >= 5) enterBuilding("legacy"); else ACM.Story.openHouse(ACM.Game); }
+    else if (id === "legacy_house") { if (ACM.Story.stage(ACM.Game) >= 5) ACM.Story.ensureRestored(ACM.Game, () => enterBuilding("legacy")); else ACM.Story.openHouse(ACM.Game); }
     else if (id === "nell_tea") ACM.Story.tea(ACM.Game);
   }
 
@@ -3014,6 +3148,8 @@ ACM.Game = (function () {
       else if (act === "inv-hold") { equipOrUse(Number(el.dataset.i)); }
       else if (act === "provisions") openProvisions();
       else if (act === "provisions-sell") openProvisions("", "sell");
+      else if (act === "cafe-eat") cafeEat(el.dataset.id);
+      else if (act === "cafe-cook") cafeCook();
       else if (act === "sell-food") sellFood(el.dataset.id, Number(el.dataset.n) || 1);
       else if (act === "rack-dry" && ACM.Daily) ACM.Daily.stackFromRack(el.dataset.id, Number(el.dataset.n) || 0);
       else if (act === "odd-do" && ACM.OddJobs) ACM.OddJobs.doJob(el.dataset.id);
@@ -3219,7 +3355,7 @@ ACM.Game = (function () {
           setText(hintEl, st.prompt);
           interactBtn.disabled = false;
           const ek = `[${KL("interact")}]`;
-          setText(interactBtn, st.id === "exit" ? `Leave ${ek}` : String(st.id).indexOf("forage:") === 0 || String(st.id).indexOf("treasure:") === 0 ? `Pick ${ek}` : st.measure ? `Measure ${ek}` : st.npc ? `Talk to ${st.shortLabel} ${ek}` : `Open ${st.shortLabel} ${ek}`);
+          setText(interactBtn, st.id === "exit" ? `Leave ${ek}` : String(st.id).indexOf("forage:") === 0 || String(st.id).indexOf("treasure:") === 0 ? `Pick ${ek}` : st.measure ? `Measure ${ek}` : st.machine ? `Use ${st.shortLabel} ${ek}` : st.npc ? `Talk to ${st.shortLabel} ${ek}` : `Open ${st.shortLabel} ${ek}`);
         } else {
           setText(hintEl, selectedSaplingId()
             ? `Planting mode: click an open grass tile within reach (or face one and press ${KL("interact")}). ${KL("cycle")} or ← → changes slot.`
