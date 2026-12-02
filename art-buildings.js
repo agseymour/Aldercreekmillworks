@@ -571,20 +571,21 @@ ACM.ArtBuildings = (function () {
     }
     if (stage >= 5) {
       // glass conservatory on the right + veranda rail
-      const gx = w - 96, gy = h - 112;
-      R(c, "rgba(190,230,245,0.78)", gx, gy, 92, 100);
-      R(c, "rgba(255,255,255,0.35)", gx + 6, gy + 6, 14, 60);
-      for (let x = gx; x <= gx + 92; x += 23) R(c, "#f1ede2", x, gy, 3, 100);
-      for (let y = gy; y <= gy + 100; y += 25) R(c, "#f1ede2", gx, y, 92, 3);
-      for (let i = 0; i < 92; i += 4) R(c, "#e8edf2", gx + i, gy - 6 - Math.round(Math.sin((i / 92) * Math.PI) * 14), 4, 8);
-      for (let i = 0; i < 8; i++) R(c, ["#e85d75", "#f2c94c", "#c04bd9", "#ffffff"][i % 4], gx + 8 + i * 10, gy + 84 - (i % 3) * 6, 5, 8);
-      R(c, "#3f7a3a", gx + 6, gy + 90, 80, 8);
+      // (kept narrow enough to sit clear of the right-hand window and its shutters)
+      const GW = 66, gx = w - GW - 4, gy = h - 112;
+      R(c, "rgba(190,230,245,0.78)", gx, gy, GW, 100);
+      R(c, "rgba(255,255,255,0.35)", gx + 6, gy + 6, 12, 60);
+      for (let x = gx; x <= gx + GW; x += 22) R(c, "#f1ede2", x, gy, 3, 100);
+      for (let y = gy; y <= gy + 100; y += 25) R(c, "#f1ede2", gx, y, GW, 3);
+      for (let i = 0; i < GW; i += 4) R(c, "#e8edf2", gx + i, gy - 6 - Math.round(Math.sin((i / GW) * Math.PI) * 12), 4, 8);
+      for (let i = 0; i < 6; i++) R(c, ["#e85d75", "#f2c94c", "#c04bd9", "#ffffff"][i % 4], gx + 6 + i * 10, gy + 84 - (i % 3) * 6, 5, 8);
+      R(c, "#3f7a3a", gx + 4, gy + 90, GW - 8, 8);
       // railing
       for (let x = 6; x < doorCx - 70; x += 12) R(c, "#f1e7cf", x, h - 30, 3, 20);
       R(c, "#f1e7cf", 6, h - 32, doorCx - 76, 3);
       // lantern
-      R(c, "#2a2a2e", doorCx + 66, h - 100, 8, 12);
-      R(c, "#f6d060", doorCx + 68, h - 98, 4, 8);
+      R(c, "#2a2a2e", doorCx + 32, h - 94, 8, 12);
+      R(c, "#f6d060", doorCx + 34, h - 92, 4, 8);
     }
   }
 

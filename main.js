@@ -250,18 +250,50 @@ ACM.Game = (function () {
     }
   }
 
+  /* A window that redraws itself after a click (buy 1, mill 1, sell 1...) should stay put: its top edge
+     doesn't move, its size doesn't change (content that grows scrolls inside it instead), and the clicked
+     button stays under the pointer. Switching tabs may grow the box downward, never shift it.
+     anchorKey() finds "the same button" again in the new HTML by its data attributes. */
+  function anchorKey(el) {
+    if (!el || !el.closest || !el.closest("#modal-body") || !el.dataset) return null;
+    const ds = Object.keys(el.dataset).sort().map((k) => `[data-${k.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase())}="${CSS.escape(el.dataset[k])}"]`).join("");
+    return ds ? el.tagName.toLowerCase() + ds : null;
+  }
+  function unpinModal(box) {
+    ["minHeight", "maxHeight", "height", "alignSelf", "marginTop"].forEach((k) => (box.style[k] = ""));
+  }
   function openModal(title, bodyHtml) {
     if (ACM.World && ACM.World.clearKeys) ACM.World.clearKeys();
-    document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard");
-    document.getElementById("modal-title").textContent = title;
-    document.getElementById("modal-body").innerHTML = bodyHtml;
-    document.getElementById("modal-overlay").classList.remove("hidden");
+    const box = document.getElementById("modal-box"), bodyEl = document.getElementById("modal-body");
+    const overlay = document.getElementById("modal-overlay"), titleEl = document.getElementById("modal-title");
+    const refresh = !overlay.classList.contains("hidden") && titleEl.textContent === title;
+    let keep = null;
+    if (refresh) {
+      const a = document.activeElement, key = anchorKey(a), r = box.getBoundingClientRect();
+      const isTab = !!(a && a.closest && a.closest('[role="tab"], .page-btn, .npc-tab, .rv-tab'));
+      keep = { scroll: bodyEl.scrollTop, h: r.height, top: r.top, key, aTop: key ? a.getBoundingClientRect().top : 0, isTab };
+    } else unpinModal(box);
+    box.classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard");
+    titleEl.textContent = title;
+    bodyEl.innerHTML = bodyHtml;
+    overlay.classList.remove("hidden");
+    if (keep) {
+      const padTop = parseFloat(getComputedStyle(overlay).paddingTop) || 0;
+      box.style.alignSelf = "flex-start";
+      box.style.marginTop = Math.max(0, Math.round(keep.top - padTop)) + "px";
+      box.style.minHeight = Math.round(keep.h) + "px";
+      box.style.maxHeight = keep.isTab ? Math.max(keep.h, window.innerHeight - keep.top - padTop) + "px" : Math.round(keep.h) + "px";
+      bodyEl.scrollTop = keep.isTab ? 0 : keep.scroll;
+      const again = !keep.isTab && keep.key && bodyEl.querySelector(keep.key);
+      if (again) { bodyEl.scrollTop += again.getBoundingClientRect().top - keep.aTop; again.focus({ preventScroll: true }); }
+    }
     if (ACM.Calculator) ACM.Calculator.sync(title, bodyHtml);
   }
 
   function closeModal() {
     if (ACM.ShopFX && ACM.ShopFX.locked) return;   // a tool or build is still running: it closes itself when done
     document.getElementById("modal-overlay").classList.add("hidden");
+    unpinModal(document.getElementById("modal-box"));
     document.getElementById("modal-box").classList.remove("egg-mode", "egg-paper", "egg-shelf", "pride-mode", "rumble", "rumble-hard", "fx-locked");
     if (ACM.Calculator) ACM.Calculator.hide();
     if (ACM.World) {
