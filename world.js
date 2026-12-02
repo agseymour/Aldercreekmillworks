@@ -825,6 +825,11 @@ ACM.World = (function () {
   // something the player repaired (a delivered commission), so examining it shows what they made
   const repairedFix = (o) => (o && o.fix && ACM.Repairs && ACM.Repairs.fixed(o.fix) ? o.fix : null);
   const inRect = (tx, ty, r) => r && tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h;
+  /* a machine the commission on the bench still needs is for working, not for its hidden fun fact */
+  function jobNeeds(tool) {
+    const G = ACM.Game, job = G && G.getActiveProject && G.getActiveProject(), prog = curState.jobProgress;
+    return !!(job && prog && job.workflow.includes(tool) && !(prog.completedTools || []).includes(tool));
+  }
   function secretAt(tx, ty) {
     if (!handlers.onSecret || !handlers.isSecret) return null;
     // a working station on the same spot always wins (the hidden extra must never block it)
@@ -861,7 +866,7 @@ ACM.World = (function () {
     }
     for (let i = 0; i < M.machines.length; i++) {
       const m = M.machines[i];
-      if ((curState.ownedTools || []).includes(m.tool) && inRect(tx, ty, m) && handlers.isSecret("machine", m.tool)) return { kind: m.tool, obj: m, index: 200 + i, seed: day, building: "machine" };
+      if ((curState.ownedTools || []).includes(m.tool) && inRect(tx, ty, m) && !jobNeeds(m.tool) && handlers.isSecret("machine", m.tool)) return { kind: m.tool, obj: m, index: 200 + i, seed: day, building: "machine" };
     }
     for (let i = 0; i < M.props.length; i++) {
       const p = M.props[i];
@@ -1454,7 +1459,7 @@ ACM.World = (function () {
     const [c1, c2] = WOOD_COL[l.hardwood ? "hardwood" : "softwood"];
     const bob = ACM.ArtSprites.gait ? ACM.ArtSprites.gait(player.frame).bob : 0;
     const side = player.facing === "left" ? -1 : player.facing === "right" ? 1 : 0;
-    const x = Math.round(player.x - 28 + side * 8), y = Math.round(player.y - 44 + bob);
+    const x = Math.round(player.x - 28 + side * 4), y = Math.round(player.y - 60 + bob * 1.3);   // resting on the raised hands
     ctx.fillStyle = "#2a1a0e"; ctx.fillRect(x - 2, y - 12, 60, 19);          // dark outline so the boards read against the floor
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i % 2 ? c2 : c1; ctx.fillRect(x, y - i * 5, 56, 5);
@@ -1556,13 +1561,13 @@ ACM.World = (function () {
           ear_muffs: (state.ownedTools || []).includes("ear_muffs")
         };
         const hk = (state.slots || [])[state.sel || 0];
-        const held = hk && hk.indexOf("tool:") === 0 && ACM.Icons ? ACM.Icons.get(hk) : null;
+        const carrying = !scene && !!(ACM.Minigames && ACM.Minigames.nextMillStep && ACM.Minigames.nextMillStep(ACM.Game)) && inWorkshop();
+        const held = !carrying && hk && hk.indexOf("tool:") === 0 && ACM.Icons ? ACM.Icons.get(hk) : null;   // hands are full while carrying
         if (held && player.facing === "up") ctx.drawImage(held, Math.round(player.x + 4), Math.round(player.y - 32), 20, 20);
         const wet = state.saltwater != null && state.saltwater === state.dayCount;
-        const carrying = !scene && !!(ACM.Minigames && ACM.Minigames.nextMillStep && ACM.Minigames.nextMillStep(ACM.Game)) && inWorkshop();
-        if (carrying && player.facing === "up") drawCarriedBoards(ctx, state);
+        if (carrying) gear.carry = true;                       // both hands up, holding the boards over the head
         ACM.ArtSprites.drawCharacter(ctx, player.x, player.y - 19, wet ? wetLook(state.appearance) : state.appearance, 1.3, player.frame, player.facing, gear);
-        if (carrying && player.facing !== "up") drawCarriedBoards(ctx, state);
+        if (carrying) drawCarriedBoards(ctx, state);
         if (outdoorWinter(state) && GFX() !== "off") drawBreath(ctx, player.x + (player.facing === "left" ? -4 : player.facing === "right" ? 4 : 0), player.y - 33, player.facing, 0);
         if (wet) {
           // the odd drop of sea water falling from the hem

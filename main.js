@@ -1812,12 +1812,11 @@ ACM.Game = (function () {
     }
   }
 
+  /* Speech bubbles over heads used to show "!" for any job or story and "…" for anyone not chatted with today,
+     which was nearly everyone, nearly always. Now only the tutorial's "go and meet this person" gets one; what a
+     neighbour has for you shows as the gold card when you talk to them, and deliveries keep their yellow arrow. */
   function npcBubble(id) {
-    const r = relOf(id);
-    if (state.tut && state.tut.target === id) return "job";
-    if (ACM.Stories && ACM.Stories.hasCard(id)) return "job";
-    if (r.talkDay === state.dayCount) return null;
-    return npcJobs(npcById(id)).length ? "job" : "talk";
+    return state.tut && state.tut.target === id ? "job" : null;
   }
 
   // =====================================================================

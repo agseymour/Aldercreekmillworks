@@ -160,6 +160,13 @@ ACM.ArtSprites = (function () {
       R(S.b, x, y + 7, 3, 1); P(S.d1, light === "l" ? x + 2 : x, y + 7);         // forearm
       hand(x, y + 8, thumbDx);
     };
+    /* both hands up over the head, holding a load (gear.carry: boards on the way to the next machine) */
+    const raisedArm = (x, light) => {
+      hand(x, -28 + b, 0);
+      R(S.b, x, -25 + b, 3, 7); P(S.d1, light === "l" ? x + 2 : x, -24 + b);          // forearm
+      R(F.l1, x, -18 + b, 3, 1); R(F.d1, x, -17 + b, 3, 1);                            // rolled cuff
+      top(x, -16 + b, 3, 9, light);                                                    // sleeve down to the shoulder
+    };
     /* hats sit on top of the hair: a ranger's campaign hat, a captain's cap, a hard hat, a flat cap or a straw sun hat */
     const hat = (view) => {
       if (!O.hat || (WN && O.hat === "sunhat")) return;                  // no straw hat in the snow
@@ -273,7 +280,7 @@ ACM.ArtSprites = (function () {
       hat("right"); winterWear("right");
       // near arm, swinging opposite to the near leg
       const a = -Math.round(2 * G.sep);
-      sleeveArm(-2 + a, -7 + b, null, 0);
+      if (gear.carry) raisedArm(-1, null); else sleeveArm(-2 + a, -7 + b, null, 0);
       if (gear.safety_glasses) {
         R(LENS, 2, -16 + b, 4, 3); R(FRAME, 2, -16 + b, 4, 1); R(FRAME, -1, -16 + b, 3, 1); P("#e0f4ff", 4, -15 + b);
       }
@@ -346,8 +353,11 @@ ACM.ArtSprites = (function () {
     }
     // arms (swing when walking)
     const sw = Math.round(2 * G.sep);                                            // arms swing opposite the legs
-    sleeveArm(-10, -7 + b + sw, "l", back ? 0 : 3);
-    sleeveArm(7, -7 + b - sw, "r", back ? 0 : -1);
+    if (gear.carry) { raisedArm(-9, "l"); raisedArm(6, "r"); }
+    else {
+      sleeveArm(-10, -7 + b + sw, "l", back ? 0 : 3);
+      sleeveArm(7, -7 + b - sw, "r", back ? 0 : -1);
+    }
     // neck + collar
     R(S.d1, -2, -9 + b, 4, 2); R(S.d2, -2, -9 + b, 4, 1);
     if (back) { R(F.l1, -4, -9 + b, 8, 1); R(F.b, -4, -8 + b, 8, 1); }
@@ -415,7 +425,7 @@ ACM.ArtSprites = (function () {
 
   /* cached sprite + 1px outline tinted from the neighbouring colour (selective outlining) */
   function getCharacterSprite(app, frame, facing, gear) {
-    const key = [app.skin, app.hair, app.shirt, app.apron, app.outfit || "", frame % (STEPS + 1), facing, gear.safety_glasses ? 1 : 0, gear.ear_muffs ? 1 : 0, gear.winter || ""].join("|");
+    const key = [app.skin, app.hair, app.shirt, app.apron, app.outfit || "", frame % (STEPS + 1), facing, gear.safety_glasses ? 1 : 0, gear.ear_muffs ? 1 : 0, gear.winter || "", gear.carry ? 1 : 0].join("|");
     if (spriteCache[key]) return spriteCache[key];
     const W = 40, H = 54, OX = 20, OY = 36;
     const raw = document.createElement("canvas"); raw.width = W; raw.height = H;
