@@ -416,6 +416,34 @@ ACM.Game = (function () {
   // Seymour's Fix-It Clinic (his story) halves the price
   function sharpenPrice(tool) { return ACM.Stories && ACM.Stories.flag("seymourClinic") ? Math.ceil(tool.sharpenCost / 2) : tool.sharpenCost; }
 
+  /* your own kitchen (homestead stage 4+): cook something from your pack into a hot meal, 50% more energy */
+  function openHomeKitchen(note) {
+    const foods = Object.keys(state.pantry || {}).filter((id) => ACM.FOODS[id] && foodCount(id) > 0);
+    const mm = perkFx().mealMult;
+    const rows = foods.map((id) => { const f = ACM.FOODS[id]; return `<tr><td>${f.icon} <strong>${escapeHtml(f.name)}</strong> × ${foodCount(id)} <span class="item-meta">cold +${Math.round(f.energy * mm)}⚡ · cooked +${Math.round(f.energy * 1.5 * mm)}⚡</span></td><td><button class="btn-brass btn-sm" data-home-cook="${id}">Cook it</button></td></tr>`; }).join("");
+    openModal("Your Kitchen", `${note ? `<p class="tag" style="background:#bbf7d0;margin-bottom:8px;">${escapeHtml(note)}</p>` : ""}
+      <p class="item-meta">A hot meal goes further than a cold one. Cook anything from your pack on the stove: it takes 20 minutes and gives <strong>50% more energy</strong> than eating it cold.</p>
+      ${rows ? `<table class="shop-table"><tbody>${rows}</tbody></table>` : `<p class="item-meta">Your pack has no food in it. Forage in the woods, or buy provisions at Clara's café.</p>`}`);
+    document.querySelectorAll("#modal-body [data-home-cook]").forEach((b) => (b.onclick = () => {
+      const id = b.dataset.homeCook, f = ACM.FOODS[id];
+      if (!f || foodCount(id) < 1) return;
+      takeFood(id);
+      const e = Math.round(f.energy * 1.5 * perkFx().mealMult);
+      state.energy = Math.min(state.maxEnergy, state.energy + e);
+      spendTime(20, 0);
+      if (ACM.Audio) ACM.Audio.sfx("good");
+      logEvent("home_cook", { id });
+      updateHUD();
+      openHomeKitchen(`You cooked the ${f.name.toLowerCase()} on your own stove. +${e} energy.`);
+    }));
+  }
+  /* the photo wall (homestead stage 5): every piece you've built for the village */
+  function openPhotoWall() {
+    const done = [...new Set(state.completedProjectIds || [])].map((pid) => projectById(pid)).filter(Boolean);
+    const cards = done.map((p) => `<div class="item-card"><div class="item-title">📷 ${escapeHtml(p.title)}</div><div class="item-meta">for ${escapeHtml(String(p.client || "").replace(/\s*\(.*\)\s*/, ""))}${ACM.REPAIRS && ACM.REPAIRS[p.id] ? ` · ${escapeHtml(ACM.REPAIRS[p.id].pride)}` : ""}</div></div>`).join("");
+    openModal("The Photo Wall", `<p class="item-meta">A photo of everything you've built for Blomidon, pinned up in your own home. <strong>${done.length}</strong> so far.</p>${cards ? `<div class="card-grid">${cards}</div>` : `<p class="item-meta">Nothing yet. Every commission you deliver gets a photo here.</p>`}`);
+  }
+
   // --- ROUTLEDGE'S SAWMILL & TREE NURSERY ---
   /* Three pages: BUY lumber and saplings, the MILLING SERVICE (pay Routledge to saw your logs into boards),
      and SELL your logs and boards. The selling and milling buttons share rackAction with the workshop's
@@ -2809,12 +2837,15 @@ ACM.Game = (function () {
     else if (String(id).indexOf("machine:") === 0) ACM.Minigames.runMachine(this, id.slice(8));
     else if (id === "assembly_table") ACM.Minigames.openAssemblyTable(this);
     else if (id === "town_board") openTownBoard();
+    else if (id === "home_kitchen") openHomeKitchen();
+    else if (id === "home_photos") openPhotoWall();
+    else if (id === "legacy_book" && ACM.Story && ACM.Story.openBook) ACM.Story.openBook(ACM.Game);
     else if (id === "permit_desk" && ACM.Stories) ACM.Stories.openPermitDesk();
     else if (id === "trail_log" && ACM.Stories) ACM.Stories.openTrailLog();
     else if (id === "dock") ACM.Dock.open(ACM.Game);
     else if (id === "woodlot") openWoodlotModal();
     else if (id === "homestead") openHomesteadModal();
-    else if (id === "legacy_house") { if (ACM.Story.stage(ACM.Game) >= 5) enterBuilding("legacy"); else ACM.Story.openHouse(ACM.Game); }
+    else if (id === "legacy_house") { if (ACM.Story.stage(ACM.Game) >= 5) ACM.Story.ensureRestored(ACM.Game, () => enterBuilding("legacy")); else ACM.Story.openHouse(ACM.Game); }
     else if (id === "nell_tea") ACM.Story.tea(ACM.Game);
   }
 

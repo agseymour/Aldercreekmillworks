@@ -37,6 +37,8 @@ ACM.STORY_CHAPTERS = [
 ];
 ACM.STORY_ENDING = [
   "The last hinge settles. Warm light fills the kitchen from nowhere, from everywhere.",
+  "The five pieces you built glow like lanterns, and the light runs out along the old beams, up the walls, across the roof. Where it passes, the char falls away like snow and new wood shines underneath.",
+  "\"There's a little magic left in an old house, dear, if somebody loves it enough to start. You did the rest.\"",
   "Nell stands in the doorway, no longer faint, a woman with flour on her sleeves and a kettle in her hand.",
   "\"It smells like home again. You did this, dear. Not the village, not the tools. You.\"",
   "\"The door is always open. The kettle is always on. Come by when you are tired, and I will see you right.\""

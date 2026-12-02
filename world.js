@@ -143,8 +143,9 @@ ACM.World = (function () {
   }
 
   function enterBuilding(id) {
-    const def = ACM.INTERIORS && ACM.INTERIORS[id];
-    if (!def) return false;
+    const base = ACM.INTERIORS && ACM.INTERIORS[id];
+    if (!base) return false;
+    const def = base.variant ? base.variant(curState) : base;          // e.g. the homestead furnishes itself stage by stage
     const grid = new Uint8Array(def.w * def.h);
     def.objs.forEach((o) => { if (o.solid) for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) grid[y * def.w + x] = 1; });
     let npc = null;
@@ -1420,7 +1421,7 @@ ACM.World = (function () {
       case "ntree": { const t = e.t; return { cv: AW.getTree(t.type, season, t.variant, 2), x: t.tx * T - 16, y: t.ty * T - 62, base: t.ty * T + 28 }; }
       case "wtree": { const t = e.t; return { cv: AW.getTree(t.type, season, Math.floor(M.hash(t.tx, t.ty, 6) * 3), Math.max(0, Math.min(2, t.stage || 0))), x: t.tx * T - 16, y: t.ty * T - 62, base: t.ty * T + 28 }; }
       case "ptree": { const t = e.t; return { cv: plantedSprite(t, season), x: t.tx * T - 16, y: t.ty * T - 62, base: t.ty * T + 28 }; }
-      case "bld": { const sp = AB.getSprite(e.b, season, e.b.kind === "legacy" ? ((state.story && state.story.stage) || 0) : 0); return { cv: sp.cv, x: e.b.x * T - sp.ox, y: e.b.y * T - sp.oy, base: (e.b.y + e.b.h) * T - 2 }; }
+      case "bld": { const sp = AB.getSprite(e.b, season, e.b.kind === "legacy" ? legacyStage(state) : 0); return { cv: sp.cv, x: e.b.x * T - sp.ox, y: e.b.y * T - sp.oy, base: (e.b.y + e.b.h) * T - 2 }; }
       case "home": { const sp = AB.getSprite(M.home, season, state.homeStage || 0); return { cv: sp.cv, x: M.home.x * T - sp.ox, y: M.home.y * T - sp.oy, base: (M.home.y + M.home.h) * T - 2 }; }
       case "prop": {
         if (!AW.propSprite || e.p.kind === "dock" || e.p.kind === "flowerbed") return null;
@@ -1461,6 +1462,25 @@ ACM.World = (function () {
       ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(x + 3 + i * 9, y - i * 5 + 1, 14, 1);
     }
   }
+  /* the burned house shows the pieces restored so far (1-5), then the whole house once Nell's magic has run (6) */
+  function legacyStage(state) {
+    const sg = state.story || {};
+    if (M.legacy) M.legacy.restored = !!sg.restored;
+    if (sg.restored && !yardRestored) restoreYard();
+    return sg.restored ? 6 : sg.stage || 0;
+  }
+  /* once the house is whole, the scorched yard grows back to grass and the charred logs and the warning sign go */
+  let yardRestored = false;
+  function restoreYard() {
+    yardRestored = true;
+    for (let ty = 37; ty <= 49; ty++) for (let tx = 74; tx <= 88; tx++) { const k = ty * M.W + tx; if (M.tiles[k] === M.TYPE.SCORCH) M.tiles[k] = M.TYPE.GRASS; }
+    const gone = M.props.filter((p) => p.kind === "charlog" || (p.kind === "sign" && /UNSAFE/i.test(p.text || "")));
+    gone.forEach((p) => { M.blocked[p.ty * M.W + p.tx] = 0; M.props.splice(M.props.indexOf(p), 1); });
+    for (let i = statics.length - 1; i >= 0; i--) if (statics[i].k === "prop" && gone.includes(statics[i].p)) statics.splice(i, 1);
+    const st = M.stations.find((s) => s.id === "legacy_house");
+    if (st) { st.shortLabel = "Family House"; st.prompt = "The family house, made whole again by Nell's magic and your five heritage pieces. Step inside."; }
+    if (AW.forgetGround) AW.forgetGround();
+  }
   const edgeLight = (ctx, cv, x, y) => { if (atm && ACM.Atmos && GFX() === "full") ACM.Atmos.rim(ctx, cv, x, y, atm); };
 
   /* the morning after the voyage: clothes darker, damp with sea water */
@@ -1500,7 +1520,7 @@ ACM.World = (function () {
       case "scen": AW.drawScenery(ctx, e.s, season); break;
       case "prop": AW.drawProp(ctx, e.p, season, tick); break;
       case "bld": {
-        const sp = AB.getSprite(e.b, season, e.b.kind === "legacy" ? ((state.story && state.story.stage) || 0) : 0);
+        const sp = AB.getSprite(e.b, season, e.b.kind === "legacy" ? legacyStage(state) : 0);
         ctx.drawImage(sp.cv, e.b.x * T - sp.ox, e.b.y * T - sp.oy); edgeLight(ctx, sp.cv, e.b.x * T - sp.ox, e.b.y * T - sp.oy);
         break;
       }

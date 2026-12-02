@@ -299,7 +299,7 @@ ACM.ArtInteriors = (function () {
 
   const cache = {};
   function getBackground(def, hourKey) {
-    const k = def.name + "|" + hourKey + "|" + (ACM.Repairs ? ACM.Repairs.sig() : "");
+    const k = (def.bgKey || def.name) + "|" + hourKey + "|" + (ACM.Repairs ? ACM.Repairs.sig() : "");
     if (cache[k]) return cache[k];
     const cv = document.createElement("canvas");
     cv.width = def.w * T; cv.height = def.h * T;

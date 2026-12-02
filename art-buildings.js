@@ -590,6 +590,40 @@ ACM.ArtBuildings = (function () {
   }
 
 
+  /* the family house after Nell's magic: whole again, a pale-yellow clapboard farmhouse with a blue roof, a porch,
+     flower boxes, a picket fence and smoke from the chimney that never fell (stage 6 = restored) */
+  function drawRestored(c, w, h, season, b) {
+    const hb = Object.assign({}, b, { style: "clapboard", wall: "#ecd9a2", trim: "#fbf6ea", windows: 4, chimney: true, roof: "#4f6b8a" });
+    standardBuilding(c, hb, w, h, season, { roofColor: "#4f6b8a", noSign: true });
+    const roofH = Math.round((h * 0.45) / 4) * 4, doorCx = (b.doorX - b.x + 1) * T;
+    // flower boxes under the windows (bare in winter)
+    windowSlots(w, doorCx, 4).forEach((cx) => {
+      const y = roofH + 52;
+      R(c, "#7a5230", cx - 14, y, 28, 6); R(c, "#9a6a3a", cx - 14, y, 28, 2);
+      if (season !== "Winter") for (let i = 0; i < 5; i++) R(c, ["#e85d75", "#f2c94c", "#ffffff", "#c04bd9", "#e85d75"][i], cx - 12 + i * 6, y - 4 - (i % 2) * 2, 4, 4);
+    });
+    // a porch across the front, like the one on your homestead
+    R(c, "#a77a4a", doorCx - 74, h - 14, 148, 10);
+    for (let x = doorCx - 74; x < doorCx + 74; x += 10) R(c, "#8a6038", x, h - 14, 1, 10);
+    R(c, "#c99a62", doorCx - 74, h - 14, 148, 2);
+    R(c, "#fbf6ea", doorCx - 70, h - 84, 6, 70); R(c, "#fbf6ea", doorCx + 64, h - 84, 6, 70);
+    R(c, "#4f6b8a", doorCx - 80, h - 92, 160, 9); R(c, "#6a86a6", doorCx - 80, h - 92, 160, 2);
+    R(c, "rgba(0,0,0,0.2)", doorCx - 78, h - 83, 156, 4);
+    for (let x = doorCx - 64; x < doorCx - 34; x += 8) R(c, "#fbf6ea", x, h - 34, 3, 20);
+    for (let x = doorCx + 36; x < doorCx + 64; x += 8) R(c, "#fbf6ea", x, h - 34, 3, 20);
+    R(c, "#fbf6ea", doorCx - 64, h - 36, 30, 3); R(c, "#fbf6ea", doorCx + 36, h - 36, 28, 3);
+    // a lantern by the door, always lit
+    R(c, "#2a2a2e", doorCx + 30, h - 74, 8, 12); R(c, "#f6d060", doorCx + 32, h - 72, 4, 8);
+    // climbing roses up the left corner (summer and autumn)
+    if (season === "Summer" || season === "Autumn") for (let i = 0; i < 14; i++) {
+      const y = h - 20 - i * 9, x = 6 + Math.round(Math.sin(i * 1.3) * 4);
+      R(c, "#3f7a3a", x, y, 4, 9); if (i % 2 === 0) R(c, "#d9405a", x + 2, y + 1, 4, 4);
+    }
+    // the picket fence along the front, with the gate open
+    for (let x = 0; x < w; x += 8) { if (Math.abs(x + 2 - doorCx) < 34) continue; R(c, "#fbf6ea", x, h + 2, 4, 12); R(c, "#d9d2c0", x, h + 2, 4, 2); }
+    R(c, "#e8e2d2", 0, h + 6, doorCx - 34, 2); R(c, "#e8e2d2", doorCx + 34, h + 6, w - doorCx - 34, 2);
+  }
+
   /* restoration shown on the burned house as Nell's pieces are finished (stage 1-5) */
   function drawRestoration(c, w, h, stage) {
     if (!stage) return;
@@ -631,7 +665,8 @@ ACM.ArtBuildings = (function () {
     const c = cv.getContext("2d");
     c.imageSmoothingEnabled = false;
     c.translate(PADX, PADT);
-    if (b.kind === "legacy") { drawLegacy(c, w, h, season); drawRestoration(c, w, h, stage || 0); }
+    if (b.kind === "legacy" && stage >= 6) drawRestored(c, w, h, season, b);
+    else if (b.kind === "legacy") { drawLegacy(c, w, h, season); drawRestoration(c, w, h, stage || 0); }
     else if (b.kind === "home") drawHome(c, w, h, stage || 0, season);
     else standardBuilding(c, b, w, h, season);
     cache[key] = { cv, ox: PADX, oy: PADT };
@@ -641,9 +676,9 @@ ACM.ArtBuildings = (function () {
   // world-space rectangles of window glass (and door panes) so the night lighting can make them glow
   const paneCache = {};
   function windowRects(b, stage) {
-    if (b.kind === "legacy") return [];
+    if (b.kind === "legacy" && !b.restored) return [];
     if (b.kind === "home" && (stage || 0) < 3) return [];
-    const key = b.id + "|" + (b.kind === "home" ? stage : 0);
+    const key = b.id + "|" + (b.kind === "home" ? stage : b.kind === "legacy" ? "r" : 0);
     if (paneCache[key]) return paneCache[key];
     const w = b.w * T, h = b.h * T;
     const roofH = Math.round((h * 0.45) / 4) * 4;
@@ -661,6 +696,7 @@ ACM.ArtBuildings = (function () {
 
   function chimneyPoint(b, stage) {
     if (b.kind === "home") return stage >= 4 ? { x: b.x * T + 258, y: b.y * T - 26 } : null;
+    if (b.kind === "legacy") return b.restored ? { x: b.x * T + Math.round(b.w * T * 0.72) + 8, y: b.y * T - 28 } : null;
     if (!b.chimney) return null;
     return { x: b.x * T + Math.round(b.w * T * 0.72) + 8, y: b.y * T - 28 };
   }
