@@ -133,6 +133,12 @@ ACM.Map = (function () {
     for (let y = 6; y <= 16; y++) out.push({ tx: b.minX, ty: y, kind: 'west' }, { tx: b.maxX, ty: y, kind: 'east' });
     return out;
   }
+  /* is this tile under the workshop's roof (the shop as built, walls included)? The shop is drawn with its roof
+     cut away so you can see inside, but rain, snow and leaves must not fall on the floor. Empty lots stay outdoors. */
+  function roofedAt(tx, ty, z) {
+    const b = wsBounds(z);
+    return tx >= b.minX && tx <= b.maxX && ty >= 4 && ty <= 17;
+  }
   // tiles of the compound that are NOT walkable for a given footprint: walls and the empty lots
   function lotTiles(z) {
     const b = wsBounds(z), out = [];
@@ -376,7 +382,7 @@ ACM.Map = (function () {
   const isPlantable = (tx, ty) => inb(tx, ty) && tiles[idx(tx, ty)] === GRASS && !blocked[idx(tx, ty)] && !noPlant[idx(tx, ty)];
 
   return {
-    T, W, H, TYPE, tiles, blocked, treasure, noPlant, buildings, legacy, home, workshop, walls, wallsFor, lotTiles, furniture, machines, layoutMachines,
+    T, W, H, TYPE, tiles, blocked, treasure, noPlant, buildings, legacy, home, workshop, walls, wallsFor, lotTiles, roofedAt, furniture, machines, layoutMachines,
     stations, props, fenceKeys, natureTrees, natureIndex, regrowTiles, forage, forageIndex, scenery, spawn, riverCx,
     hash, inb, idx, isStaticBlocked, tileAt, isPlantable
   };
