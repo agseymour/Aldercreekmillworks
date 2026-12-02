@@ -386,7 +386,7 @@ ACM.Game = (function () {
         state.toolDurability[tool.id] = tool.maxDurability;
         playTone(580, 0.14);
         updateHUD();
-        toast(`Seymour: 'Pleasure doing business! Enjoy the ${tool.name}.'`, "good");
+        toast(`Seymour: 'Pleasure doing business! Enjoy ${ACM.Text.the(tool.name)}.'`, "good");
         openToolShop();
       };
     });
@@ -407,7 +407,7 @@ ACM.Game = (function () {
         state.toolDurability[tool.id] = tool.maxDurability;
         playTone(640, 0.12);
         updateHUD();
-        toast(`Seymour honed your ${tool.name} razor sharp!`, "good");
+        toast(`Seymour sharpened ${ACM.Text.your(tool.name)}. Razor sharp!`, "good");
         openToolShop();
       };
     });
@@ -434,7 +434,7 @@ ACM.Game = (function () {
       if (ACM.Audio) ACM.Audio.sfx("good");
       logEvent("home_cook", { id });
       updateHUD();
-      openHomeKitchen(`You cooked the ${f.name.toLowerCase()} on your own stove. +${e} energy.`);
+      openHomeKitchen(`${f.name}, cooked on your own stove: +${e} energy.`);
     }));
   }
   /* the photo wall (homestead stage 5): every piece you've built for the village */
@@ -903,8 +903,8 @@ ACM.Game = (function () {
       <h3 style="margin-top:10px;">Always on the menu</h3>
       <table class="shop-table"><tbody>${C.staplesFor(state).map((m) => row(m, false)).join("")}</tbody></table>
       <h3 style="margin-top:10px;">Cook my forage</h3>
-      <p class="item-meta">Bring Clara ${ck.need} berries or mushrooms and she'll cook you a ${ck.name} for $${ck.cost} (+${Math.round((ck.energy + ck.need * ck.perItem) * mm)}⚡). You have ${have}.</p>
-      <button class="btn-green btn-sm" data-act="cafe-cook" ${have < ck.need || state.cash < ck.cost ? "disabled" : ""}>Cook me a ${ck.name} ($${ck.cost})</button>`;
+      <p class="item-meta">Bring Clara ${ck.need} berries or mushrooms and she'll cook you ${ACM.Text.a(ck.name)} for $${ck.cost} (+${Math.round((ck.energy + ck.need * ck.perItem) * mm)}⚡). You have ${have}.</p>
+      <button class="btn-green btn-sm" data-act="cafe-cook" ${have < ck.need || state.cash < ck.cost ? "disabled" : ""}>Cook me ${ACM.Text.a(ck.name)} ($${ck.cost})</button>`;
   }
   function cafeEat(id) {
     const m = ACM.CAFE.find(id);
@@ -914,7 +914,7 @@ ACM.Game = (function () {
     if (m.buff) { state.cafeBuff = { id: m.id, day: state.dayCount }; applyMaxEnergy(); setTimeout(() => toast(`${m.buff.label}! ${m.buff.desc}`, "good"), 900); }
     state.stats.cafeMeals = (state.stats.cafeMeals || 0) + 1;
     logEvent("cafe", { id: m.id });
-    openProvisions(m.buff ? `Enjoy your ${m.name}. ${m.buff.desc}` : "Enjoy! Eat well, work well.", "menu");
+    openProvisions(m.buff ? `Enjoy ${ACM.Text.your(m.name)}. ${m.buff.desc}` : "Enjoy! Eat well, work well.", "menu");
   }
   function cafeCook() {
     const ck = ACM.CAFE.cook;
@@ -929,7 +929,7 @@ ACM.Game = (function () {
     order.forEach((id) => { while (left > 0 && foodCount(id) > 0) { takeFood(id); left--; used.push(ACM.FOODS[id].name); } });
     if (!eat(ck.cost, ck.energy + ck.need * ck.perItem, ck.name)) return;
     logEvent("cafe", { id: "forage_plate" });
-    openProvisions(`Clara turned your ${[...new Set(used)].join(" and ").toLowerCase()} into a ${ck.name}. Delicious!`, "menu");
+    openProvisions(`Clara turned your ${[...new Set(used)].join(" and ").toLowerCase()} into ${ACM.Text.a(ck.name)}. Delicious!`, "menu");
   }
   function openProvisions(note, page) {
     if (page) cafePage = page;
@@ -1029,7 +1029,7 @@ ACM.Game = (function () {
   function equipHint(toolId) {
     const t = (ACM.TOOLS.find((x) => x.id === toolId) || {}).name || toolId;
     const i = state.slots.indexOf("tool:" + toolId);
-    return i >= 0 && i < 12 ? `Equip your ${t} first: press ${SLOT_KEYS[i]} (it's in hotbar slot ${i + 1}).` : `Equip your ${t} first: open the backpack (I), pick it and press E.`;
+    return i >= 0 && i < 12 ? `Equip ${ACM.Text.your(t)} first: press ${SLOT_KEYS[i]} (it's in hotbar slot ${i + 1}).` : `Equip ${ACM.Text.your(t)} first: open the backpack (I), pick it and press E.`;
   }
   function requireHeld(toolId) {
     if (heldTool() === toolId) return true;
@@ -1675,11 +1675,11 @@ ACM.Game = (function () {
       // each gift as a card with its picture, how many you have and what it is; click a card to give it
       const giftCard = ([k, n]) => {
         const need = neededForJob(k), info = giftInfo(k);
-        return `<button type="button" class="gift-card" ${need ? `disabled title="You need these boards for the ${escapeHtml(need)}"` : `data-act="gift" data-npc="${id}" data-item="${k}"`}>
+        return `<button type="button" class="gift-card" ${need ? `disabled title="You need these boards for ${escapeHtml(ACM.Text.the(need))}"` : `data-act="gift" data-npc="${id}" data-item="${k}"`}>
           <canvas width="32" height="32" data-icon="${info.icon}"></canvas>
           <span class="gift-text"><span class="gift-name">${escapeHtml(itemName(k))} <span class="gift-qty">×${n}</span></span>
             <span class="gift-kind">${info.kind}</span>
-            <span class="gift-desc">${need ? `Needed for your ${escapeHtml(need)}.` : escapeHtml(info.desc)}</span></span></button>`;
+            <span class="gift-desc">${need ? `Needed for ${escapeHtml(ACM.Text.your(need))}.` : escapeHtml(info.desc)}</span></span></button>`;
       };
       body += `<h3 style="margin-top:10px;">Choose a gift for ${escapeHtml(npc.name)}</h3>` +
         (r.giftDay === state.dayCount ? "<p class='item-meta'>You've already given a gift today. Come back tomorrow.</p>"
@@ -1770,7 +1770,7 @@ ACM.Game = (function () {
       if (offer && (Math.random() < 0.7 || r.asked[offer.id] == null)) {
         r.asked[offer.id] = state.dayCount;
         logEvent("offer", { npc: id, pid: offer.id });
-        openNpcDialog(id, escapeHtml((ACM.REQUESTS[offer.id] || {}).pitch || `I could use a ${offer.title}. Would you build it?`), "offer:" + offer.id);
+        openNpcDialog(id, escapeHtml((ACM.REQUESTS[offer.id] || {}).pitch || `I could use ${ACM.Text.a(offer.title)}. Would you build it?`), "offer:" + offer.id);
         return;
       }
       // before you're ready, they sometimes mention what they'll need one day
@@ -1812,12 +1812,11 @@ ACM.Game = (function () {
     }
   }
 
+  /* Speech bubbles over heads used to show "!" for any job or story and "…" for anyone not chatted with today,
+     which was nearly everyone, nearly always. Now only the tutorial's "go and meet this person" gets one; what a
+     neighbour has for you shows as the gold card when you talk to them, and deliveries keep their yellow arrow. */
   function npcBubble(id) {
-    const r = relOf(id);
-    if (state.tut && state.tut.target === id) return "job";
-    if (ACM.Stories && ACM.Stories.hasCard(id)) return "job";
-    if (r.talkDay === state.dayCount) return null;
-    return npcJobs(npcById(id)).length ? "job" : "talk";
+    return state.tut && state.tut.target === id ? "job" : null;
   }
 
   // =====================================================================
@@ -1849,7 +1848,7 @@ ACM.Game = (function () {
     const j = getActiveProject(), pend = (state.products || [])[0];
     if (pend) {
       const pj = projectById(pend.pid);
-      if (pj) { const t = deliveryTarget(pj); return { key: "hand", html: `Hand over your ${escapeHtml(pj.title)}: ${escapeHtml(targetText(pj))}`, npc: t.type === "npc" ? t.id : null, job: pj }; }
+      if (pj) { const t = deliveryTarget(pj); return { key: "hand", html: `Hand over ${escapeHtml(ACM.Text.your(pj.title))}: ${escapeHtml(targetText(pj))}`, npc: t.type === "npc" ? t.id : null, job: pj }; }
     }
     const so = !j && ACM.Story && ACM.Story.objective(ACM.Game);
     if (so) return { key: "story", html: so, npc: null };
@@ -2594,7 +2593,7 @@ ACM.Game = (function () {
     updateObjective();
     renderHotbar();
     closeModal();
-    if (!clamped) toast(`Finished the ${job.title} (${Q.name} work). It's in your backpack: ${targetText(job)}`, "good");
+    if (!clamped) toast(`Finished ${ACM.Text.the(job.title)} (${Q.name} work). It's in your backpack: ${targetText(job)}`, "good");
     ACM.CloudSync.saveToCloud(state);
   }
 
@@ -2678,7 +2677,7 @@ ACM.Game = (function () {
       openModal(
         `${Q.name} work! (+$${netPay}, +${starDelta.toFixed(2)}★)`,
         `
-          <p><strong>${job.client}</strong> inspects your ${job.title}!</p>
+          <p><strong>${job.client}</strong> inspects ${escapeHtml(ACM.Text.your(job.title))}!</p>
           <p style="margin:10px 0; font-weight:bold;">${job.choice.prompt}</p>
           <div style="display:flex; flex-direction:column; gap:8px;">
             <button class="btn-green" id="choice-a">${job.choice.optionA.label}</button>

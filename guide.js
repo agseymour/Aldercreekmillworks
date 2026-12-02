@@ -8,6 +8,7 @@ window.ACM = window.ACM || {};
  *  - a full-screen button
  */
 ACM.Guide = (function () {
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const G = () => ACM.Game, S = () => ACM.Game && ACM.Game.state;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const modalOpen = () => !document.getElementById("modal-overlay").classList.contains("hidden");
@@ -31,7 +32,7 @@ ACM.Guide = (function () {
     if (el) el.remove();
     el = document.createElement("div");
     el.id = "bulletin";
-    const wx = { Sunny: "Clear skies today.", Cloudy: "Grey and cloudy.", Rain: "Rain today. Dress for mud.", Snow: "Snow is falling.", Windy: "Breezy out." }[s.weather] || "";
+    const wx = { Sunny: "Clear skies today.", Cloudy: "Grey and cloudy.", Rain: "Rain today. Dress for mud.", Snow: "Snow is falling.", Breezy: "Breezy out: hold on to your hat." }[s.weather] || "";
     el.innerHTML = `<div class="bl-head">📰 Blomidon Bulletin <span>${esc(s.season)}, Day ${s.dayCount}</span></div>
       <div class="bl-body">${wx} <strong>Today:</strong> ${ms ? ms.html : "Look around the village."}${ACM.Daily ? ACM.Daily.choresLine() : ""}</div>
       <button class="btn-brass btn-sm" id="bl-ok">Got it</button>`;
@@ -84,19 +85,19 @@ ACM.Guide = (function () {
       case "tut:tier2": return { from: "mateo", text: "Keep up the good work. A few more happy customers and folks around here will trust you with bigger jobs." };
       case "hand": {
         const id = ms.npc || "mateo";
-        return { from: id, text: `Hi, it's ${nm(id)}. Is my ${j ? j.title : "order"} ready? I'd love to see it when you have a minute.` };
+        return { from: id, text: `Hi, it's ${nm(id)}. Is ${j ? ACM.Text.my(j.title) : "my order"} ready? I'd love to see it when you have a minute.` };
       }
       case "story": return { from: "unknown", text: "…the kitchen is quiet today. Come by the gate when you can." };
       case "job": {
         const p = s.jobProgress || {};
-        if (ms.step === "cert") return { from: "seymour", text: `Seymour here. The ${j.title.toLowerCase()} needs tools I can only sell you once you're certified. Take the exam at the Blueprint Desk in your workshop, then come see me.` };
-        if (ms.step === "buy") return { from: "seymour", text: `Seymour here. The ${j.title.toLowerCase()} needs a tool or some safety gear you don't have yet. I've got it in stock when you want to stop by.` };
-        if (ms.step === "permits") return { from: "alverez", text: `Dr. Alverez here. Before you run any machine for the ${j.title.toLowerCase()}, you need the safety permit for it. The Safety Board is in the schoolhouse.` };
-        if (ms.step === "lumber") return { from: "routledge", text: `Routledge here. You'll need boards for that ${j.title.toLowerCase()}. I've got good stock at the sawmill, or mill your own logs at your rack.` };
+        if (ms.step === "cert") return { from: "seymour", text: `Seymour here. ${cap(ACM.Text.the(j.title))} needs tools I can only sell you once you're certified. Take the exam at the Blueprint Desk in your workshop, then come see me.` };
+        if (ms.step === "buy") return { from: "seymour", text: `Seymour here. ${cap(ACM.Text.the(j.title))} needs a tool or some safety gear you don't have yet. I've got it in stock when you want to stop by.` };
+        if (ms.step === "permits") return { from: "alverez", text: `Dr. Alverez here. Before you run any machine for ${ACM.Text.the(j.title)}, you need the safety permit for it. The Safety Board is in the schoolhouse.` };
+        if (ms.step === "lumber") return { from: "routledge", text: `Routledge here. You'll need boards for ${ACM.Text.that(j.title)}. I've got good stock at the sawmill, or mill your own logs at your rack.` };
         if (ms.step === "sweep") return { from: "seymour", text: "Seymour here. A dusty shop is a fire waiting to happen. Grab the broom before you run any more machines." };
-        if (!p.lumberAssigned) return { from: "seymour", text: `Hi, Seymour. Your boards are in the rack for the ${j.title.toLowerCase()}. Pick them out at the Layout Bench and get measuring!` };
+        if (!p.lumberAssigned) return { from: "seymour", text: `Hi, Seymour. Your boards are in the rack for ${ACM.Text.the(j.title)}. Pick them out at the Layout Bench and get measuring!` };
         const cn = (ACM.NPCS || []).find((n) => j.client && j.client.indexOf(n.clientKey) === 0);
-        return { from: cn ? cn.id : "mateo", text: `No rush on the ${j.title.toLowerCase()}, but I'm looking forward to it!` };
+        return { from: cn ? cn.id : "mateo", text: `No rush on ${ACM.Text.the(j.title)}, but I'm looking forward to it!` };
       }
       case "boat": return { from: "doucet", text: "Captain Doucet. They say you're good with cedar. Come and see me sometime: I've a favour to ask about a boat. The river's calling." };
       case "board": { const n = ms.npc && npc(ms.npc); return n ? { from: ms.npc, text: `Hi, it's ${nm(ms.npc)}. Got a minute to stop by? I could use your help with something.` } : null; }
@@ -122,11 +123,12 @@ ACM.Guide = (function () {
       if (!f || f.shelf == null || p.last["food_" + id] === s.dayCount) continue;
       const n = (batches || []).filter((b) => b.n > 0 && s.dayCount - b.d === f.shelf - 1).reduce((a, b) => a + b.n, 0);
       if (!n) continue;
-      const short = f.name.replace(/^Wild\s+/, "").toLowerCase(), one = n === 1;
+      const named = ACM.Text.owned(f.name);                         // "Mrs. Gable's Apple Pie" keeps its capitals
+      const short = named ? f.name : f.name.replace(/^Wild\s+/, "").toLowerCase(), one = n === 1;
       const me = one ? "me" : "us", im = one ? "I'm" : "we're", my = one ? "my" : "our";
       const lines = [
         `Hello? This is ${short}. Eat ${me} today! Tomorrow ${im} compost.`,
-        `Psst. It's the ${short} in your backpack${one ? "" : " (all " + n + " of us)"}. Today is ${my} last good day. Press F! 😋`,
+        `Psst. It's ${named ? short : "the " + short} in your backpack${one ? "" : " (all " + n + " of us)"}. Today is ${my} last good day. Press F! 😋`,
         `${short.charAt(0).toUpperCase() + short.slice(1)} here, just checking in. ${one ? "I'm" : "We're"} getting a bit soft... Eat ${me} today, please!`,
         `Knock knock. Who's there? ${short.charAt(0).toUpperCase() + short.slice(1)}. ${short.charAt(0).toUpperCase() + short.slice(1)} who? ${short.charAt(0).toUpperCase() + short.slice(1)} that spoil tomorrow! Eat ${me} today.`
       ];

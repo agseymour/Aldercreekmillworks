@@ -23,6 +23,7 @@ window.ACM = window.ACM || {};
  * state.daily = { seen, lastVisit, visits[], stack, clamps[], kiln{}, texted{}, tagged }
  */
 ACM.Daily = (function () {
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const G = () => ACM.Game, S = () => ACM.Game && ACM.Game.state;
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const DUST_PER_DAY = 12, DUST_IDLE_CAP = 90, DUST_TAG = 75, DUST_SHOW = 20;
@@ -120,8 +121,8 @@ ACM.Daily = (function () {
     // glue-ups
     d.clamps.forEach((c) => {
       const w = classDaysBetween(c.at, t), title = prodTitle(c.prod);
-      if (w > GRACE && !c.toldDent) { c.toldDent = true; news.push({ kind: "dented", text: `Your ${esc(title)} sat in the clamps too long. The clamp jaws left <strong>dents</strong> in the wood. Unclamp it at the Assembly Table and sand them out.` }); }
-      else if (w >= 1 && w <= GRACE) news.push({ kind: "clamped", text: `The glue on your ${esc(title)} has set. Take it out of the clamps at the Assembly Table ${w === GRACE ? "<strong>today</strong>, before the clamps dent it" : "for a clean, strong joint (+10% pay)"}.` });
+      if (w > GRACE && !c.toldDent) { c.toldDent = true; news.push({ kind: "dented", text: `${esc(cap(ACM.Text.your(title)))} sat in the clamps too long. The clamp jaws left <strong>dents</strong> in the wood. Unclamp it at the Assembly Table and sand them out.` }); }
+      else if (w >= 1 && w <= GRACE) news.push({ kind: "clamped", text: `The glue on ${esc(ACM.Text.your(title))} has set. Take it out of the clamps at the Assembly Table ${w === GRACE ? "<strong>today</strong>, before the clamps dent it" : "for a clean, strong joint (+10% pay)"}.` });
     });
     // thirsty saplings
     const dry = (s.trees || []).filter((tr) => thirsty(tr)).length;
@@ -371,8 +372,8 @@ ACM.Daily = (function () {
     g.logEvent("unclamp", { pid: prod.pid, state: stt });
     if (ACM.Audio) ACM.Audio.sfx(stt === "ready" ? "coin" : "good");
     g.updateHUD();
-    g.toast(stt === "ready" ? `Clean glue lines and tight joints. Your ${prodTitle(prod)} will earn +10%. It's in your backpack.`
-      : stt === "dented" ? `Sanded the clamp dents out of your ${prodTitle(prod)}. It's in your backpack, but no bonus this time. Use clamp pads (or unclamp sooner) next time!`
+    g.toast(stt === "ready" ? `Clean glue lines and tight joints. ${cap(ACM.Text.your(prodTitle(prod)))} will earn +10%. It's in your backpack.`
+      : stt === "dented" ? `Sanded the clamp dents out of ${ACM.Text.your(prodTitle(prod))}. It's in your backpack, but no bonus this time. Use clamp pads (or unclamp sooner) next time!`
       : `Out of the clamps early. The glue held, but no bonus. It's in your backpack.`, stt === "ready" ? "good" : "");
     if (ACM.Game.updateObjectiveNow) ACM.Game.updateObjectiveNow();
     if (reopen) reopen();

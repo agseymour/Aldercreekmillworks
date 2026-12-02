@@ -36,7 +36,7 @@ ACM.Story = (function () {
     if (!ch) return null;
     const S = game.state;
     const pend = (S.products || []).find((p) => p.pid === "heritage_" + ch.k);
-    if (pend) return `<strong>Hand over ${esc(ch.piece)}</strong> to ${ghostName(game, true)} at the old family house gate (south-east of the plaza).`;
+    if (pend) return `<strong>Hand over ${esc(ACM.Text.the(ch.piece))}</strong> to ${ghostName(game, true)} at the old family house gate (south-east of the plaza).`;
     if (S.accepted.includes("heritage_" + ch.k)) return `${ghostKnown(game) ? "Nell's" : "The ghost's"} request: build <strong>${esc(ch.piece)}</strong> (Layout Bench → Assembly Table).`;
     if (ready(game, ch)) return `<strong>${ghostName(game)} is waiting</strong> at the old family house (south-east of the plaza, along the road past your homestead). Visit the gate.`;
     return null;

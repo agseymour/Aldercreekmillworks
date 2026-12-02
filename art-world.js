@@ -1345,6 +1345,13 @@ ACM.ArtWorld = (function () {
         if (!fx && i === 1) B.line(dx + 2, yy + 8, dx + 2, yy + 11, "#1b120a", 0);
       });
       if (!fx) B.box(2, 22, 8, 5, "#c0392b");
+      else {
+        B.box(8, 20, 16, 7, "#d9b47a", { grain: "h", top: 1 });                 // the pine tool tote
+        B.box(8, 13, 2, 14, "#c9a46a"); B.box(22, 13, 2, 14, "#c9a46a");         // its end uprights
+        B.rect(9, 13, 14, 2, B.P("#e6c590"), 2);                                   // the dowel handle
+        B.line(12, 18, 12, 21, "#6b4423", 0); B.rect(11, 17, 3, 2, B.P("#8d97a0"), 1);   // a hammer
+        B.line(18, 16, 18, 21, "#e2b04a", 0);                                       // a folding rule
+      }
     } else {
       return false;   // unknown kind
     }
@@ -1795,6 +1802,35 @@ ACM.ArtWorld = (function () {
     return h + ":" + (mm === 0 ? "00" : mm);
   }
 
+  function drawWeatherIcon(ctx, cx, cy, weather, night) {
+    const R = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(Math.round(cx + x), Math.round(cy + y), w, h); };
+    const sun = (dx, dy, r) => {
+      ctx.fillStyle = "#ffd54a"; ctx.beginPath(); ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; R("#ffd54a", dx + Math.cos(a) * (r + 3) - 1, dy + Math.sin(a) * (r + 3) - 1, 2, 2); }
+    };
+    const moon = (dx, dy, r) => {
+      ctx.fillStyle = "#dfe6ff"; ctx.beginPath(); ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(24,15,9,1)"; ctx.beginPath(); ctx.arc(cx + dx + 4, cy + dy - 2, r - 1, 0, Math.PI * 2); ctx.fill();
+    };
+    const cloud = (dx, dy, col, shade) => {
+      R(col, dx - 9, dy - 2, 18, 6); R(col, dx - 6, dy - 5, 7, 4); R(col, dx, dy - 7, 7, 6); R(col, dx - 10, dy, 20, 4);
+      R(shade, dx - 10, dy + 3, 20, 1);
+    };
+    if (weather === "Rain") {
+      cloud(0, -3, "#9aa6b4", "#6e7886");
+      for (let i = 0; i < 4; i++) R("#7cc4e8", -7 + i * 5, 4 + (i % 2) * 2, 1, 3);
+    } else if (weather === "Snow") {
+      cloud(0, -3, "#e6ecf2", "#aab6c2");
+      for (let i = 0; i < 4; i++) { const x = -7 + i * 5, y = 5 + (i % 2) * 2; R("#ffffff", x, y, 1, 1); R("#ffffff", x - 1, y + 1, 3, 1); R("#ffffff", x, y + 2, 1, 1); }
+    } else if (weather === "Breezy") {
+      if (night) moon(-3, -3, 6); else sun(-3, -3, 5);
+      cloud(3, 2, "#e6ecf2", "#aab6c2");
+      R("#cfd8e2", -12, 7, 7, 1); R("#cfd8e2", -10, 9, 9, 1);
+    } else if (night) {
+      moon(0, 0, 8); R("#fff3d0", -10, -8, 1, 1); R("#fff3d0", 8, 6, 1, 1);
+    } else sun(0, 0, 6);
+  }
+
   function drawClockAndEnergy(ctx, state, VIEW_W, VIEW_H) {
     // clock panel (top-left)
     const px = 10, py = 10, pw = 150, ph = 52;
@@ -1812,14 +1848,9 @@ ACM.ArtWorld = (function () {
     ctx.fillStyle = "#fff3d0";
     const ap = ((state.timeMin || 360) / 60) % 24 >= 12 ? "PM" : "AM";
     ctx.fillText(fmtTime(state.timeMin) + " " + ap, px + 10, py + 37);
-    // sun / moon dot
+    // the weather icon: what the sky is actually doing (sun or moon, sun behind a cloud, rain, snow)
     const hr = ((state.timeMin || 360) / 60) % 24;
-    const night = hr >= 20.5 || hr < 5.5;
-    ctx.fillStyle = night ? "#cfd8ff" : "#ffd54a";
-    ctx.beginPath();
-    ctx.arc(px + pw - 18, py + 36, 8, 0, Math.PI * 2);
-    ctx.fill();
-    if (night) { ctx.fillStyle = "rgba(24,15,9,1)"; ctx.beginPath(); ctx.arc(px + pw - 14, py + 34, 7, 0, Math.PI * 2); ctx.fill(); }
+    drawWeatherIcon(ctx, px + pw - 20, py + 35, state.weather || "Sunny", hr >= 20.5 || hr < 5.5);
 
     // energy bar (bottom-right)
     const bw = 22, bh = 104, bx = VIEW_W - bw - 14, by = VIEW_H - bh - 26;

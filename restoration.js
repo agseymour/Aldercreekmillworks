@@ -27,7 +27,15 @@ ACM.Restoration = (function () {
     ov.style.cssText = "position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity 0.8s;";
     const cv = document.createElement("canvas"); cv.width = PW; cv.height = PH;
     cv.style.cssText = "width:min(100vw,177.78vh);height:auto;max-height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;";
-    ov.appendChild(cv);
+    // the picture is drawn small and scaled up (pixel art); the words are real text on top, so they stay sharp
+    const stage = document.createElement("div");
+    stage.style.cssText = "position:relative;width:min(100vw,177.78vh);max-height:100vh;";
+    cv.style.width = "100%"; cv.style.display = "block";
+    stage.appendChild(cv);
+    const textBar = (css) => { const d = document.createElement("div"); d.style.cssText = "position:absolute;left:0;right:0;text-align:center;opacity:0;pointer-events:none;color:#fff6dc;font-family:Georgia,'Times New Roman',serif;text-shadow:0 2px 6px rgba(0,0,0,0.85),0 0 2px #000;padding:0.5em 1em;" + css; stage.appendChild(d); return d; };
+    const capEl = textBar("top:3%;font-size:clamp(16px,2.6vw,32px);font-weight:bold;letter-spacing:0.01em;background:linear-gradient(rgba(12,8,26,0.72),rgba(12,8,26,0.45));");
+    const nameEl = textBar("bottom:4%;font-size:clamp(14px,2.1vw,26px);font-style:italic;color:#ffeeb0;background:rgba(12,8,26,0.5);");
+    ov.appendChild(stage);
     const hint = document.createElement("div");
     hint.textContent = "Click or press Esc to skip";
     hint.style.cssText = "position:absolute;right:14px;bottom:10px;color:rgba(255,255,255,0.45);font:12px 'Trebuchet MS',sans-serif;transition:opacity 1s;";
@@ -76,12 +84,10 @@ ACM.Restoration = (function () {
     }
     function caption(t) {
       const cap = CAPTIONS.find(([a, z]) => t >= a && t < z);
-      if (!cap) return;
+      if (!cap) { capEl.style.opacity = "0"; return; }
       const [a, z, text] = cap, al = Math.min(1, (t - a) / 0.5, (z - t) / 0.5);
-      c.globalAlpha = al;
-      c.fillStyle = "rgba(10,6,20,0.6)"; c.fillRect(0, 8, PW, 22);
-      c.fillStyle = "#fbecc8"; c.font = "bold 11px Georgia, serif"; c.textAlign = "center"; c.fillText(text, PW / 2, 23);
-      c.textAlign = "left"; c.globalAlpha = 1;
+      if (capEl.textContent !== text) capEl.textContent = text;
+      capEl.style.opacity = String(Math.max(0, al));
     }
 
     function frame(now) {
@@ -110,12 +116,10 @@ ACM.Restoration = (function () {
       // the name of the newest light, along the bottom
       const li = Math.floor((t - 3.6) / 0.7);
       if (t > 3.6 && t < 7.4 && li >= 0 && li < names.length) {
-        const lt = t - 3.6 - li * 0.7;
-        c.globalAlpha = Math.min(1, lt / 0.2, (0.7 - lt) / 0.2 + (li === names.length - 1 ? 2 : 0));
-        c.fillStyle = "rgba(10,6,20,0.55)"; c.fillRect(0, PH - 24, PW, 18);
-        c.fillStyle = "#fff3c8"; c.font = "italic 10px Georgia, serif"; c.textAlign = "center"; c.fillText("✦ " + names[li] + " ✦", PW / 2, PH - 11); c.textAlign = "left";
-        c.globalAlpha = 1;
-      }
+        const lt = t - 3.6 - li * 0.7, label = "✦ " + names[li] + " ✦";
+        if (nameEl.textContent !== label) nameEl.textContent = label;
+        nameEl.style.opacity = String(Math.max(0, Math.min(1, lt / 0.2, (0.7 - lt) / 0.2 + (li === names.length - 1 ? 2 : 0))));
+      } else nameEl.style.opacity = "0";
       // the gathering: sparkles swirl up the chimney and over the whole house
       if (t > 7.4 && t < 9.8) { spark(chimX, chimY, 3, 10, GOLD); spark(hx + Math.random() * hw, hy + hh * (0.3 + Math.random() * 0.6), 2, 4, GOLD); }
       if (t > 9.8 && t < 12) spark(hx + Math.random() * hw, hy + Math.random() * hh, 3, 4, GOLD);
