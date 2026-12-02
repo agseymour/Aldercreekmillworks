@@ -11,13 +11,13 @@ window.SignSet = (function () {
 
   const list = [
     { id: "door-open", name: "Door: Shop Open", spec: { template: "door", kicker: "BLOMIDON MILLWORKS", heading: "SHOP", title: "OPEN", paint: "green",
-      note: "Come on in! Safety glasses on before you touch a tool.", shelf } },
+      note: "Come on in! PPE on, pencils out.", shelf } },
     { id: "door-closed", name: "Door: Shop Closed", spec: { template: "door", kicker: "BLOMIDON MILLWORKS", heading: "SHOP", title: "CLOSED", paint: "red",
       note: "The shop is closed right now. Check back when the sign flips!", shelf: shelf.slice(0, 5), squirrel: true } },
 
     { id: "expect-tools-back", name: "Expectation: Put tools back", spec: { template: "poster", kicker: EXP, footer: FOOT, seed: 1,
       title: "Put tools back when you're finished",
-      note: "Every tool has a home. If it isn't back on the wall, the next person can't find it.",
+      note: "Every tool has a home. If it isn't back where it belongs, the next person can't find it.",
       picture: { type: "shadowBoard", tools: ["hammer", "screwdriver", "tape_measure", "framing_square", "crosscut_saw"], missing: 0 } } },
     { id: "expect-respect", name: "Expectation: Respect", spec: { template: "poster", kicker: EXP, footer: FOOT, seed: 2,
       title: "Respect the tools, the space, yourself and your peers",
@@ -33,7 +33,7 @@ window.SignSet = (function () {
       picture: { type: "askHelp", bubble: "CAN YOU", bubble2: "SHOW ME?" } } },
     { id: "expect-squints", name: "Expectation: Safety squints", spec: { template: "poster", kicker: EXP, footer: FOOT, seed: 5,
       title: "Safety squints are not PPE",
-      note: "Squinting won't stop a wood chip. Glasses on before the machine turns on, and keep them on until you leave the shop.",
+      note: "Squinting won't stop a wood chip. Glasses on at tools and as much as possible.",
       picture: { type: "noYes", no: "squint", noLabel: "NOPE", yes: "safety_glasses", yesLabel: "PPE" } } },
 
     { id: "sawdust-meter", name: "Sawdust meter", spec: { template: "meter", title: "SAWDUST METER", footer: FOOT,
