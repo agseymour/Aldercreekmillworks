@@ -93,15 +93,15 @@ ACM.Chatter = (function () {
     const dl = last("deliver");
     if (dl) {
       const pj = ctx.projectById(dl.pid);
-      if (pj) {
-        const t = esc(pj.title), q = dl.quality;
+      if (pj && !pj.heritage) {
+        const X = ACM.Text, q = dl.quality, T = (d) => esc(X[d](pj.title));
         if (isMine(pj)) add("dlv_mine_" + dl.pid + dl.d, "deliver", 5, pick([
-          `I still can't stop admiring the ${t} you made me.${q === "Excellent" ? " Not a single flaw. I've checked!" : ""}`,
-          `Everyone who visits asks about my new ${t}. I tell them exactly who built it.`
+          `I still can't stop admiring ${T("the")} you made me.${q === "Excellent" ? " Not a single flaw. I've checked!" : ""}`,
+          `Everyone who visits asks about ${X.owned(pj.title) ? T("bare") : "my new " + T("bare")}. I tell them exactly who built it.`
         ], "dm"));
         else add("dlv_" + dl.pid + dl.d, "deliver", 3, pick([
-          `Word around the village is you delivered a ${t} to ${clientName(pj)}.${q === "Excellent" ? " They say it's flawless." : q === "Rough" ? " Every maker has a rough one now and then. The next will be better." : ""}`,
-          `${clientName(pj)} has been showing off that ${t} of yours.${q === "Excellent" ? " Fine work." : " You're building quite a name."}`
+          `Word around the village is you delivered ${T("a")} to ${clientName(pj)}.${q === "Excellent" ? " They say it's flawless." : q === "Rough" ? " Every maker has a rough one now and then. The next will be better." : ""}`,
+          `${clientName(pj)} has been showing off ${T("that")} of yours.${q === "Excellent" ? " Fine work." : " You're building quite a name."}`
         ], "d"));
       }
     }
@@ -213,21 +213,21 @@ ACM.Chatter = (function () {
 
     /* ---------------- upcoming goals ---------------- */
     const mi = ctx.mission && ctx.mission();
-    if (mi && mi.key === "job" && mi.job) {
-      const t = esc(mi.job.title);
+    if (mi && mi.key === "job" && mi.job && !mi.job.heritage) {
+      const X = ACM.Text, T = (d) => esc(X[d](mi.job.title));
       if (mi.missingTool) {
         const tn = ((ACM.TOOLS || []).find((x) => x.id === mi.missingTool) || {}).name || "tool";
         add("need_tool_" + mi.missingTool, "tools", 3, npc.id === "seymour"
-          ? `For that ${t} you'll need a ${esc(tn)}. I've got one on the shelf with your name on it.`
-          : `Seymour's the one to see about a ${esc(tn)} for that ${t}.`);
+          ? `For ${T("that")} you'll need ${esc(X.a(tn))}. I've got one on the shelf with your name on it.`
+          : `Seymour's the one to see about ${esc(X.a(tn))} for ${T("that")}.`);
       } else add("job_" + mi.job.id, "build", 2, isMine(mi.job)
-        ? `How's my ${t} coming along? No rush. I'd rather have it right than fast.`
-        : pick([`How's the ${t} for ${clientName(mi.job)} coming? ${stripTags(mi.html).replace(/^.*Next:\s*/, "Next up, ").replace(/\.$/, ".")}`, `Still working on that ${t}? Measure twice, cut once.`], "j"));
-    } else if (mi && mi.key === "hand" && mi.job) {
-      const t = esc(mi.job.title);
+        ? `How ${X.isAre(mi.job.title) === "are" ? "are" : "is"} ${T("my")} coming along? No rush. I'd rather have it right than fast.`
+        : pick([`How ${X.isAre(mi.job.title)} ${T("the")} for ${clientName(mi.job)} coming? ${stripTags(mi.html).replace(/^.*Next:\s*/, "Next up, ").replace(/\.$/, ".")}`, `Still working on ${T("that")}? Measure twice, cut once.`], "j"));
+    } else if (mi && mi.key === "hand" && mi.job && !mi.job.heritage) {
+      const X = ACM.Text, T = (d) => esc(X[d](mi.job.title));
       add("hand_" + mi.job.id, "deliver", 4, isMine(mi.job)
-        ? `Is that my ${t} I see? I've been looking forward to it!`
-        : `I heard your ${t} is finished. Don't keep ${clientName(mi.job)} waiting!`);
+        ? `Is that ${T("my")} I see? I've been looking forward to it!`
+        : `I heard ${T("your")} ${X.isAre(mi.job.title)} finished. Don't keep ${clientName(mi.job)} waiting!`);
     } else if (mi && mi.key === "boat") add("goal_boat", "boat", npc.id === "doucet" ? 6 : 2, npc.id === "doucet"
       ? `Now that your rating's up, I've been meaning to ask you something. Chat with me a while.`
       : `Captain Doucet's been hoping someone would build him a row boat. You should go and talk to him.`);
@@ -238,7 +238,7 @@ ACM.Chatter = (function () {
       const need = ctx.permitsNeeded(tid);
       if (need && need.length) {
         const tn = ((ACM.TOOLS || []).find((x) => x.id === tid) || {}).name || "machine";
-        add("permit_" + tid, "safety", 3, `You've got a ${esc(tn)} but no ${esc(need[need.length - 1])} permit yet. Take the safety test before you switch it on.`);
+        add("permit_" + tid, "safety", 3, `You've got ${esc(ACM.Text.a(tn))} but no ${esc(need[need.length - 1])} permit yet. Take the safety test before you switch it on.`);
         break;
       }
     }

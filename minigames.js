@@ -193,7 +193,7 @@ ACM.Minigames = (function () {
     }
 
     if (ACM.Stories && ACM.Stories.needsPermit(job) && !ACM.Stories.hasPermit(job.id)) {
-      game.openModal("Permit needed", `${jobBar(game, "layout")}<p>The <strong>${job.title}</strong> goes on public land, so it needs a <strong>${job.permit.kind}</strong> before you start cutting.</p>
+      game.openModal("Permit needed", `${jobBar(game, "layout")}<p><strong>${ACM.Text.the(job.title).replace(/^t/, "T")}</strong> goes on public land, so it needs a <strong>${job.permit.kind}</strong> before you start cutting.</p>
         <p class="item-meta">Get it stamped at Captain Doucet's desk in the <strong>Town Hall</strong> (7:30 AM to 5 PM). He'll explain the rule and ask you one question about it.</p>
         <div class="dialog-actions"><button class="btn-brass" data-act="close" data-space>OK</button></div>`);
       return;
@@ -246,7 +246,7 @@ ACM.Minigames = (function () {
           const lid = b.dataset.lid, fit = b.dataset.fit;
           if (fit !== "poor") { assign(lid, fit); return; }
           const f = ACM.woodFit(job, lid), l = ACM.LUMBER.find((x) => x.id === lid);
-          game.openModal("Are you sure about this wood?", `<p><strong>${l.name}</strong> is a poor choice for the ${job.title}.</p><p class="item-meta" style="margin:6px 0;">${f.reason}</p>
+          game.openModal("Are you sure about this wood?", `<p><strong>${l.name}</strong> is a poor choice for ${ACM.Text.the(job.title)}.</p><p class="item-meta" style="margin:6px 0;">${f.reason}</p>
             <p class="item-meta">You can still build it, but ${(job.client || "the client").replace(/\s*\(.*\)\s*/, "")} will notice: the pay and the rating will be lower.</p>
             <div class="dialog-actions"><button class="btn-brass" id="wood-back" data-space>Pick another wood</button><button class="btn-wood btn-sm" id="wood-anyway">Use it anyway</button></div>`);
           document.getElementById("wood-back").onclick = () => openLayoutBench(game);
@@ -479,7 +479,7 @@ ACM.Minigames = (function () {
       const lb = document.getElementById("mach-learn");
       if (lb) lb.onclick = () => ACM.ShopFX.inspect(tid, game, () => runMachine(game, tid));
     };
-    if (!job || !job.workflow.includes(tid)) return info(job ? `The <strong>${job.title}</strong> doesn't need the ${name}.` : "No commission on the bench right now. The machine is ready when you are.");
+    if (!job || !job.workflow.includes(tid)) return info(job ? `<strong>${ACM.Text.the(job.title).replace(/^t/, "T")}</strong> doesn't need ${ACM.Text.the(name)}.` : "No commission on the bench right now. The machine is ready when you are.");
     if (ACM.Stories && ACM.Stories.needsPermit(job) && !ACM.Stories.hasPermit(job.id)) return info(`The <strong>${job.title}</strong> needs its permit from the Town Hall before you start cutting.`);
     if (!prog.lumberAssigned || prog.cutIndex < job.cuts.length) return info("Choose your lumber and mark out every cut at the <strong>Layout Bench</strong> first, then bring the boards over.");
     if (prog.completedTools.includes(tid)) {
