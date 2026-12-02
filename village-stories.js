@@ -553,6 +553,25 @@ ACM.Stories = (function () {
     openTrailLog(`MacLeod: "Good work. The forest thanks you, and so do I." +$${r.t.pay}`);
   }
 
+  // ------------------------------------------------------------------ the Cape Split Trail Fund (a preview)
+  /* The trail beyond the trailhead is washed out. One day the player will sponsor its restoration stage by stage
+     (stairs, bridges, the lookout) and open a new area in the north-east. For now the board shows the plan. */
+  const TRAIL_STAGES = [
+    { name: "Clear the washouts and rebuild the trail stairs", cost: 1500 },
+    { name: "Two new footbridges over the gullies", cost: 2500 },
+    { name: "A lookout platform over the Minas Basin", cost: 4000 }
+  ];
+  function openTrailFund() {
+    const s = ensure(), kiosk = (s.completedProjectIds || []).includes("anchor_1_kiosk"), sign = (s.completedProjectIds || []).includes("side_1_campsign");
+    const total = TRAIL_STAGES.reduce((a, t) => a + t.cost, 0);
+    G().openModal("Cape Split Trail Fund", `<div class="tut-box"><strong>Captain Doucet:</strong> "The trailhead's ours now. The trail beyond it is another matter: the stairs washed out years ago and the bridges are rotten. MacLeod's drawn up a plan. All it needs is a sponsor."</div>
+      <div class="pm-bar" style="width:100%;margin:10px 0 4px;"><b style="width:0%"></b></div>
+      <p class="item-meta" style="margin:0 0 8px;">Raised so far: <strong>$0</strong> of <strong>$${total.toLocaleString()}</strong></p>
+      <table class="shop-table"><tbody>${TRAIL_STAGES.map((t, i) => `<tr><td>${i + 1}. ${esc(t.name)}</td><td class="item-meta">$${t.cost.toLocaleString()}</td></tr>`).join("")}</tbody></table>
+      <p class="item-meta" style="margin-top:8px;">${kiosk ? "Your trailhead map kiosk will be the first thing hikers see. " : ""}${sign ? "Your campground sign points the way. " : ""}The old trail heads into the north-east woods past the Parks Office, where a sign says it's closed.</p>
+      <p class="tag" style="background:#fde68a;margin-top:6px;">🚧 Coming soon: sponsor the trail's restoration with the money you've earned, and open up the north-east corner of the map.</p>`);
+  }
+
   // ------------------------------------------------------------------ buttons
   function wire() {
     const body = document.getElementById("modal-body");
@@ -574,5 +593,5 @@ ACM.Stories = (function () {
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
 
-  return { ARCS, VILLAGE, card, hasCard, journalHtml, counts, needsPermit, hasPermit, openPermitDesk, openTrailLog, rangerTask, ensure, flag, _t: { open, finish, choose, relay, sign, meeting, progress, ready } };
+  return { openTrailFund, ARCS, VILLAGE, card, hasCard, journalHtml, counts, needsPermit, hasPermit, openPermitDesk, openTrailLog, rangerTask, ensure, flag, _t: { open, finish, choose, relay, sign, meeting, progress, ready } };
 })();

@@ -103,7 +103,8 @@ ACM.NPCS = [
       "Folks say somebody buried money deep in the south woods years back. I've walked every trail down there and never seen a thing. The trees grow too thick to get in.",
       "The forest keeps itself in balance. We just give it a nudge now and then.",
       "Take what you need from the trees, plant what you take, and leave the best ones standing. That's the trail code.",
-      "Cape Split's on the far side of the ridge. When you're certified, I'll show you the view."
+      "Cape Split's on the far side of the ridge. When you're certified, I'll show you the view.",
+      "Past my office the old Split trail heads off into the woods. The stairs washed out years ago and I had to close it. Someday, with a sponsor, I'd open it again."
     ],
     friend: ["I noticed you plant after you fell. Most folks don't. That earns my respect."],
     close: ["Your grandparents helped me build the first trailhead sign. Your grandfather's lettering was dreadful. Heartfelt, though."],
@@ -169,7 +170,8 @@ ACM.NPCS = [
       "I knew your grandmother for fifty years. She made the best rhubarb jam in Pictou County and wouldn't share the recipe."
     ],
     friend: ["The birds moved in the very next day. I named them Pine and Cedar. Fitting, I thought."],
-    close: ["She wrote the jam recipe on the inside of a kitchen cabinet door. Pencil. I always meant to copy it down."],
+    close: ["She wrote the jam recipe on the inside of a kitchen cabinet door. Pencil. I always meant to copy it down.",
+      "Harold and I walked to the very end of Cape Split every anniversary. The trail's been closed for years now. I'd give a lot to see that view once more."],
     deep: ["Between you and me, I leave a pie on the old porch each autumn. Nobody's ever there. The pie always is."]
   }
 ];

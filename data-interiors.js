@@ -84,6 +84,14 @@ ACM.INTERIORS = {
     ],
     // Captain Doucet chairs the Village Council: he works at the permit desk by the west window
     npc: { id: "doucet", x: 3, y: 3, stand: { x: 3, y: 5 } },
+    // after the Village Meeting a Trail Fund board goes up beside the trophy case (the Cape Split restoration, coming later)
+    variant(state) {
+      const base = ACM.INTERIORS.council;
+      if (!(state && state.flags && state.flags.capeSplitTrust)) return base;
+      return Object.assign({}, base, { bgKey: "council-fund",
+        objs: base.objs.concat([{ t: "chalkboard", x: 11, y: 0, w: 3, h: 2, wall: true }]),
+        stations: base.stations.concat([{ id: "trail_fund", label: "Trail Fund", prompt: "The Cape Split Trail Fund: help restore the old trail", sx: 11, sy: 3, hit: { x: 11, y: 0, w: 3, h: 2 } }]) });
+    },
     stations: [
       { id: "permit_desk", label: "Permit desk", prompt: "The permit desk: building permits for work on public land, and the village notices", sx: 2, sy: 5, hit: { x: 2, y: 4, w: 1, h: 1 } },
       { id: "town_board", label: "Commission board", prompt: "The Commission Board: take on jobs from the village", sx: 8, sy: 3, hit: { x: 6, y: 1, w: 4, h: 2 } },

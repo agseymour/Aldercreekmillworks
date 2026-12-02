@@ -2842,6 +2842,7 @@ ACM.Game = (function () {
     else if (id === "legacy_book" && ACM.Story && ACM.Story.openBook) ACM.Story.openBook(ACM.Game);
     else if (id === "permit_desk" && ACM.Stories) ACM.Stories.openPermitDesk();
     else if (id === "trail_log" && ACM.Stories) ACM.Stories.openTrailLog();
+    else if (id === "trail_fund" && ACM.Stories) ACM.Stories.openTrailFund();
     else if (id === "dock") ACM.Dock.open(ACM.Game);
     else if (id === "woodlot") openWoodlotModal();
     else if (id === "homestead") openHomesteadModal();
