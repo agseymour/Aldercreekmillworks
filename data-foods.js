@@ -16,7 +16,8 @@ ACM.FOODS = {
   maple_fudge:{ name: "Maple Fudge",        energy: 18, shelf: null, price: 6,  icon: "🍫" },
   herring:    { name: "Smoked Herring",     energy: 30, shelf: null, price: 8,  icon: "🐟" },
   bean_jar:   { name: "Jar of Baked Beans", energy: 40, shelf: null, price: 10, icon: "🫘" },
-  chowder_can:{ name: "Canned Seafood Chowder", energy: 55, shelf: null, price: 13, icon: "🥫" }
+  chowder_can:{ name: "Canned Seafood Chowder", energy: 55, shelf: null, price: 13, icon: "🥫" },
+  apple_pie:  { name: "Mrs. Gable's Apple Pie", energy: 45, shelf: 4, icon: "🥧" }
 };
 ACM.PROVISIONS = ["hardtack", "oatcakes", "maple_fudge", "herring", "bean_jar", "chowder_can"];
 

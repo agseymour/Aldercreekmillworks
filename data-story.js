@@ -60,6 +60,7 @@ ACM.STORY_ENDING = [
     p.cuts.forEach((c, i) => { if (ch.parts[i]) c.part = ch.parts[i]; });
     p.basePay = Math.round(src.basePay * 1.0);
     delete p.choice;
+    delete p.permit;
     ACM.PROJECTS.push(p);
   });
 })();

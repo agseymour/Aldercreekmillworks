@@ -71,7 +71,7 @@ ACM.INTERIORS = {
     stations: [{ id: "safety_board", label: "Safety Permit Board", prompt: "The Safety Board: take shop safety tests and earn your machine permits", sx: 6, sy: 3, hit: { x: 5, y: 0, w: 6, h: 2 } }]
   },
   council: {
-    name: "Blomidon Town Hall", w: 18, h: 10, exit: 9, floor: "tile", wall: "#c8c1ae", wallTrim: "#4a5568", open: [450, 1020], owner: null,
+    name: "Blomidon Town Hall", w: 18, h: 10, exit: 9, floor: "tile", wall: "#c8c1ae", wallTrim: "#4a5568", open: [450, 1020], owner: "doucet",
     windows: [3, 14],
     objs: [
       { t: "rug", x: 5, y: 4, w: 8, h: 4, c: "#6b2f3a" },
@@ -79,10 +79,13 @@ ACM.INTERIORS = {
       { t: "board", x: 6, y: 1, w: 4, h: 2, wall: true },
       { t: "trophy", x: 12, y: 2, w: 3, h: 1, solid: true, fix: "anchor_5_centennial" },
       { t: "long_table", x: 6, y: 5, w: 6, h: 2, solid: true, fix: "anchor_4_lighthouse" },
+      { t: "desk", x: 2, y: 4, w: 2, h: 1, solid: true },
       { t: "plant", x: 1, y: 7, w: 1, h: 1, solid: true }, { t: "plant", x: 16, y: 7, w: 1, h: 1, solid: true }
     ],
-    npc: null,
+    // Captain Doucet chairs the Village Council: he works at the permit desk by the west window
+    npc: { id: "doucet", x: 3, y: 3, stand: { x: 3, y: 5 } },
     stations: [
+      { id: "permit_desk", label: "Permit desk", prompt: "The permit desk: building permits for work on public land, and the village notices", sx: 2, sy: 5, hit: { x: 2, y: 4, w: 1, h: 1 } },
       { id: "town_board", label: "Commission board", prompt: "The Commission Board: take on jobs from the village", sx: 8, sy: 3, hit: { x: 6, y: 1, w: 4, h: 2 } },
       { id: "leaderboard", label: "Class leaderboard", prompt: "The trophy case: see how the class workshops compare", sx: 13, sy: 3, hit: { x: 12, y: 2, w: 3, h: 1 } }
     ]
@@ -99,7 +102,8 @@ ACM.INTERIORS = {
       { t: "lamp", x: 7, y: 3, w: 1, h: 1, solid: true }
     ],
     npc: { id: "macleod", x: 7, y: 5, stand: { x: 7, y: 6 } },
-    stations: [{ id: "ranger_map", label: "Forest map", prompt: "The ranger's map: check the health of Blomidon's forest", sx: 4, sy: 4, hit: { x: 3, y: 3, w: 3, h: 1 } }]
+    stations: [{ id: "ranger_map", label: "Forest map", prompt: "The ranger's map: check the health of Blomidon's forest", sx: 4, sy: 4, hit: { x: 3, y: 3, w: 3, h: 1 } },
+      { id: "trail_log", label: "Ranger's task board", prompt: "The ranger's task board: this week's forest job and the Cape Split trail news", sx: 9, sy: 4, hit: { x: 9, y: 2, w: 2, h: 1 } }]
   },
   shed: {
     name: "Forestry Shed", w: 10, h: 8, exit: 5, floor: "dirt", wall: "#6b5030", wallTrim: "#d9b36a", open: [0, 1440], owner: null,

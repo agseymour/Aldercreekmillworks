@@ -118,6 +118,10 @@ ACM.PROJECTS = [
       { part: "Header Beam", target: 24.375, display: "24 3/8\"" },
       { part: "Side Post", target: 18.875, display: "18 7/8\"" }
     ],
+    permit: { kind: "Park structure permit", fee: 5,
+      rule: "Anything built on provincial park land needs a permit. Sign posts must be set below the frost line, about 4 feet deep in Nova Scotia, or the frozen ground will lift them out over the winter.",
+      q: "Why are sign posts set below the frost line?", options: ["Frost heave would lift shallow posts out of the ground", "Deeper holes are cheaper to dig", "So the sign stands taller"], a: 0,
+      why: "Wet ground expands when it freezes and pushes shallow posts upward a little every winter. Below the frost line the ground doesn't freeze." },
     workflow: ["tape_measure", "framing_square", "crosscut_saw", "cordless_drill", "screwdriver"],
     requiresPilotHole: true,
     basePay: 135,
@@ -260,6 +264,41 @@ ACM.PROJECTS = [
     starGain: 0.4
   },
 
+  {
+    id: "side_2_owlbox",
+    title: "Owl & Bat Box Program",
+    client: "Ranger MacLeod (Parks)",
+    tier: 2,
+    desc: "Nest boxes for barred owls and little brown bats along the Split trail: panels broken down with the circular saw, entrance holes cut with the jigsaw, and everything brad-nailed tight.",
+    lumberReq: { allowedIds: ["cedar_s4s", "pine_s4s", "spf_s4s"], preferredId: "cedar_s4s", units: 3 },
+    precisionDenom: 8,
+    cuts: [
+      { part: "Box Side", target: 15.5, display: "15 1/2\"" },
+      { part: "Entrance Panel", target: 9.75, display: "9 3/4\"" }
+    ],
+    workflow: ["tape_measure", "framing_square", "circular_saw", "jigsaw", "brad_nailer"],
+    requiresPilotHole: false,
+    basePay: 190,
+    starGain: 0.35
+  },
+  {
+    id: "side_2_ballot",
+    title: "Council Ballot Box & Gavel Block",
+    client: "Captain Doucet (Village Council)",
+    tier: 2,
+    desc: "A locking oak ballot box for village votes, with a scroll-sawn Blomidon crest on the lid, and a new block for the chair's gavel. Mitred, sanded and pinned.",
+    lumberReq: { allowedIds: ["red_oak_s4s", "poplar_s4s", "pine_s4s"], preferredId: "red_oak_s4s", units: 2 },
+    precisionDenom: 16,
+    cuts: [
+      { part: "Box Side", target: 10.25, display: "10 1/4\"" },
+      { part: "Lid Panel", target: 11.875, display: "11 7/8\"" }
+    ],
+    workflow: ["tape_measure", "mitre_saw", "scroll_saw", "belt_sander", "brad_nailer"],
+    requiresPilotHole: false,
+    basePay: 175,
+    starGain: 0.35
+  },
+
   // --- TIER 3 COMMISSIONS ---
   {
     id: "side_3_butcher",
@@ -307,6 +346,10 @@ ACM.PROJECTS = [
       { part: "Seat Plank", target: 42.625, display: "42 5/8\"" },
       { part: "Mortised Stretcher", target: 16.9375, display: "16 15/16\"" }
     ],
+    permit: { kind: "Public works permit", fee: 10,
+      rule: "Public seating must be safe for everyone: sturdy, no sharp edges or splinters, and a seat height of about 17 to 18 inches, so most people can sit down and stand up easily.",
+      q: "What is a comfortable seat height for a public bench?", options: ["About 17 to 18 inches", "About 24 inches", "About 10 inches"], a: 0,
+      why: "17 to 18 inches puts most adults' knees at a right angle with their feet flat on the ground. It's the height of most chairs." },
     workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "mitre_saw", "scroll_saw", "hand_router", "cordless_drill"],
     requiresPilotHole: true,
     basePay: 440,
@@ -341,6 +384,10 @@ ACM.PROJECTS = [
       { part: "Side Plank", target: 71.4375, display: "71 7/16\"" },
       { part: "Transom Board", target: 34.8125, display: "34 13/16\"" }
     ],
+    permit: { kind: "Small vessel registration", fee: 10,
+      rule: "Every small boat needs a capacity plate showing how many people and how much weight it can safely carry, and there must be a lifejacket or PFD on board for every person.",
+      q: "What must be on board for every person in the boat?", options: ["A lifejacket or PFD", "A paddle each", "A flag"], a: 0,
+      why: "Most people who drown in boating accidents weren't wearing a lifejacket. One for every person on board is the law." },
     workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "mitre_saw", "drill_press", "cordless_drill"],
     requiresPilotHole: true,
     basePay: 520,
@@ -365,6 +412,48 @@ ACM.PROJECTS = [
   },
 
   // --- TIER 4 COMMISSIONS ---
+  {
+    id: "side_3_boardwalk",
+    title: "Blomidon Marsh Boardwalk",
+    client: "Ranger MacLeod (Parks)",
+    tier: 3,
+    desc: "Replace a rotten section of the marsh boardwalk: cut the old stringers out with the reciprocating saw, cut new deck boards, and screw everything down with pilot holes so nothing splits.",
+    lumberReq: { allowedIds: ["cedar_s4s", "white_oak_rough", "spf_s4s"], preferredId: "cedar_s4s", units: 5 },
+    precisionDenom: 16,
+    cuts: [
+      { part: "Deck Board", target: 47.875, display: "47 7/8\"" },
+      { part: "Stringer", target: 71.5625, display: "71 9/16\"" }
+    ],
+    permit: { kind: "Wetland work permit", fee: 10,
+      rule: "Work in a wetland must not block the water or the wildlife. Boardwalks stand on posts above the marsh so water flows freely underneath, and work stops during the spring nesting season.",
+      q: "Why is a marsh boardwalk built up on posts?", options: ["So water and wildlife can move freely underneath", "So it looks taller", "To use fewer screws"], a: 0,
+      why: "A solid path would act like a dam. Raised on posts, the boardwalk lets the marsh keep working the way it always has." },
+    workflow: ["tape_measure", "framing_square", "recip_saw", "circular_saw", "mitre_saw", "cordless_drill", "screwdriver"],
+    requiresPilotHole: true,
+    basePay: 430,
+    starGain: 0.5
+  },
+  {
+    id: "side_3_ramp",
+    title: "Town Hall Accessible Ramp",
+    client: "Captain Doucet (Village Council)",
+    tier: 3,
+    desc: "The Town Hall has three stone steps and no ramp. Build one at a gentle 1:12 slope with a sturdy handrail, so everyone in Blomidon can come to council meetings.",
+    lumberReq: { allowedIds: ["cedar_s4s", "white_oak_rough", "spf_s4s"], preferredId: "cedar_s4s", units: 6 },
+    precisionDenom: 16,
+    cuts: [
+      { part: "Ramp Stringer", target: 72, display: "72\"" },
+      { part: "Handrail", target: 75.25, display: "75 1/4\"" }
+    ],
+    permit: { kind: "Accessibility permit", fee: 10,
+      rule: "A wheelchair ramp may rise at most 1 inch for every 12 inches of length (a 1:12 slope). Steeper than that is too hard to push up and too fast coming down. Ramps need a handrail on both sides.",
+      q: "The Town Hall door is 6 inches above the path. At 1:12, how long must the ramp be?", options: ["72 inches (6 feet)", "36 inches (3 feet)", "12 inches (1 foot)"], a: 0,
+      why: "Each inch of rise needs 12 inches of ramp: 6 × 12 = 72 inches. That's why your stringer is cut to 72 inches." },
+    workflow: ["tape_measure", "framing_square", "circular_saw", "recip_saw", "table_saw", "cordless_drill", "screwdriver"],
+    requiresPilotHole: true,
+    basePay: 460,
+    starGain: 0.55
+  },
   {
     id: "side_4_rocker",
     title: "Curved White Oak Rocker Runners",
@@ -411,6 +500,10 @@ ACM.PROJECTS = [
       { part: "Breadboard End", target: 36.6875, display: "36 11/16\"" },
       { part: "Arched Apron Rail", target: 27.125, display: "27 1/8\"" }
     ],
+    permit: { kind: "Heritage restoration permit", fee: 15,
+      rule: "Restoring a heritage piece means matching the original: the same kind of wood, the same joinery and a period-correct finish, so the piece stays true to its history.",
+      q: "A heritage restoration should be built with...", options: ["Materials and joinery that match the original", "Whatever is cheapest", "Modern plastic parts that look similar"], a: 0,
+      why: "A restored heritage piece keeps its value and its story only if it's made the way the original was." },
     workflow: ["tape_measure", "framing_square", "jointer", "planer", "table_saw", "band_saw", "wood_lathe", "router_table", "back_saw", "screwdriver"],
     requiresPilotHole: true,
     basePay: 660,

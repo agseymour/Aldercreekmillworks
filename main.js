@@ -338,7 +338,7 @@ ACM.Game = (function () {
           <div>
             ${owned
               ? needsSharpen
-                ? `${ACM.Edge ? `<div class="item-meta">${ACM.Edge.badge(state, tool.id)}</div>` : ""}<button class="btn-brass btn-sm sharpen-btn" data-tid="${tool.id}">${tool.id === "japanese_back_saw" ? "Fit a new blade" : tool.id === "jointer" ? "Rotate the inserts" : "Sharpen it"} ($${tool.sharpenCost})</button>`
+                ? `${ACM.Edge ? `<div class="item-meta">${ACM.Edge.badge(state, tool.id)}</div>` : ""}<button class="btn-brass btn-sm sharpen-btn" data-tid="${tool.id}">${tool.id === "japanese_back_saw" ? "Fit a new blade" : tool.id === "jointer" ? "Rotate the inserts" : "Sharpen it"} ($${sharpenPrice(tool)})</button>`
                 : `<span class="tag" style="background:#bbf7d0;">Owned & Ready</span>`
               : !fit.ok
               ? (ACM.Workshop.building(state, fit.add.id)
@@ -398,11 +398,12 @@ ACM.Game = (function () {
     document.querySelectorAll(".sharpen-btn").forEach((btn) => {
       btn.onclick = () => {
         const tool = ACM.TOOLS.find((t) => t.id === btn.dataset.tid);
-        if (state.cash < tool.sharpenCost) {
+        const cost = sharpenPrice(tool);
+        if (state.cash < cost) {
           toast("Not enough cash to sharpen blades.", "bad");
           return;
         }
-        state.cash -= tool.sharpenCost;
+        state.cash -= cost;
         state.toolDurability[tool.id] = tool.maxDurability;
         playTone(640, 0.12);
         updateHUD();
@@ -411,6 +412,9 @@ ACM.Game = (function () {
       };
     });
   }
+
+  // Seymour's Fix-It Clinic (his story) halves the price
+  function sharpenPrice(tool) { return ACM.Stories && ACM.Stories.flag("seymourClinic") ? Math.ceil(tool.sharpenCost / 2) : tool.sharpenCost; }
 
   // --- ROUTLEDGE'S SAWMILL & TREE NURSERY ---
   /* Three pages: BUY lumber and saplings, the MILLING SERVICE (pay Routledge to saw your logs into boards),
@@ -1693,7 +1697,9 @@ ACM.Game = (function () {
       const open = businessOpen(id);
       const jobs = npcJobs(npc), prods = productsFor(id), odd = ACM.OddJobs ? ACM.OddJobs.open().filter((j) => j.npc === id) : [];
       let need = "";
+      const story = ACM.Stories ? ACM.Stories.card(id) : "";
       if (prods.length) need = `<div class="npc-need"><span>★ Your <strong>${escapeHtml((projectById(prods[0].pid) || {}).title || "piece")}</strong> is ready for ${escapeHtml(npc.name)}.</span>${prods.map((pp) => `<button class="btn-brass btn-sm" data-act="handover" data-prod="${pp.id}" data-space>Hand it over (${pp.quality.name})</button>`).join("")}</div>`;
+      else if (story) need = story;
       else if (jobs.length) need = `<div class="npc-need"><span>★ ${escapeHtml(npc.name)} has a commission for you: <strong>${escapeHtml(jobs[0].title)}</strong> (pays ${payNote(jobs[0])}).</span><button class="btn-brass btn-sm" data-act="npc" data-npc="${id}" data-view="offer:${jobs[0].id}" data-space>See the offer</button></div>`;
       else if (odd.length) need = `<div class="npc-need"><span>★ ${escapeHtml(npc.name)} could use a hand: <strong>${escapeHtml(odd[0].title)}</strong> (+$${odd[0].pay}, ${odd[0].min} min, ${odd[0].e}⚡).</span><button class="btn-brass btn-sm" data-act="odd-do" data-id="${odd[0].id}" data-space>Help out</button></div>`;
       const shopKind = { seymour: "shop-tools", routledge: "shop-mill", clara: "provisions" }[id];
@@ -1781,6 +1787,7 @@ ACM.Game = (function () {
   function npcBubble(id) {
     const r = relOf(id);
     if (state.tut && state.tut.target === id) return "job";
+    if (ACM.Stories && ACM.Stories.hasCard(id)) return "job";
     if (r.talkDay === state.dayCount) return null;
     return npcJobs(npcById(id)).length ? "job" : "talk";
   }
@@ -1874,6 +1881,8 @@ ACM.Game = (function () {
     // 3. safety permits (Orientation first, then one per machine)
     const permits = [...new Set(tools.flatMap((id) => (ACM.Safety ? ACM.Safety.missingFor(ACM.Game, id) : [])))];
     add("permits", !permits.length, `earn the <strong>${escapeHtml(listNames(permits))}</strong> permit${permits.length === 1 ? "" : "s"} at the <strong>Safety Permit Board</strong> in the Schoolhouse${hoursNote("school")}`, { station: "school", inside: { scene: "school", station: "safety_board" } });
+    // 3b. a building permit from the Town Hall for work on public land
+    if (ACM.Stories && ACM.Stories.needsPermit(j)) add("bpermit", ACM.Stories.hasPermit(j.id), `get the <strong>${escapeHtml(j.permit.kind)}</strong> from Captain Doucet's desk at the <strong>Town Hall</strong>${hoursNote("council")}`, { station: "council", inside: { scene: "council", station: "permit_desk" } });
     // 4. lumber: enough of one kind of board in the rack
     const units = j.lumberReq.units;
     const okWood = j.lumberReq.allowedIds;
@@ -2136,6 +2145,7 @@ ACM.Game = (function () {
     if (invTab === "pause") return openPause();
     if (invTab === "badges") return openBadgesTab();
     if (invTab === "friends") return openFriendsTab();
+    if (invTab === "stories" && ACM.Stories) return openModal(`${state.shopName}: Village Stories`, `${menuTabs("stories")}${ACM.Stories.journalHtml()}`);
     if (invTab === "projects") return openProjectsTab();
     if (invTab === "home") return openHomeTab();
     if (invTab === "progress") return openProgressTab();
@@ -2206,7 +2216,7 @@ ACM.Game = (function () {
   // =====================================================================
   //  THE MENU (Esc / I): one window with tabs. The game is paused while any window is open.
   // =====================================================================
-  const MENU_TABS = [["pause", "🎮 Game"], ["items", "🎒 Backpack"], ["friends", "♥ Friends"], ["badges", "🏅 Badges"], ["projects", "🔨 Projects"], ["home", "🏡 Homestead"], ["progress", "📊 Progress"]];
+  const MENU_TABS = [["pause", "🎮 Game"], ["items", "🎒 Backpack"], ["friends", "♥ Friends"], ["stories", "📜 Stories"], ["badges", "🏅 Badges"], ["projects", "🔨 Projects"], ["home", "🏡 Homestead"], ["progress", "📊 Progress"]];
   function menuTabs(active) {
     invTab = active;
     return `<div class="inv-tabs menu-tabs" role="tablist">${MENU_TABS.map(([k, l]) => `<button class="${k === active ? "btn-brass active" : "btn-wood"} btn-sm" role="tab" data-act="inv-tab" data-tab="${k}">${l}</button>`).join("")}</div>`;
@@ -2787,6 +2797,8 @@ ACM.Game = (function () {
     else if (id === "layout_bench") ACM.Minigames.openLayoutBench(this);
     else if (id === "assembly_table") ACM.Minigames.openAssemblyTable(this);
     else if (id === "town_board") openTownBoard();
+    else if (id === "permit_desk" && ACM.Stories) ACM.Stories.openPermitDesk();
+    else if (id === "trail_log" && ACM.Stories) ACM.Stories.openTrailLog();
     else if (id === "dock") ACM.Dock.open(ACM.Game);
     else if (id === "woodlot") openWoodlotModal();
     else if (id === "homestead") openHomesteadModal();

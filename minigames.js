@@ -192,6 +192,12 @@ ACM.Minigames = (function () {
       return;
     }
 
+    if (ACM.Stories && ACM.Stories.needsPermit(job) && !ACM.Stories.hasPermit(job.id)) {
+      game.openModal("Permit needed", `${jobBar(game, "layout")}<p>The <strong>${job.title}</strong> goes on public land, so it needs a <strong>${job.permit.kind}</strong> before you start cutting.</p>
+        <p class="item-meta">Get it stamped at Captain Doucet's desk in the <strong>Town Hall</strong> (7:30 AM to 5 PM). He'll explain the rule and ask you one question about it.</p>
+        <div class="dialog-actions"><button class="btn-brass" data-act="close" data-space>OK</button></div>`);
+      return;
+    }
     const prog = game.state.jobProgress;
     if (!prog.lumberAssigned) {
       // every board in the rack is offered; choosing the right one is part of the job

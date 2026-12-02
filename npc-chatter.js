@@ -152,6 +152,27 @@ ACM.Chatter = (function () {
     if (sty) add("story_" + sty.d, "people", 3, `People say you've been helping restore the old house, piece by piece. It means a lot to this village.`);
     const pk = last("perk", (e) => e.npc !== npc.id);
     if (pk) { const other = ctx.npcById(pk.npc); if (other) add("perk_" + pk.npc + pk.perk, "people", 2, `${esc(other.name)} tells me you two have become good friends. That's how a village is supposed to work.`); }
+    /* village gossip: neighbours talk about each other's stories (village-stories.js) */
+    const vf = st.flags || {}, arcB = (id) => ((st.arcs || {})[id] || {}).b || 0;
+    const GOSSIP = [
+      ["seymour", vf.seymourClinic, "Have you been to Seymour's Fix-It Clinic? I fixed my own drawer last Saturday. Felt like a genius."],
+      ["seymour", !vf.seymourClinic && arcB("seymour") >= 1, "Seymour's been awfully quiet lately. I think that new MegaMart in New Minas has him worried."],
+      ["clara", vf.prizeChowder, "Clara and her sister tied at the cook-off! Have you tried the Prize Chowder? Worth every penny."],
+      ["clara", !vf.prizeChowder && arcB("clara") >= 1, "Clara's entering the Valley Chowder Cook-Off. Against her own sister, I hear!"],
+      ["routledge", vf.jessPlan, "Routledge's daughter is selling his saplings online now. He tells everyone. Usually twice."],
+      ["mateo", vf.farmersMarket, "The Saturday market's been a hit. Mateo sold out of eggs by nine o'clock."],
+      ["mateo", !vf.farmersMarket && arcB("mateo") >= 1, "Mateo wants to start a farmers' market? Good for him. He'll have to speak at a council meeting, poor lad."],
+      ["macleod", vf.macleodStays, "MacLeod turned down that job in Banff! The whole valley's relieved."],
+      ["macleod", !vf.macleodStays && arcB("macleod") >= 1, "Is it true MacLeod got a job offer out west? I'd hate to lose our ranger."],
+      ["alverez", vf.schoolSaved, "The school's staying open! Dr. Alverez says it was the bookcase that won them over."],
+      ["alverez", !vf.schoolSaved && arcB("alverez") >= 1, "They want to close our school and bus the children to Wolfville? Not without a fight, they won't."],
+      ["doucet", vf.brothers, "Did you see Captain Doucet and his brother rowing on the river? Two old sailors, laughing like boys."],
+      ["gable", vf.sundayPie, "Mrs. Gable's been humming all week. Something's put a spring in her step."],
+      ["capesplit", vf.capeSplitTrust, "The Cape Split trail belongs to all of us now, thanks to you. I'm walking it this Sunday."],
+      ["capesplit", vf.tookThorne && !vf.capeSplitTrust, "I heard you took that developer's money to build a gate sign. I hope you know what you're doing."],
+      ["capesplit", !vf.capeSplitTrust && arcB("capesplit") >= 1, "Some fellow from Halifax wants to put a gate across the Cape Split trail. Have you heard about the petition?"]
+    ];
+    GOSSIP.forEach(([who, on, text], i) => { if (on && who !== npc.id) add("gossip_" + who + i, "people", 2, esc(text)); });
     if (st.stars >= 2 && st.stars < 2.15) add("stars2", "deliver", 2, `A two-star rating already? You're going places.`);
     if (st.stars >= 3 && st.stars < 3.15) add("stars3", "deliver", 3, `Three stars! People drive in from the next town to ask about your work.`);
 

@@ -132,17 +132,18 @@ ACM.NPCS = [
   {
     id: "doucet",
     name: "Captain Doucet",
-    role: "Retired Fishing Captain",
+    role: "Retired Captain & Council Chair",
     clientKey: "Doucet",
     appearance: { skin: "#e0a97c", hair: "#d9d6cd", shirt: "#22304e", apron: "#3d4852", outfit: "captain" },
     gear: {},
-    posts: { day: [34, 26], evening: [66, 32] },
+    posts: { day: [87, 32], evening: [66, 32] },
     loves: ["white_oak_rough", "log_oak"],
     likes: ["cedar_s4s", "log_cedar", "hard_maple_rough", "herring", "hardtack"],
     dislikes: [],
     talk: [
       "Treasure in the south woods, they say. Arr. Every village has a story like that. Nobody's ever found a penny, but nobody's cleared those thick old trees either.",
-      "Forty years on the water. Now I sit on a riverbank and watch other people's boats. Best retirement in Nova Scotia.",
+      "Forty years on the water, and now they've made me Chair of the Village Council. I run meetings the way I ran a boat: everyone gets a say, and nobody rocks it.",
+      "Anything built on public land comes through my desk for a permit first. Not to slow you down: to make sure it's safe and it lasts.",
       "White oak keeps the sea out. Red oak lets it in. Remember that one.",
       "A rocking chair should creak like a good ship — gently, and only when it has something to say."
     ],
