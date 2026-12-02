@@ -48,7 +48,7 @@ ACM.Minigames = (function () {
   }
 
   function openBlueprintDesk(game) {
-    const nextTier = Math.min(5, Math.floor(game.state.stars) + 1);
+    const nextTier = Math.min(5, Math.max(Math.floor(game.state.stars) + 1, ACM.tierFor ? ACM.tierFor(game.state.stars) : 1));
     const tierCertified = game.state.certifiedTier >= nextTier;
     const pool = ACM.QUESTIONS.filter((q) => q.tier <= nextTier);
     const unanswered = pool.filter((q) => !game.state.answeredQuestions.includes(q.id));

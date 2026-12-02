@@ -1700,17 +1700,93 @@ ACM.Game = (function () {
     const so = !j && ACM.Story && ACM.Story.objective(ACM.Game);
     if (so) return { key: "story", html: so, npc: null };
     if (j) {
-      const p = state.jobProgress || {};
       const missingTool = (j.workflow || []).find((t) => !state.ownedTools.includes(t));
-      let next = !p.lumberAssigned ? "choose your lumber at the <strong>Layout Bench</strong>" : (j.cuts && p.cutIndex < j.cuts.length) ? "measure and cut at the <strong>Layout Bench</strong>" : !partsReady(j, p) ? "run the shop operations at the <strong>Layout Bench</strong>" : "finish it at the <strong>Assembly Table</strong>";
-      if (missingTool) { const tn = (ACM.TOOLS.find((x) => x.id === missingTool) || {}).name || missingTool; next = `you will need a <strong>${escapeHtml(tn)}</strong> (Seymour's Hardware)`; }
-      return { key: "job", html: `<strong>Working on:</strong> ${escapeHtml(j.title)} (${escapeHtml(j.client)}). Next: ${next}.`, npc: null, job: j, missingTool };
+      const nx = jobNext(j);
+      return { key: "job", html: `<strong>Working on:</strong> ${escapeHtml(j.title)} (${escapeHtml(j.client)}). Next: ${nx.html}.`, npc: null, job: j, missingTool, step: nx.id, checklist: planChecklist(j) };
     }
     const tierOK = ACM.tierFor(state.stars);
     if (!state.boat && tierOK >= 3 && state.season !== "Winter" && !state.accepted.includes("boat_rowboat")) return { key: "boat", html: "Talk to <strong>Captain Doucet</strong>. He's hoping someone will build him a row boat for the river.", npc: "doucet" };
     const w = whoHasWork();
     if (w.length) return { key: "board", html: `Find new work: talk to <strong>${escapeHtml(w[0].name)}</strong>${w.length > 1 ? ` (or ${w.slice(1, 3).map((n) => escapeHtml(n.name)).join(", ")})` : ""}. Neighbours mention what they need when you chat.`, npc: w[0].id };
     return { key: "board", html: "Talk with your neighbours and build friendships. A higher rating will bring bigger requests.", npc: null };
+  }
+  /* ---------------------------------------------------------------- what the active commission still needs
+     A checklist, in the order a student has to sort things out: certification for the tools' tier, buying the tools
+     and their safety gear (or earning the money first), the safety permits, enough lumber, a swept shop, then the
+     bench work. Each step says where it happens; the first one not done is the mission and the yellow arrow.
+     Prerequisites for the whole job come before bench work, so nobody gets halfway and hits a wall. */
+  const toolDef = (id) => ACM.TOOLS.find((t) => t.id === id) || { id, name: id, price: 0, tier: 1, requiresSafety: [] };
+  const hoursNote = (bid) => {
+    const def = ACM.INTERIORS && ACM.INTERIORS[bid];
+    if (!def || !ACM.World.shopOpen || ACM.World.shopOpen(bid, state.timeMin)) return "";
+    const hm = (m) => ACM.ArtWorld.fmtTime(m) + (Math.floor(m / 60) % 24 < 12 ? " AM" : " PM");
+    return ` <span class="item-meta">(closed now: open ${hm(def.open[0])} to ${hm(def.open[1])})</span>`;
+  };
+  const listNames = (a) => (a.length <= 2 ? a.join(" and ") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+  // where to earn money: sell logs you already have, otherwise fell a tree for some
+  const earnStep = (need, what) => {
+    const short = Math.ceil(need - state.cash), logs = Object.values(state.logs || {}).some((n) => n > 0);
+    if (short > 150) return { html: `earn <strong>$${short}</strong> more for ${what}: take on smaller commissions from the <strong>Town Board</strong> or your neighbours first, and sell spare logs at the <strong>Lumber Rack</strong>`,
+      target: { station: "town_board" } };
+    return { html: `earn <strong>$${short}</strong> more for ${what}: ${logs ? "sell logs at the <strong>Lumber Rack</strong>" : "fell a tree and sell the logs at the <strong>Lumber Rack</strong>"}, or answer trade questions at the <strong>Blueprint Desk</strong>`,
+      target: logs ? { station: "lumber_rack" } : { tree: true } };
+  };
+  function jobPlan(j) {
+    const p = state.jobProgress || {}, steps = [];
+    const owned = (id) => (state.ownedTools || []).includes(id);
+    const add = (id, done, html, target) => steps.push({ id, done: !!done, html, target });
+    // every tool the job uses (the drill too, for pilot holes), and the safety gear each one needs
+    const tools = [...new Set((j.workflow || []).concat(j.requiresPilotHole ? ["cordless_drill"] : []))];
+    const gear = [...new Set(tools.flatMap((id) => toolDef(id).requiresSafety || []))];
+    const buy = tools.concat(gear).filter((id) => !owned(id));
+    // 1. certification for the highest tier still to buy
+    const needTier = Math.max(1, ...buy.map((id) => toolDef(id).tier || 1));
+    const locked = buy.filter((id) => (toolDef(id).tier || 1) > state.certifiedTier).map((id) => toolDef(id).name);
+    add("cert", needTier <= state.certifiedTier, `pass the <strong>Tier ${needTier}★ certification exam</strong> at the <strong>Blueprint Desk</strong> in your workshop, so Seymour can sell you the ${escapeHtml(listNames(locked))}`, { station: "blueprint_desk" });
+    // 2. buy tools and gear (or earn the money first)
+    if (buy.length) {
+      const cost = buy.reduce((t, id) => t + (toolDef(id).price || 0), 0);
+      const names = listNames(buy.map((id) => `${toolDef(id).name} ($${toolDef(id).price})`));
+      const cheapest = Math.min(...buy.map((id) => toolDef(id).price || 0));
+      if (state.cash >= cost || needTier > state.certifiedTier) add("buy", false, `buy the ${escapeHtml(names)} at <strong>Seymour's Hardware</strong>${hoursNote("hardware")}`, { station: "tool_shop", inside: { scene: "hardware", station: "tool_shop" } });
+      else if (state.cash >= cheapest) add("buy", false, `buy what you can afford at <strong>Seymour's Hardware</strong>${hoursNote("hardware")}: you still need the ${escapeHtml(names)} (you have $${Math.floor(state.cash)} of $${cost})`, { station: "tool_shop", inside: { scene: "hardware", station: "tool_shop" } });
+      else { const e = earnStep(cost, `the ${escapeHtml(names)}`); add("buy", false, e.html, e.target); }
+    } else add("buy", true, "tools and safety gear", null);
+    // 3. safety permits (Orientation first, then one per machine)
+    const permits = [...new Set(tools.flatMap((id) => (ACM.Safety ? ACM.Safety.missingFor(ACM.Game, id) : [])))];
+    add("permits", !permits.length, `earn the <strong>${escapeHtml(listNames(permits))}</strong> permit${permits.length === 1 ? "" : "s"} at the <strong>Safety Permit Board</strong> in the Schoolhouse${hoursNote("school")}`, { station: "school", inside: { scene: "school", station: "safety_board" } });
+    // 4. lumber: enough of one kind of board in the rack
+    const units = j.lumberReq.units;
+    const okWood = j.lumberReq.allowedIds;
+    const haveBoards = p.lumberAssigned || okWood.some((id) => (state.lumberStock[id] || 0) >= units);
+    if (haveBoards) add("lumber", true, "lumber", null);
+    else {
+      const logType = Object.keys(state.logs || {}).find((t) => ACM.LOGS[t] && okWood.includes(ACM.LOGS[t].lumberId) && (state.logs[t] || 0) * ACM.LOG_BOARDS + (state.lumberStock[ACM.LOGS[t].lumberId] || 0) >= units);
+      const allowed = j.lumberReq.allowedIds.map((id) => ACM.LUMBER.find((l) => l.id === id)).filter(Boolean);
+      const pick = allowed.find((l) => l.id === j.lumberReq.preferredId && l.tier <= state.certifiedTier) || allowed.find((l) => l.tier <= state.certifiedTier);
+      if (logType) add("lumber", false, `mill your <strong>${escapeHtml(logName(logType).toLowerCase())} logs</strong> into boards at the <strong>Lumber Rack</strong> (you need ${units} of one kind of board)`, { station: "lumber_rack" });
+      else if (!pick) add("lumber", false, `pass the <strong>Tier ${Math.min(...allowed.map((l) => l.tier))}★ certification exam</strong> at the <strong>Blueprint Desk</strong> so Routledge can sell you lumber for this job`, { station: "blueprint_desk" });
+      else {
+        const need = units - (state.lumberStock[pick.id] || 0), cost = need * money(pick.pricePerUnit);
+        if (state.cash >= cost) add("lumber", false, `buy <strong>${need} ${escapeHtml(pick.unitLabel)} of ${escapeHtml(pick.name)}</strong> ($${cost}) at <strong>Routledge's Sawmill</strong>${hoursNote("sawmill")}, or fell trees and mill the logs`, { station: "lumber_mill", inside: { scene: "sawmill", station: "lumber_mill" } });
+        else { const e = earnStep(cost, `${need} ${escapeHtml(pick.unitLabel)} of ${escapeHtml(pick.name)}`); add("lumber", false, e.html + " (or fell trees and mill your own logs)", e.target); }
+      }
+    }
+    // 5. a shop tagged out for sawdust can't run machines
+    const machinesLeft = tools.some((id) => !(p.completedTools || []).includes(id));
+    add("sweep", !(ACM.Daily && ACM.Daily.machinesOk && !ACM.Daily.machinesOk() && machinesLeft), "<strong>sweep the workshop</strong> with the broom by the door: the machines are tagged out until the sawdust is cleared", { station: "broom" });
+    // 6. the work itself
+    const cutsLeft = j.cuts && (p.cutIndex || 0) < j.cuts.length;
+    add("bench", p.lumberAssigned && !cutsLeft && partsReady(j, p),
+      !p.lumberAssigned ? "choose your lumber at the <strong>Layout Bench</strong>" : cutsLeft ? "measure and cut at the <strong>Layout Bench</strong>" : "run the shop operations at the <strong>Layout Bench</strong>", { station: "layout_bench" });
+    add("assemble", false, "put it together and finish it at the <strong>Assembly Table</strong>", { station: "assembly_table" });
+    return steps;
+  }
+  const jobNext = (j) => jobPlan(j).find((s) => !s.done);
+  const PLAN_LABEL = { cert: "Certification", buy: "Tools & safety gear", permits: "Safety permits", lumber: "Lumber", sweep: "Clean shop", bench: "Layout Bench", assemble: "Assembly Table" };
+  function planChecklist(j) {
+    const plan = jobPlan(j), next = plan.find((s) => !s.done);
+    return `<ul class="plan-list">${plan.filter((s) => s.id !== "sweep" || !s.done).map((s) => `<li class="${s.done ? "done" : s === next ? "next" : ""}"><span class="plan-mark">${s.done ? "✔" : s === next ? "➜" : "○"}</span><span><strong>${PLAN_LABEL[s.id]}</strong>${s.done ? "" : ": " + s.html}</span></li>`).join("")}</ul>`;
   }
   // same readiness test the Assembly Table uses, so the arrow never sends you there before the parts are milled
   const partsReady = (j, p) => (ACM.Minigames && ACM.Minigames.partsReady ? ACM.Minigames.partsReady(j, p) : !!(p && p.lumberAssigned) && (p.cutIndex || 0) >= (j.cuts || []).length);
@@ -1749,10 +1825,7 @@ ACM.Game = (function () {
       if (!t) return null;
       return t.type === "npc" ? { npc: t.id } : t.type === "gate" ? { bld: "legacy" } : t.type === "dock" ? { station: "dock" } : { station: "town_board" };
     };
-    const jobStation = () => {
-      const p = state.jobProgress || {};
-      return { station: partsReady(j, p) ? "assembly_table" : "layout_bench" };
-    };
+    const jobStation = () => jobNext(j).target || { station: "layout_bench" };
     if (step) {
       if (step.id === "meet_seymour") return { npc: "seymour" };
       if (step.id === "meet_clara") return { npc: "clara" };
@@ -2119,7 +2192,7 @@ ACM.Game = (function () {
     const ms = mission();
     const cp = completion();
     openModal("⏸ Paused", `${menuTabs("pause")}<p class="item-meta">The game is paused. Time, energy and everything else stand still until you resume. <strong>Game completion: ${cp.pct}%</strong> ${bar(cp.pct / 100)}</p>
-      <div class="tut-box" style="margin:8px 0;"><strong>★ Current mission</strong><div style="margin-top:4px;">${ms ? ms.html : "Look around the village, take on a commission at the Town Hall board, or visit your neighbours."}${ACM.Daily ? ACM.Daily.choresLine() : ""}</div></div>
+      <div class="tut-box" style="margin:8px 0;"><strong>★ Current mission</strong><div style="margin-top:4px;">${ms ? ms.html : "Look around the village, take on a commission at the Town Hall board, or visit your neighbours."}${ACM.Daily ? ACM.Daily.choresLine() : ""}</div>${ms && ms.checklist ? `<div class="plan-head">What this commission still needs</div>${ms.checklist}` : ""}</div>
       <div class="dialog-actions" style="flex-wrap:wrap;gap:6px">
         <button class="btn-brass" id="ps-resume" data-space>Resume</button>
         <button class="btn-wood btn-sm" id="ps-phone">📱 Phone</button>
