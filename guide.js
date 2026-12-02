@@ -12,7 +12,7 @@ ACM.Guide = (function () {
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const modalOpen = () => !document.getElementById("modal-overlay").classList.contains("hidden");
   const npc = (id) => (ACM.NPCS || []).find((n) => n.id === id);
-  const nm = (id) => (npc(id) ? npc(id).name.split(" ")[0] : id);
+  const nm = (id) => (npc(id) ? npc(id).name : id);           // full name: "Dr. Alverez", not "Dr."
   const hhmm = (m) => { m = Math.round(m); const h = Math.floor(m / 60) % 24, mm = m % 60; return ((h + 11) % 12 + 1) + ":" + String(mm).padStart(2, "0") + (h < 12 ? " AM" : " PM"); };
 
   // ---------------------------------------------------------------- mission card

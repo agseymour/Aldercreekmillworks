@@ -1552,7 +1552,7 @@ ACM.Game = (function () {
       };
       body += `<h3 style="margin-top:10px;">Choose a gift for ${escapeHtml(npc.name)}</h3>` +
         (r.giftDay === state.dayCount ? "<p class='item-meta'>You've already given a gift today. Come back tomorrow.</p>"
-          : items.length ? `<p class="item-meta">Pick something ${escapeHtml(npc.name.split(" ").pop())} would appreciate. A gift that suits them wins their friendship; anything else they'll politely hand back.</p><div class="gift-grid">${items.map(giftCard).join("")}</div>` : "<p class='item-meta'>You have nothing to give yet.</p>") +
+          : items.length ? `<p class="item-meta">Pick something ${escapeHtml(npc.name)} would appreciate. A gift that suits them wins their friendship; anything else they'll politely hand back.</p><div class="gift-grid">${items.map(giftCard).join("")}</div>` : "<p class='item-meta'>You have nothing to give yet.</p>") +
         `<div class="dialog-actions"><button class="btn-wood btn-sm" data-act="npc" data-npc="${id}" data-view="">Back</button></div>`;
     } else if (view && view.indexOf("offer:") === 0) {
       const p = projectById(view.slice(6));

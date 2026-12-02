@@ -10,7 +10,7 @@ window.ACM = window.ACM || {};
  * state.drafting = { lessons: { id: {done, att} } }     state.designs = [{ id, name, cat, parts, score, ... }]
  */
 ACM.Drafting = (function () {
-  const COLS = 28, ROWS = 14, CELL = 24;
+  const COLS = 36, ROWS = 24, CELL = 20;   // 36" x 24" of grid paper (was 28 x 14, too small for a wall shelf or a stool)
   const fmt = (v) => ACM.ArtDiagrams.formatFraction(v, 8);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -119,7 +119,7 @@ ACM.Drafting = (function () {
     };
     if (L.type === "draw") {
       const step = L.steps[0];
-      body(`<p>${step.say}</p><canvas id="dl-pad" style="width:100%;max-width:672px;border:2px solid #6b4423;border-radius:6px;touch-action:none"></canvas>
+      body(`<p>${step.say}</p><canvas id="dl-pad" style="width:100%;max-width:720px;border:2px solid #6b4423;border-radius:6px;touch-action:none"></canvas>
         <div style="display:flex;gap:8px;margin-top:8px"><button class="btn-brass" id="dl-check">Check my drawing</button><button class="btn-wood btn-sm" id="dl-del">Delete selected</button><button class="btn-wood btn-sm" id="dl-clr">Clear</button></div>`);
       const pad = makePad(document.getElementById("dl-pad"), { snap: 1, max: 6 });
       document.getElementById("dl-del").onclick = () => pad.removeSel();
@@ -134,7 +134,7 @@ ACM.Drafting = (function () {
     } else if (L.type === "read") {
       const rows = L.rects.map((r) => `<div class="row" style="display:flex;gap:8px;align-items:center;margin:3px 0"><strong>${r.name}</strong> length <input class="dl-in" data-i="${L.rects.indexOf(r)}" data-k="L" size="8" placeholder='e.g. 11 1/2'> width <input class="dl-in" data-i="${L.rects.indexOf(r)}" data-k="W" size="8" placeholder="e.g. 3/4"></div>`).join("");
       body(`<p>Read the <strong>length</strong> (longer side) and <strong>width</strong> (shorter side) of each board in inches. Fractions like <em>7 1/2</em> are fine. One square is one inch; the thick lines are every 4 inches.</p>
-        <canvas id="dl-pad" style="width:100%;max-width:672px;border:2px solid #6b4423;border-radius:6px"></canvas><div style="margin-top:8px">${rows}</div><button class="btn-brass" id="dl-check" style="margin-top:8px">Check my readings</button>`);
+        <canvas id="dl-pad" style="width:100%;max-width:720px;border:2px solid #6b4423;border-radius:6px"></canvas><div style="margin-top:8px">${rows}</div><button class="btn-brass" id="dl-check" style="margin-top:8px">Check my readings</button>`);
       makePad(document.getElementById("dl-pad"), { rects: L.rects.map((r) => Object.assign({}, r)), readonly: true });
       document.getElementById("dl-check").onclick = () => {
         let ok = 0, n = 0;
@@ -217,7 +217,7 @@ ACM.Drafting = (function () {
         <select id="ds-cat">${Object.entries(CATS).map(([k, c]) => `<option value="${k}" ${k === cat ? "selected" : ""}>${c.name}</option>`).join("")}</select>
       </div>
       <div id="ds-need" class="item-meta" style="margin-bottom:6px"></div>
-      <canvas id="ds-pad" style="width:100%;max-width:672px;border:2px solid #6b4423;border-radius:6px;touch-action:none"></canvas>
+      <canvas id="ds-pad" style="width:100%;max-width:720px;border:2px solid #6b4423;border-radius:6px;touch-action:none"></canvas>
       <div id="ds-edit" style="margin:8px 0;padding:8px;border:1px dashed #6b4423;border-radius:6px"></div>
       <div id="ds-sum" class="item-meta"></div>
       <div id="ds-msg" style="margin:6px 0;font-weight:bold;min-height:1.3em"></div>
