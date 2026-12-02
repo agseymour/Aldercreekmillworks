@@ -1345,6 +1345,13 @@ ACM.ArtWorld = (function () {
         if (!fx && i === 1) B.line(dx + 2, yy + 8, dx + 2, yy + 11, "#1b120a", 0);
       });
       if (!fx) B.box(2, 22, 8, 5, "#c0392b");
+      else {
+        B.box(8, 20, 16, 7, "#d9b47a", { grain: "h", top: 1 });                 // the pine tool tote
+        B.box(8, 13, 2, 14, "#c9a46a"); B.box(22, 13, 2, 14, "#c9a46a");         // its end uprights
+        B.rect(9, 13, 14, 2, B.P("#e6c590"), 2);                                   // the dowel handle
+        B.line(12, 18, 12, 21, "#6b4423", 0); B.rect(11, 17, 3, 2, B.P("#8d97a0"), 1);   // a hammer
+        B.line(18, 16, 18, 21, "#e2b04a", 0);                                       // a folding rule
+      }
     } else {
       return false;   // unknown kind
     }

@@ -269,19 +269,44 @@ ACM.ArtInteriors = (function () {
         }
         break; }
       case "butcher": { const fixed = !o.fix || ACM.Repairs.fixed(o.fix);
-        R(c, "rgba(0,0,0,0.2)", x + 2, y + 26, 28, 5); R(c, WOOD_D, x + 4, y + 12, 24, 16); R(c, fixed ? "#d9a96a" : "#a98048", x + 2, y + 6, 28, 10);
-        for (let i = 0; i < 5; i++) R(c, fixed ? "#c4935a" : "#7a5a30", x + 5 + i * 5, y + 7, 1, 8);
-        if (!fixed) { R(c, "#1b120a", x + 14, y + 6, 2, 10); R(c, "#1b120a", x + 16, y + 10, 5, 2); R(c, WOOD_DD, x + 18, y + 14, 8, 4); } else { R(c, "#8d97a0", x + 20, y + 3, 7, 4); R(c, "#e8eef3", x + 20, y + 3, 7, 1); }
+        /* a hard-maple edge-grain chopping block on four stout legs: the thick top shows its glued-up strips
+           (light and dark maple) on the front edge, with a cleaver and a little herb bundle on top */
+        const MP = ["#dcae6c", "#a8743e", "#d09c58", "#8e6034"];
+        R(c, "rgba(0,0,0,0.22)", x + 2, y + 27, 28, 5);
+        R(c, "#8a5a2e", x + 4, y + 16, 3, 12); R(c, "#8a5a2e", x + 25, y + 16, 3, 12);          // front legs
+        R(c, "#6b4423", x + 6, y + 15, 2, 11); R(c, "#6b4423", x + 24, y + 15, 2, 11);         // back legs (in shadow)
+        R(c, "#7a5230", x + 5, y + 23, 22, 2);                                                  // stretcher / lower rail
+        R(c, "#5a3a1e", x + 1, y + 3, 30, 14);                                                    // a dark outline round the block
+        R(c, fixed ? "#e2bb7c" : "#b48a58", x + 2, y + 4, 28, 5);                               // the top surface
+        if (fixed) for (let i = 0; i < 4; i++) R(c, "#c99a5c", x + 4 + i * 7, y + 5, 4, 3);       // end-grain checks on top
+        R(c, "rgba(255,255,255,0.25)", x + 3, y + 4, 26, 1);
+        for (let i = 0; i < 7; i++) R(c, fixed ? MP[i % 4] : ["#a07a48", "#8a6a3a"][i % 2], x + 2 + i * 4, y + 9, 4, 7);   // edge-grain strips
+        R(c, "rgba(0,0,0,0.25)", x + 2, y + 15, 28, 1);
+        if (fixed) { R(c, "#8d97a0", x + 18, y + 2, 8, 3); R(c, "#e8eef3", x + 18, y + 2, 8, 1); R(c, "#3b2416", x + 14, y + 3, 4, 2); R(c, "#4f8a3c", x + 5, y + 2, 5, 3); R(c, "#6fae55", x + 6, y + 1, 2, 2); }
+        else { R(c, "#1b120a", x + 14, y + 4, 2, 12); R(c, "#1b120a", x + 16, y + 9, 4, 2); }   // the old crack
         break; }
       case "nightstand": { const fixed = !o.fix || ACM.Repairs.fixed(o.fix);
-        R(c, "rgba(0,0,0,0.2)", x + 4, y + 27, 24, 5); R(c, WOOD_D, x + 5, y + 8, 22, 20); R(c, fixed ? WOOD_L : WOOD, x + 3, y + 6, 26, 5);
-        if (fixed) { R(c, WOOD, x + 7, y + 13, 18, 6); R(c, "#e2b04a", x + 14, y + 15, 4, 2); R(c, WOOD, x + 7, y + 20, 18, 6); R(c, "#e2b04a", x + 14, y + 22, 4, 2); R(c, "#f6d98a", x + 20, y + 0, 6, 6); }
-        else { R(c, "#1b120a", x + 7, y + 13, 18, 6); R(c, WOOD, x + 7, y + 20, 18, 6); R(c, "#555e66", x + 12, y + 14, 2, 2); R(c, "#1b120a", x + 10, y + 6, 1, 5); R(c, WOOD_DD, x + 22, y + 22, 6, 7); }
+        /* a Shaker bedside table in black cherry: tapered legs, two drawers with turned knobs, a lamp on top */
+        const CH = fixed ? ["#9c4a2a", "#7a3720", "#b8613a", "#5c2a18"] : [WOOD, WOOD_D, WOOD_L, WOOD_DD];
+        R(c, "rgba(0,0,0,0.2)", x + 4, y + 27, 24, 5);
+        R(c, CH[3], x + 6, y + 22, 3, 7); R(c, CH[3], x + 23, y + 22, 3, 7); R(c, CH[3], x + 7, y + 28, 2, 1); R(c, CH[3], x + 23, y + 28, 2, 1);   // tapered legs
+        R(c, CH[1], x + 5, y + 8, 22, 15);
+        R(c, CH[2], x + 3, y + 6, 26, 3); R(c, "rgba(255,255,255,0.2)", x + 4, y + 6, 24, 1);
+        if (fixed) { R(c, CH[0], x + 7, y + 10, 18, 5); R(c, "#e2b04a", x + 15, y + 12, 2, 2); R(c, CH[0], x + 7, y + 16, 18, 5); R(c, "#e2b04a", x + 15, y + 18, 2, 2); R(c, "#f6d98a", x + 19, y + 0, 6, 6); R(c, "#7a5230", x + 21, y + 4, 2, 2); }
+        else { R(c, "#1b120a", x + 7, y + 10, 18, 5); R(c, CH[0], x + 7, y + 16, 18, 5); R(c, "#555e66", x + 12, y + 11, 2, 2); R(c, "#1b120a", x + 10, y + 6, 1, 5); R(c, WOOD_DD, x + 22, y + 22, 6, 7); }
         break; }
       case "coffeetable": { const fixed = !o.fix || ACM.Repairs.fixed(o.fix);
-        R(c, "rgba(0,0,0,0.2)", x + 4, y + 26, w - 4, 6); R(c, WOOD_D, x + 6, y + 16, 5, 13); R(c, WOOD_D, x + w - 12, y + 16, 5, fixed ? 13 : 7);
-        R(c, fixed ? WOOD_L : WOOD, x + 2, y + 8, w - 4, 10); R(c, WOOD_D, x + 2, y + 16, w - 4, 3);
-        if (fixed) { R(c, "#2f7d6d", x + 18, y + 4, 12, 6); R(c, "#f2ead3", x + 20, y + 5, 8, 3); } else { R(c, "#1b120a", x + 20, y + 8, 2, 10); R(c, WOOD_DD, x + w - 14, y + 22, 8, 6); R(c, "#555e66", x + w - 16, y + 18, 2, 6); }
+        /* a black walnut live-edge slab: dark wood, a wavy natural edge along the back, an arched stretcher below */
+        const WN = fixed ? ["#5a3a24", "#3f2818", "#7a5236", "#2a1a10"] : [WOOD, WOOD_D, WOOD_L, WOOD_DD];
+        R(c, "rgba(0,0,0,0.2)", x + 4, y + 26, w - 4, 6);
+        R(c, WN[1], x + 6, y + 16, 5, 13); R(c, WN[1], x + w - 12, y + 16, 5, fixed ? 13 : 7);
+        if (fixed) for (let i = 0; i < w - 20; i++) { const ay = Math.round(Math.sin((i / (w - 20)) * Math.PI) * 4); R(c, WN[1], x + 10 + i, y + 23 - ay, 1, 2); }   // the arched stretcher
+        R(c, WN[0], x + 2, y + 9, w - 4, 8);
+        // the live edge: a wavy back edge with a pale strip of sapwood, and a few grain lines
+        for (let i = 0; i < w - 4; i++) { const e = Math.round(Math.sin(i * 0.35) * 1.5 + Math.sin(i * 0.13) * 1.5); R(c, fixed ? "#c9a06a" : WN[2], x + 2 + i, y + 7 + e, 1, 2); R(c, WN[0], x + 2 + i, y + 9 + e, 1, 1); }
+        if (fixed) { R(c, WN[2], x + 6, y + 12, 14, 1); R(c, WN[2], x + 24, y + 14, 18, 1); R(c, WN[2], x + 12, y + 15, 10, 1); }
+        R(c, WN[3], x + 2, y + 16, w - 4, 2);
+        if (fixed) { R(c, "#2f7d6d", x + w - 22, y + 5, 10, 5); R(c, "#f2ead3", x + w - 20, y + 6, 6, 2); } else { R(c, "#1b120a", x + 20, y + 9, 2, 8); R(c, WOOD_DD, x + w - 14, y + 22, 8, 6); R(c, "#555e66", x + w - 16, y + 18, 2, 6); }
         break; }
       default: R(c, WOOD, x, y, w, h);
     }
