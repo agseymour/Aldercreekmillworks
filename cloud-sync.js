@@ -447,6 +447,28 @@ function headers(extra = {}) {
       return { now: null, off: local };
     }
   }
+  /* has a teacher opened this class code on the dashboard? true / false, or null when it can't be checked
+     (no cloud set up, offline, or supabase-classes.sql not run yet). Never throws. */
+  async function classExists(classCode) {
+    const code = String(classCode || "").toUpperCase().trim();
+    if (!code) return false;
+    if (!isConfigured()) return null;
+    try {
+      if (useRpc) {
+        const r = await rpcOptional("acm_class_exists", { p_class: code }, 6000);
+        if (r.data && typeof r.data.exists === "boolean") return r.data.exists;
+        if (r.missing) console.warn("[CloudSync] acm_class_exists is missing: run supabase-classes.sql in Supabase so only real class codes work.");
+        return null;
+      }
+      // the old open tables (before supabase-secure.sql): read the class list directly
+      const res = await fetchWithTimeout(`${SUPABASE_URL}/rest/v1/acm_classes?class_code=eq.${encodeURIComponent(code)}&select=class_code`, { headers: headers() }, 6000);
+      if (!res.ok) return null;
+      return (await res.json()).length > 0;
+    } catch (e) {
+      return null;
+    }
+  }
+
   /* the teacher saves the class's days off (needs teacherLogin first when the cloud is set up) */
   async function setClassOff(classCode, days) {
     const code = String(classCode || "").toUpperCase().trim(), list = splitOff((days || []).join(","));
@@ -466,6 +488,7 @@ function headers(extra = {}) {
 
   return {
     classInfo,
+    classExists,
     setClassOff,
     saveLocal,
     hashPin,

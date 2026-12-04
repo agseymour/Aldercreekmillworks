@@ -6,6 +6,8 @@ window.ACM = window.ACM || {};
  *    and from more than one neighbour, but the same neighbour won't repeat one within a few days.
  *  - By text (clue): gentle clues about things worth a closer look (trees, fences, stumps, machines, odd
  *    corners of the village). Each clue is sent once, ever, and no more than one every few days.
+ *  - By text (menuText): reminders that the pause menu (Esc, or ❚❚ on a touch screen) holds the badges and
+ *    progress. Each is sent once in the first week or so; after that one comes round again every ten days.
  * Each tip has who (the neighbours it suits best; anyone else can still say it, less often) and an optional
  * when(state) so it only comes up when it's useful.
  */
@@ -38,7 +40,9 @@ ACM.Hints = (function () {
     { id: "odd_jobs", who: ["mateo", "seymour", "clara"], text: "Short on cash for that next tool? Check the odd jobs on the Town Commission Board. Neighbours post small paid tasks every morning, and they only ask for tools you've already got." },
     { id: "home_practice", who: ["seymour", "alverez", "routledge"], when: (s) => (s.homeStage || 0) < 5 && s.stars >= 1, text: "Before every stage of your homestead, practise your layout: three good tape measurements and three squaring checks around the village. A house is only as square as the person who laid it out." },
     { id: "measure_walk", who: ["alverez"], when: (s) => owns(s, "tape_measure"), text: "Hold your tape measure or framing square and walk around town. Some things are just asking to be measured, and good measurements are good practice." },
-    { id: "pause", who: ["alverez", "mateo"], text: "Lost track of what's next? Press Esc. The game pauses and shows your current mission." },
+    { id: "pause", who: ["alverez", "mateo"], text: "Lost track of what's next? Press Esc, or tap ❚❚ at the top of the screen. The game pauses and shows your current mission, plus tabs for your badges, friends, projects and progress." },
+    { id: "badges", who: ["clara", "mateo", "gable"], text: "Have you looked at your badges lately? Press Esc (or tap ❚❚ at the top) and open the 🏅 Badges tab. Each one shows how close you are, even the ones you haven't earned yet." },
+    { id: "progress", who: ["alverez", "seymour"], text: "Want to see how far you've come? Press Esc (or tap ❚❚ at the top) and open 📊 Progress. Your game completion is right on the first page of the menu, too." },
     { id: "backpack", who: ["mateo"], text: "Press I for your backpack. The top row is your hotbar. You only carry what you need outside: the axe, tape measure and framing square." },
     { id: "tool_wall", who: ["seymour", "alverez"], text: "Your workshop tools hang on the Tool Wall by the lumber rack. Stop by and look them over: each one has a story about what it does and how to use it safely." },
     { id: "rain", who: ["macleod", "gable", "routledge"], when: (s) => s.weather === "Rain", text: "Rain's good for young trees. If you've been meaning to plant, today's the day." },
@@ -75,6 +79,30 @@ ACM.Hints = (function () {
     { id: "c_scrap", from: "seymour", text: "Nobody ever looks in the scrap bin by the sawhorses. You'd be surprised what ends up in there." }
   ];
 
+  /* reminders about the pause menu, sent in this order. day: the earliest game day it can come. */
+  const MENU_TEXTS = [
+    { id: "menu", day: 2, from: "mateo", text: "Mateo here. Quick tip: press Esc (or tap ❚❚ at the top of the screen) any time. The game pauses, and the menu has tabs for your 🏅 Badges, ♥ Friends, 🔨 Projects and 📊 Progress." },
+    { id: "badges", day: 4, from: "clara", text: "Clara! Have you seen your badges? Press Esc (or tap ❚❚) and open 🏅 Badges. There's one for every safety permit, plus achievements for fun things around Blomidon. Each shows how close you are." },
+    { id: "progress", day: 6, from: "alverez", text: "Dr. Alverez. Curious how far you've come? Press Esc (or tap ❚❚) and open 📊 Progress. Your game completion is on the first page of the menu, too." },
+    { id: "friends", day: 9, from: "gable", text: "Mrs. Gable, dear. If you ever wonder who in town you've been neglecting, press Esc (or tap ❚❚) and look under ♥ Friends. I'm not saying it's me. But it might be me." }
+  ];
+  const MENU_GAP = 2, MENU_REPEAT = 10;
+  /** a pause-menu reminder that's due today, or null; remembers it as sent */
+  function menuText(state) {
+    const ph = state.phone || (state.phone = {});
+    const m = ph.menu || (ph.menu = { sent: [], last: null });
+    const day = state.dayCount || 0;
+    if (m.last != null && day - m.last < MENU_GAP) return null;
+    let t = MENU_TEXTS.find((x) => !m.sent.includes(x.id));
+    if (t && day < t.day) return null;
+    if (!t) {                                   // all sent once: bring one back now and then
+      if (day - m.last < MENU_REPEAT) return null;
+      t = MENU_TEXTS[(m.sent.length) % MENU_TEXTS.length];
+    }
+    m.sent.push(t.id); m.last = day;
+    return { from: t.from, text: t.text, id: t.id };
+  }
+
   /** candidate tips for a conversation with this neighbour: [{ key, text, w }] */
   function forNpc(npc, state) {
     return TIPS.filter((t) => !t.when || t.when(state)).map((t) => ({ key: "hint_" + t.id, text: typeof t.text === "function" ? t.text(state) : t.text, w: t.who && t.who.includes(npc.id) ? 3 : 1 }));
@@ -91,5 +119,5 @@ ACM.Hints = (function () {
     return { from: c.from, text: c.text, id: c.id };
   }
 
-  return { forNpc, clue, TIPS, CLUES };
+  return { forNpc, clue, menuText, TIPS, CLUES, MENU_TEXTS };
 })();

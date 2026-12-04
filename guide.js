@@ -166,6 +166,8 @@ ACM.Guide = (function () {
     }
     // daily chores (drying stack, glue-up, sawdust, thirsty saplings): at most one reminder per chore per real day
     if (ACM.Daily) { const dm = ACM.Daily.reminder(); if (dm) { sendText({ from: dm.from, text: dm.text }, dm.key); return; } }
+    // reminders that the pause menu holds the badges and progress (one every couple of days early on, then now and then)
+    if (ACM.Hints && ACM.Hints.menuText) { const mt = ACM.Hints.menuText(s); if (mt) { sendText({ from: mt.from, text: mt.text }, "menu_" + mt.id); return; } }
     // now and then (never more than one every 3 days), a neighbour texts a clue about something worth a closer look;
     // each clue is only ever sent once
     if (ACM.Hints && s.dayCount >= 2 && Math.random() < 0.35 && (p.last.clue == null || s.dayCount - p.last.clue >= 3)) {
