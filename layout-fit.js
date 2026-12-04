@@ -38,7 +38,7 @@ ACM.Fit = (function () {
 
   /* ---- mini-game windows ---- */
   // the play areas of mini-games (not reading pictures like a machine's info card, which can scroll)
-  const GAME_CV = "#fx-canvas, #fg-cv, #edge-cv, #tape-canvas, #ms-cv, #dl-pad, #dl-meter-cv, #sf-art, .work-fx .insp-cv";
+  const GAME_CV = "#sg-cv, #fx-canvas, #fg-cv, #edge-cv, #tape-canvas, #ms-cv, #dl-pad, #dl-meter-cv, #sf-art, .work-fx .insp-cv";
   const MIN_H = 90;               // never smaller than this (px tall), or the game gets hard to see
   let mraf = 0;
   function fitModal() {
