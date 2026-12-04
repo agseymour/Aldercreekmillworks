@@ -423,7 +423,7 @@ ACM.Minigames = (function () {
 
   /* one milling step, from the bench or from a machine. Checks the order (jointer before planer), hidden nails,
      the safety permit and gear, tag-outs, energy and the blade's edge, then runs the tool. */
-  function runToolStep(game, tid, after) {
+  function runToolStep(game, tid, after, setUp) {
     const job = game.getActiveProject(), prog = game.state.jobProgress;
     if (!job || !prog) return;
     const lumberObj = ACM.LUMBER.find((l) => l.id === prog.lumberAssigned) || {};
@@ -455,6 +455,15 @@ ACM.Minigames = (function () {
     // a dull edge makes the machine labour (more energy) and can tear the wood (see sharpening.js)
     const tEnergy = Math.round(game.toolEnergy() * (ACM.Edge ? ACM.Edge.energyMult(game.state, tid) : 1));
     if (!game.canWork(tEnergy, "run the " + toolObj.name, true)) return;
+    // set the board down the right way first (jointer, planer, table saw, mitre saw): a wrong try counts as a mistake
+    if (!setUp && ACM.SetupGames && ACM.SetupGames.wantsOrient(game, tid)) {
+      ACM.SetupGames.orient(game, tid, (r) => {
+        if (r.wrong) prog.mistakes++;
+        game.logEvent("orient", { tool: tid, wrong: r.wrong });
+        runToolStep(game, tid, after, true);
+      });
+      return;
+    }
     if (ACM.Edge) ACM.Edge.afterStep(game, tid, lumberObj, prog);
 
     const dustAdded = game.state.ownedTools.includes("dust_collector") ? 2 : 12;
@@ -711,10 +720,20 @@ ACM.Minigames = (function () {
         }
         if (ACM.Safety && !ACM.Safety.gate(game, "cordless_drill")) return;
         if (!game.canWork(2, "drill pilot holes")) return;
-        prog.piloted = true;
-        game.spendWork(10, 2, "pilot holes");
-        ACM.Game.playTone(540, 0.1);
-        openAssemblyTable(game);
+        const drilled = () => {
+          prog.piloted = true;
+          game.spendWork(10, 2, "pilot holes");
+          ACM.Game.playTone(540, 0.1);
+          openAssemblyTable(game);
+        };
+        // now and then (always the first time), pick the right bit for the screws: a wrong try counts as a mistake
+        if (ACM.SetupGames && ACM.SetupGames.wantsDrill(game)) {
+          ACM.SetupGames.drill(game, ACM.LUMBER.find((l) => l.id === prog.lumberAssigned), (r) => {
+            if (r.wrong) prog.mistakes++;
+            game.logEvent("drillbit", { wrong: r.wrong, bit: r.bit });
+            drilled();
+          });
+        } else drilled();
       };
     }
 
