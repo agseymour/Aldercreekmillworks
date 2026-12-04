@@ -1,7 +1,7 @@
 window.ACM = window.ACM || {};
 
 /**
- * ACM.Achievements: ten badges for things done around Blomidon (the safety permits have their own badges).
+ * ACM.Achievements: eleven badges for things done around Blomidon (the safety permits have their own badges).
  * Each has a check against the save (state) and a progress readout for the Badges tab. When one is earned it
  * is stamped with the day; the next morning a neighbour texts the player about it.
  *
@@ -29,7 +29,8 @@ ACM.Achievements = (function () {
     return a;
   }
 
-  /* id, name, icon, how to earn, who texts, what they say, [have, need] progress */
+  /* id, name, icon, desc (shown on the badge), req (how to earn it, if the desc doesn't say), who texts, what they say,
+     [have, need] progress */
   const LIST = [
     { id: "five_star", name: "Five-Star Woodworker", icon: "⭐", desc: "Reach a 5★ shop rating.", from: "alverez",
       text: "Dr. Alverez here. Five stars! The whole village is talking about your work. I always knew you had it in you.",
@@ -60,7 +61,11 @@ ACM.Achievements = (function () {
       prog: (s) => { const a = A(s); return [Math.max(a.talk.ids.length, a.talkBest), npcIds().length]; } },
     { id: "shoplocal", name: "Shop Local", icon: "🛍️", desc: "Visit every building in the village in one day.", from: "mateo",
       text: "Mateo here. You walked into every shop and office in the village in one day! That's how a town stays alive. Thank you for shopping local.",
-      prog: (s) => { const a = A(s); return [Math.max(a.enter.ids.length, a.enterBest), shops().length]; } }
+      prog: (s) => { const a = A(s); return [Math.max(a.enter.ids.length, a.enterBest), shops().length]; } },
+    // planted more trees than harvested (felled), at any moment: planting one sapling before ever felling counts
+    { id: "frient", name: "Frient", icon: "🌳", desc: "Friend of the Ents.", req: "Plant more trees than you've harvested.", from: "macleod",
+      text: "Ranger MacLeod. I counted: you've put more trees into this valley than you've taken out. The old woods notice that sort of thing. Some say they even remember.",
+      prog: (s) => { const st = s.stats || {}; return [st.planted || 0, (st.felled || 0) + 1]; } }
   ];
   const doneOf = (b, s) => (b.done ? b.done(s) : (() => { const [h, n] = b.prog(s); return h >= n; })());
 
@@ -73,7 +78,7 @@ ACM.Achievements = (function () {
       a.got[b.id] = s.dayCount;
       a.toText.push(b.id);
       if (ACM.Game.logEvent) ACM.Game.logEvent("achievement", { id: b.id });
-      if (ACM.Game.toast) ACM.Game.toast(`🏅 Badge earned: ${b.name}`, "good");
+      if (ACM.Game.toast) ACM.Game.toast(`🏅 Badge earned: ${b.name}! See it in the menu: press Esc (or tap ❚❚) and open 🏅 Badges.`, "good");
       if (ACM.Audio) ACM.Audio.sfx("good");
     });
   }
@@ -112,13 +117,13 @@ ACM.Achievements = (function () {
     due.forEach((id, i) => {
       const b = LIST.find((x) => x.id === id); if (!b) return;
       setTimeout(() => {
-        if (ACM.Guide && ACM.Guide.sendText) ACM.Guide.sendText({ from: b.from, text: `${b.text} (🏅 Badge: ${b.name})` }, "ach_" + id);
+        if (ACM.Guide && ACM.Guide.sendText) ACM.Guide.sendText({ from: b.from, text: `${b.text} (🏅 Badge: ${b.name}. Press Esc or tap ❚❚, then open 🏅 Badges to see it.)` }, "ach_" + id);
       }, 3200 + i * 1500);
     });
   }
 
   /* ---------------------------------------------------------------- the Badges tab */
-  const COLS = [0, 3, 6, 9, 12, 15, 2, 5, 8, 11];
+  const COLS = [0, 3, 6, 9, 12, 15, 2, 5, 8, 11, 14];
   function caseHtml() {
     const s = S(); if (!s) return "";
     const a = A(s);
@@ -126,11 +131,11 @@ ACM.Achievements = (function () {
     const cells = LIST.map((b, i) => {
       const got = a.got[b.id] != null, [have, need] = b.prog(s);
       const pct = Math.round(100 * Math.min(1, have / Math.max(1, need)));
-      return `<div class="ach-cell ${got ? "earned" : "locked"}" title="${esc(b.desc)}">
+      return `<div class="ach-cell ${got ? "earned" : "locked"}" title="${esc(b.desc + (b.req ? " " + b.req : ""))}">
           <span class="badge-medal ${got ? "earned" : "locked"}" style="width:56px;height:70px"><canvas data-ach-badge="${COLS[i]}" data-earned="${got ? 1 : 0}"></canvas><span class="badge-ico" style="font-size:22px">${got ? b.icon : "?"}</span></span>
           <span class="badge-name">${esc(b.name)}</span>
-          <span class="ach-desc">${esc(b.desc)}</span>
-          ${got ? `<span class="ach-when">Earned day ${a.got[b.id]}</span>` : `<span class="pm-bar ach-bar"><b style="width:${pct}%"></b></span><span class="ach-when">${have} / ${need}${b.id === "chatty" || b.id === "shoplocal" ? " (best day)" : ""}</span>`}
+          <span class="ach-desc">${esc(b.desc)}</span>${b.req ? `<span class="ach-desc ach-req">${esc(b.req)}</span>` : ""}
+          ${got ? `<span class="ach-when">Earned day ${a.got[b.id]}</span>` : `<span class="pm-bar ach-bar"><b style="width:${pct}%"></b></span><span class="ach-when">${b.id === "frient" ? `${have} planted · ${need - 1} harvested` : `${have} / ${need}${b.id === "chatty" || b.id === "shoplocal" ? " (best day)" : ""}`}</span>`}
         </div>`;
     }).join("");
     return `<h3 class="ach-h">🏅 Achievements</h3>

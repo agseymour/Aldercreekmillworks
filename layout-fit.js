@@ -7,6 +7,8 @@ window.ACM = window.ACM || {};
  *  - Width: the game view is always 500 px tall inside, but its width follows the room available, from the classic
  *    1.68:1 up to 2.8:1, so wide screens show more of the world instead of dark bars at the sides.
  * The D-pad is pinned to the canvas's corner.
+ *  - Mini-games in a window: on a short screen (a Chromebook, or any laptop with display scaling) the picture
+ *    of a mini-game shrinks just enough that the buttons and messages under it stay on screen without scrolling.
  */
 ACM.Fit = (function () {
   const MIN_AR = 840 / 500, MAX_AR = 2.8, VIEW_H = 500, MAX_H = 640;
@@ -33,6 +35,46 @@ ACM.Fit = (function () {
     if (pad) { pad.style.top = cv.offsetTop + cv.offsetHeight - pad.offsetHeight - 12 + "px"; pad.style.left = cv.offsetLeft + 12 + "px"; pad.style.bottom = "auto"; }
   }
   const later = () => { if (!raf) raf = requestAnimationFrame(fit); };
+
+  /* ---- mini-game windows ---- */
+  // the play areas of mini-games (not reading pictures like a machine's info card, which can scroll)
+  const GAME_CV = "#fx-canvas, #fg-cv, #edge-cv, #tape-canvas, #ms-cv, #dl-pad, #dl-meter-cv, #sf-art, .work-fx .insp-cv";
+  const MIN_H = 90;               // never smaller than this (px tall), or the game gets hard to see
+  let mraf = 0;
+  function fitModal() {
+    mraf = 0;
+    const body = document.getElementById("modal-body");
+    if (!body || !body.offsetParent) return;
+    const cvs = Array.from(body.querySelectorAll(GAME_CV));
+    if (!cvs.length) return;
+    // back to full size first, then measure what doesn't fit
+    cvs.forEach((cv) => {
+      if (cv.dataset.fitMax == null) cv.dataset.fitMax = cv.style.maxWidth || "";
+      cv.style.maxWidth = cv.dataset.fitMax;
+    });
+    let over = body.scrollHeight - body.clientHeight;
+    if (over <= 1) return;
+    // take the room from the tallest picture first
+    cvs.sort((a, b) => b.offsetHeight - a.offsetHeight);
+    for (const cv of cvs) {
+      const h = cv.offsetHeight, w = cv.offsetWidth;
+      if (!h || !w || h <= MIN_H) continue;
+      const nh = Math.max(MIN_H, h - over - 2);
+      cv.style.maxWidth = Math.floor((nh * w) / h) + "px";
+      over = body.scrollHeight - body.clientHeight;
+      if (over <= 1) break;
+    }
+  }
+  const modalLater = () => { if (!mraf) mraf = requestAnimationFrame(fitModal); };
+  window.addEventListener("resize", modalLater);
+  document.addEventListener("fullscreenchange", modalLater);
+  window.addEventListener("DOMContentLoaded", () => {
+    const body = document.getElementById("modal-body"), overlay = document.getElementById("modal-overlay");
+    if (!body || !window.MutationObserver) return;
+    // a new window, a new step in the same window, or the window being shown
+    new MutationObserver(modalLater).observe(body, { childList: true });
+    if (overlay) new MutationObserver(modalLater).observe(overlay, { attributes: true, attributeFilter: ["class"] });
+  });
   window.addEventListener("resize", later);
   window.addEventListener("orientationchange", later);
   document.addEventListener("fullscreenchange", later);
@@ -42,5 +84,5 @@ ACM.Fit = (function () {
     ["app-shell", "top-hud", "hotbar-wrap", "interaction-banner", "objective-bar"].forEach((id) => { const el = document.getElementById(id); if (el) ro.observe(el); });
   });
   window.addEventListener("load", later);
-  return { fit: later };
+  return { fit: later, fitModal: modalLater };
 })();

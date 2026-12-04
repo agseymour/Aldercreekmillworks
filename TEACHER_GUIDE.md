@@ -1,9 +1,10 @@
 # Blomidon Millworks: Teacher Guide
 
 ## Setting up a class
-1. Pick a class code (e.g. `PRODTECH11A`) and tell students to type it on the start screen.
+1. Pick a class code (e.g. `PRODTECH11A`).
 2. Open `teacher.html` (also linked from the student start screen, "Teacher? Open the class dashboard").
 3. Enter the class code and a teacher PIN (4+ characters). The first time you open a new class code you'll also be asked for the school setup code (see `SUPABASE_SETUP.md`), and the PIN you typed becomes that class's teacher PIN.
+4. Now tell students the class code to type on the start screen. **Do step 3 first:** once `supabase-classes.sql` has been run, a student can only start a new workshop with a class code a teacher has already opened on the dashboard. A mistyped code is refused ("Class code … isn't set up"), so students don't end up in a class you can't see. Workshops that already exist keep working.
 
 Students don't need accounts: each uses a workshop name plus a 4-digit PIN to protect their save. After the first visit, the start screen lists recent workshops on that browser, so students tap their name and type only their PIN. On their own device they can tick **Keep me signed in** to skip the PIN too. On shared lab computers, remind them to use **Sign out** in the pause menu (Esc).
 

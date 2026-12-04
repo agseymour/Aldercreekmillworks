@@ -3014,6 +3014,12 @@ ACM.Game = (function () {
           } else {
             if (pinHash) { Mem.forgetPin(classCode, shopName); renderRecents(); fail("Please type your PIN to sign in again.", "input-pin"); return; }
             if (!/^\d{4}$/.test(pin)) { fail("New workshop: choose a PIN of exactly 4 numbers, and remember it.", "input-pin"); return; }
+            // a new workshop needs a class code the teacher has already opened on the class dashboard
+            if (!$in("input-class-code").value.trim()) { fail("Enter the class code your teacher gave you.", "input-class-code"); return; }
+            if (!result.unreachable && ACM.CloudSync.classExists) {
+              const known = await ACM.CloudSync.classExists(classCode);
+              if (known === false) { fail(`Class code "${classCode}" isn't set up. Check the code with your teacher: they need to open it on the class dashboard first.`, "input-class-code"); return; }
+            }
             state.classCode = classCode;
             state.shopName = shopName;
             state.pin = pin;

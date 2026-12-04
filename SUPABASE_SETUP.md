@@ -13,6 +13,11 @@ what keeps saves safe is the database setup below, not the key.
 
 Until the script has been run, the game falls back to the old open tables, so nothing breaks in between.
 
+3. Then run `supabase-classes.sql` the same way (no editing needed). After that, students can only start a
+   **new** workshop with a class code a teacher has already opened on the dashboard; a mistyped or made-up
+   code is refused at sign-in, and the database itself refuses a new save under an unknown class code.
+   Existing workshops keep working whatever their class code. Until this script is run, any class code works.
+
 ## What is protected after that
 
 * **No direct table access.** The public key can't read, change or delete rows in `acm_saves` or
