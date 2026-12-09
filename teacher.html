@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blomidon Millworks – Teacher Dashboard</title>
 <style>
+  table.mini { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+  table.mini th, table.mini td { text-align: left; padding: 4px 6px; border-bottom: 1px solid rgba(127,127,127,.25); vertical-align: top; }
+  table.mini th { font-size: 12px; opacity: .75; }
   :root { --bg:#f6f1e6; --card:#fffdf7; --ink:#2a1d12; --mute:#6f5d4b; --line:#e3d8c3; --brand:#8a5a2c; --good:#2f7d46; --warn:#b7791f; --bad:#b4372b; --accent:#2b6a8f; }
   @media (prefers-color-scheme: dark) { :root { --bg:#1d1812; --card:#2a231a; --ink:#f1e8d8; --mute:#b9a78e; --line:#43392b; --brand:#e0a85c; --good:#6fcf8b; --warn:#f0b955; --bad:#ff8b7b; --accent:#7ec1e6; } }
   * { box-sizing:border-box; }
@@ -91,6 +94,7 @@
 <script src="data-repairs.js?v=107"></script>
 <script src="achievements.js?v=132"></script>
 <script src="cloud-sync.js?v=132"></script>
+<script src="assessment.js?v=135"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -185,9 +189,30 @@
       care: dailyCare(s), dust: num(s.sawdustHazard), sweeps: ev.filter((e) => e.t === "sweep").length, waterings: ev.filter((e) => e.t === "water").length,
       checks: ev.filter((e) => e.t === "stack_check").length, glueUps: ev.filter((e) => e.t === "unclamp" && e.state === "ready").length, dents: ev.filter((e) => e.t === "unclamp" && e.state === "dented").length
     };
+    a.sk = skills(s);
     a.flags = flagsFor(a);
     return a;
   }
+
+  // ---- Seymour's skills check: intake before day one, exit after Nell's house (assessment.js) ----
+  const AS = window.ACM && ACM.Assessment;
+  function skillRec(r) {
+    if (!r || typeof r !== "object" || !Array.isArray(r.qs)) return null;
+    const qs = r.qs.map(String).filter((id) => AS.byId(id)), ans = Object.create(null);
+    const src = r.ans && typeof r.ans === "object" ? r.ans : {};
+    qs.forEach((id) => { const x = own(src, id) ? src[id] : null; if (x && typeof x === "object") ans[id] = { p: num(x.p), ok: x.ok === true }; });
+    return { qs, ans, day: num(r.day), at: typeof r.at === "string" ? r.at : "", score: qs.filter((id) => ans[id] && ans[id].ok).length };
+  }
+  function skills(s) {
+    if (!AS) return null;
+    const a = s.assess && typeof s.assess === "object" ? s.assess : {};
+    const pre = skillRec(a.pre), post = skillRec(a.post);
+    return { pre, post, preCats: AS.catScores(pre), postCats: AS.catScores(post), game: AS.gameScores({ assess: { game: a.game, tally: a.tally }, events: Array.isArray(s.events) ? s.events : [] }) };
+  }
+  const skillsCell = (a) => !a.sk || !a.sk.pre ? '<span class="note">not taken</span>'
+    : a.sk.post ? `${a.sk.pre.score} → <strong>${a.sk.post.score}</strong>/${a.sk.pre.qs.length} <span class="${a.sk.post.score > a.sk.pre.score ? "good" : a.sk.post.score < a.sk.pre.score ? "bad" : "warn"}">(${a.sk.post.score - a.sk.pre.score >= 0 ? "+" : ""}${a.sk.post.score - a.sk.pre.score})</span>`
+    : `${a.sk.pre.score}/${a.sk.pre.qs.length} <span class="note">· exit pending</span>`;
+  const skillsSort = (a) => (!a.sk || !a.sk.pre ? -99 : a.sk.post ? 100 + a.sk.post.score - a.sk.pre.score : a.sk.pre.score);
 
   function flagsFor(a) {
     const f = [];
@@ -240,6 +265,7 @@
     ["bays", "Workshop bays", (a) => `${a.bays}/2`, (a) => a.bays],
     ["draft", "Drafting", (a) => `${a.lessonsDone}/4 lessons${a.designs ? ` · ${a.designs} design${a.designs === 1 ? "" : "s"} (${pct(a.planAcc)} accurate)` : ""}`, (a) => a.lessonsDone * 100 + a.designs],
     ["story", "Story", (a) => `${a.story}/${STORY_TOTAL}`, (a) => a.story],
+    ["skills", "Skills check (intake → exit)", skillsCell, skillsSort],
     ["care", "Daily care (last 10 class days)", (a) => (a.care.on ? `<span class="barbg"><span class="bar" style="width:${a.care.visits10 * 7}px"></span></span>${a.care.visits10}/10${a.dust >= 75 ? ' <span class="pill warn">dusty</span>' : ""}` : '<span class="note">not yet</span>'), (a) => a.care.visits10],
     ["flags", "Attention", (a) => (a.flags.length ? `<span class="pill flag">${a.flags.length}</span>` : '<span class="good">✓</span>'), (a) => a.flags.length]
   ];
@@ -255,6 +281,7 @@
       ["Avg permits", mean((s) => s.permitsPassed).toFixed(1) + "/" + PERMITS.length],
       ["Avg achievements", mean((s) => s.achN).toFixed(1) + "/" + ACH.length],
       ["Commissions delivered", students.reduce((x, s) => x + s.delivered, 0)],
+      ["Skills check (avg intake → exit)", (() => { const t = students.filter((s) => s.sk && s.sk.pre), d = t.filter((s) => s.sk.post); if (!t.length) return "—"; const m = (f, a) => (a.reduce((x, s) => x + f(s), 0) / a.length).toFixed(1); return d.length ? `${m((s) => s.sk.pre.score, d)} → ${m((s) => s.sk.post.score, d)}` : m((s) => s.sk.pre.score, t) + " / 10"; })()],
       ["Need attention", students.filter((s) => s.flags.length).length]
     ].map(([l, v]) => `<div class="card tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
 
@@ -319,6 +346,20 @@
     }).join("");
     return out ? `<div style="margin-top:8px"><strong>Still to review</strong>${out}</div>` : "";
   }
+  function skillsCard(s) {
+    if (!AS || !s.sk) return "";
+    const k = s.sk;
+    if (!k.pre) return `<div class="card"><h3>Skills check</h3><p class="note">No intake check on record. It's given on a new workshop's first sign-in, before Nell's house is restored.</p></div>`;
+    const frac = (r) => (r.n ? `${r.ok}/${r.n}` : "—");
+    const rows = AS.CATS.map((c) => { const g = k.game[c.id]; return `<tr><td>${c.icon} ${esc(c.name)}</td><td>${frac(k.preCats[c.id])}</td><td>${g.n ? pct(g.pct) + ` <span class="note">(${g.ok}/${g.n})</span>` : "—"}</td><td>${k.post ? frac(k.postCats[c.id]) : "—"}</td></tr>`; }).join("");
+    const mark = (r, id) => { const x = r && r.ans[id]; return !x ? '<span class="note">—</span>' : x.ok ? '<span class="good">✓</span>' : x.p < 0 ? '<span class="warn">not sure</span>' : '<span class="bad">✗</span>'; };
+    const qRows = k.pre.qs.map((id) => { const q = AS.byId(id); const pick = (r) => { const x = r && r.ans[id]; return x && x.p >= 0 && !x.ok ? ` title="Chose: ${esc(q.o[x.p] || "")}"` : ""; };
+      return `<tr><td><span class="note">${esc((AS.CATS.find((c) => c.id === q.cat) || {}).name || "")}</span><br>${esc(q.q)}<br><span class="note">Answer: ${esc(q.o[0])}</span></td><td${pick(k.pre)}>${mark(k.pre, id)}</td><td${pick(k.post)}>${k.post ? mark(k.post, id) : '<span class="note">—</span>'}</td></tr>`; }).join("");
+    return `<div class="card"><h3>Skills check: ${k.pre.score}/${k.pre.qs.length} at intake (day ${k.pre.day})${k.post ? ` → ${k.post.score}/${k.post.qs.length} at exit (day ${k.post.day})` : " · exit check after Nell's house"}</h3>
+      <table class="mini"><thead><tr><th>Category</th><th>Intake</th><th>In-game accuracy</th><th>Exit</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="note">In-game accuracy: measuring &amp; squaring challenges, drafting plans, trade quizzes, safety permit tests, orienting boards with the grain, choosing drill bits, fastening and cabin trade questions${k.post ? ", up to the exit check" : " so far"}.</p>
+      <details style="margin-top:6px"><summary>The ${k.pre.qs.length} questions (hover a ✗ to see what was chosen)</summary><table class="mini"><thead><tr><th>Question</th><th>Intake</th><th>Exit</th></tr></thead><tbody>${qRows}</tbody></table></details></div>`;
+  }
   function renderDetail() {
     const s = students.find((x) => x.name === selected);
     if (!s) { $("detail").innerHTML = '<p class="note">Select a student above to see their detail.</p>'; return; }
@@ -331,6 +372,7 @@
         <div class="row"><span>Abandoned mid-build</span><span class="${s.dropped >= 3 ? "warn" : ""}">${s.dropped}${s.dropped ? ` (${s.droppedMistakes} mistake${s.droppedMistakes === 1 ? "" : "s"} on those attempts)` : ""}</span></div>
         <div class="row"><span>Machine use without a permit</span><span class="${s.noPermit ? "bad" : ""}">${s.noPermit}</span></div>
         <div class="row"><span>Certification exams passed</span><span>${s.examsPassed}/${s.examsTaken}</span></div></div>
+      ${skillsCard(s)}
       <div class="card"><h3>Quiz accuracy by topic (weakest first)</h3>${catRows}</div>
       <div class="card"><h3>Safety permits</h3>${permRows}${lastMiss(s)}</div>
       <div class="card"><h3>Achievements (${s.achN}/${ACH.length})</h3>${s.ach.map((x) => `<div class="row"><span>${x.icon} ${esc(x.name)} <span class="note">· ${esc(x.desc)}</span></span><span class="${x.day != null ? "good" : "note"}" style="white-space:nowrap">${x.day != null ? "✓ day " + x.day : "not yet"}</span></div>`).join("")}
@@ -363,8 +405,10 @@
   }
 
   function csv() {
-    const head = ["student", "last_saved", "days", "stars", "tier", "delivered", "excellent", "good", "fair", "rough", "mistakes_early", "mistakes_recent", "quiz_answered", "quiz_correct", "permits_passed", "permit_attempts", "measure_ok", "measure_tries", "story_stage", "no_permit_events", "dropped_mid_build", "built", "pending_handover", "repairs", "bays", "draft_lessons", "designs", "plan_accuracy", "care_visits_last10", "care_last_visit", "sweeps", "stack_checks", "glueups_clean", "glueups_dented", "waterings", "achievements", "achievements_earned", "flags"];
-    const rows = students.map((s) => [s.name, s.updated || "", s.days, s.stars.toFixed(2), s.tier, s.delivered, s.q.Excellent, s.q.Good, s.q.Fair, s.q.Rough, s.early == null ? "" : s.early.toFixed(2), s.late == null ? "" : s.late.toFixed(2), s.quizN, s.quizOk, s.permitsPassed, s.permitAttempts, s.measureOk, s.measureTries, s.story, s.noPermit, s.dropped, s.builds, s.pending, s.repairs.length, s.bays, s.lessonsDone, s.designs, s.planAcc == null ? "" : s.planAcc.toFixed(2), s.care.visits10, s.care.last, s.sweeps, s.checks, s.glueUps, s.dents, s.waterings, s.achN, s.ach.filter((x) => x.day != null).map((x) => x.name).join("; "), s.flags.join("; ")]);
+    const head = ["student", "last_saved", "days", "stars", "tier", "delivered", "excellent", "good", "fair", "rough", "mistakes_early", "mistakes_recent", "quiz_answered", "quiz_correct", "permits_passed", "permit_attempts", "measure_ok", "measure_tries", "story_stage", "no_permit_events", "dropped_mid_build", "built", "pending_handover", "repairs", "bays", "draft_lessons", "designs", "plan_accuracy", "care_visits_last10", "care_last_visit", "sweeps", "stack_checks", "glueups_clean", "glueups_dented", "waterings", "achievements", "achievements_earned", "skills_intake", "skills_exit", ...(AS ? AS.CATS.flatMap((c) => [`${c.id}_intake`, `${c.id}_ingame_pct`, `${c.id}_exit`]) : []), "flags"];
+    const rows = students.map((s) => [s.name, s.updated || "", s.days, s.stars.toFixed(2), s.tier, s.delivered, s.q.Excellent, s.q.Good, s.q.Fair, s.q.Rough, s.early == null ? "" : s.early.toFixed(2), s.late == null ? "" : s.late.toFixed(2), s.quizN, s.quizOk, s.permitsPassed, s.permitAttempts, s.measureOk, s.measureTries, s.story, s.noPermit, s.dropped, s.builds, s.pending, s.repairs.length, s.bays, s.lessonsDone, s.designs, s.planAcc == null ? "" : s.planAcc.toFixed(2), s.care.visits10, s.care.last, s.sweeps, s.checks, s.glueUps, s.dents, s.waterings, s.achN, s.ach.filter((x) => x.day != null).map((x) => x.name).join("; "),
+      s.sk && s.sk.pre ? s.sk.pre.score : "", s.sk && s.sk.post ? s.sk.post.score : "",
+      ...(AS ? AS.CATS.flatMap((c) => [s.sk && s.sk.pre ? s.sk.preCats[c.id].ok : "", s.sk && s.sk.game[c.id].n ? s.sk.game[c.id].pct.toFixed(2) : "", s.sk && s.sk.post ? s.sk.postCats[c.id].ok : ""]) : []), s.flags.join("; ")]);
     const text = [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = `${CLASS}_class_report.csv`; a.click();
   }

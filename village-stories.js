@@ -540,7 +540,7 @@ ACM.Stories = (function () {
       : ts === "cabin" ? "The Split trail is open! Hikers every day. Your cabin is halfway along: fix it up however you like."
       : ts === "open" ? "The Split trail is OPEN. MacLeod is waiting for you at the lookoff, at the very end."
       : ts === "sponsored" ? "Funded! The crew is working on the Split trail tonight. Come back in the morning."
-      : ts ? "MacLeod's plan for the Split trail: new stairs, two footbridges and a lookoff platform. It needs a sponsor. Talk to him."
+      : ts ? "MacLeod's plan for the Split trail: new stairs, two footbridges and the lookoff cleared. It needs a sponsor. Talk to him."
       : flag("capeSplitTrust") ? "The Cape Split trailhead belongs to everyone now. The trail itself needs a lot of work: washed-out stairs, two rotten bridges. One day, with a Trail Fund..."
       : v.b >= 1 ? "Keep an eye on the Town Hall: there's a petition going around to keep the Cape Split trail open to everyone."
       : "The Cape Split trail is the pride of the valley. Your trailhead kiosk sends hikers off the right way.";
@@ -569,7 +569,7 @@ ACM.Stories = (function () {
   const TRAIL_STAGES = [
     { name: "Clear the washouts and rebuild the trail stairs", cost: 1500 },
     { name: "Two new footbridges over the gullies", cost: 2500 },
-    { name: "A lookout platform over the Minas Basin", cost: 4000 }
+    { name: "Reopen the lookoff at the end of the Split", cost: 4000 }
   ];
   function openTrailFund() {
     if (ACM.Trail) { ACM.Trail.openFund(); return; }

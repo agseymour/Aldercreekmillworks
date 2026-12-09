@@ -15,6 +15,13 @@ Students don't need accounts: each uses a workshop name plus a 4-digit PIN to pr
 - **Drafting**: lessons completed, designs made, and how accurately students labelled their own plans.
 - **Exports**: class summary CSV and a raw events CSV (every logged action, by game day).
 
+## Seymour's skills check (pre and post assessment)
+- **Intake**: the first time a new workshop signs in, before any gameplay, Seymour welcomes the student and asks **10 quick multiple-choice questions**, two from each of five categories: **Measurement, Using a square, Safety, Wood grain, Tool use**. Each question has a small picture (a tape measure reading, a square against a board, a machine). The questions are drawn at random from a pool of 33. Students are **not told** whether they were right; every question also offers *I'm not sure*, which counts as incorrect, to cut down on lucky guesses.
+- **Exit**: the morning after Nell's house is restored, Seymour comes back and asks the **same 10 questions**, with the options reshuffled. The student then sees their intake score, their in-game accuracy in the same five categories, and their exit score.
+- **In-game accuracy** comes from what the game already logs: measuring and squaring challenges around the village, drafting plans, trade quizzes, safety permit tests, setting boards down the right way for the grain, choosing drill bits, fastening, and the cabin trade questions.
+- **On the dashboard**: the *Skills check* column shows intake → exit (and the change). A student's detail panel has the per-category table and, under a fold, every question with ✓ / ✗ / *not sure* at intake and exit (hover a ✗ to see the answer chosen). The class CSV has the intake and exit totals and, per category, the intake, in-game and exit scores.
+- Workshops that already existed get the intake the next time they sign in, as long as Nell's house isn't restored yet. The teacher test panel can run either check at any time.
+
 ## Daily chores (real-calendar engagement)
 Four small chores follow the **real** calendar, so coming back each class day pays off:
 - **Drying stack** (outside the workshop's east wall): students sticker boards and check them once a class day with a moisture-meter mini-game. Three checks bring the boards to kiln-dry grade (+10% pay on a commission built from them). If nobody checks for more than 2 class days in a row, a board cups and is lost (never more than a quarter of the stack).
@@ -45,7 +52,7 @@ Once a student has fully restored Nell's house, Ranger MacLeod texts about reope
 
 The cabin has **ten renovations**, each with a trade question: the 3-4-5 diagonal check, rafter lengths by Pythagoras, the chimney 3-2-10 rule, the 900 mm guard height, and stove clearances. Some are built on site with cash, lumber, logs and a tool. Three (the door and sashes, the kitchen counter, and a heritage king-size bed frame) are full commissions built in the workshop and delivered to the cabin. One means buying at least 8 furnishings from the neighbours. Finishing all ten earns the **Trailblazer** badge and the title *Keeper of the Split*.
 
-Getting the cabin also unlocks **fast travel**: glowing rings by the workshop door, in the homestead's front yard, and beside the cabin. Press E on a ring to travel (10 game minutes, no energy). Students can sleep at the cabin for free once the bed is built.
+Getting the cabin also unlocks **fast travel**: glowing rings by the workshop door, in the homestead's front yard, and beside the cabin. Press E on a ring to travel (10 game minutes, no energy). Students can sleep at the cabin for free from the first night: on the old ranger's bunk at first, then in the heritage bed once it's built.
 
 ## Things to know
 - Run `supabase-secure.sql` once (see `SUPABASE_SETUP.md`) to lock down saves. Until the cloud is set up, the dashboard only sees saves made on the same device.

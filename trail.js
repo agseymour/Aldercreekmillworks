@@ -5,11 +5,11 @@ window.ACM = window.ACM || {};
  *
  *   1. The morning after Nell's house is made whole, Ranger MacLeod texts: come and see him at the Parks Office.
  *   2. He shows you his plan for the washed-out Split trail. Sponsor it with a donation, cedar for the stairs and
- *      bridges, white oak for the lookoff platform, and the Frient badge (more trees planted than harvested).
+ *      bridges, white oak for the stair rails, and the Frient badge (more trees planted than harvested).
  *   3. The crew works overnight. In the morning the barricade behind the Parks Office is gone: walk off the top of
  *      the village map into the trail (a long, narrow walk through the woods), and on to the Cape Split lookoff,
  *      a clearing on the cliff with the sea stacks of the voyage far below.
- *   4. MacLeod is waiting at the railing. He thanks you and, in honour of the donation, gives you the old ranger's
+ *   4. MacLeod is waiting on the grass at the cliff's edge. He thanks you and, in honour of the donation, gives you the old ranger's
  *      log cabin halfway along the trail. Nell's glowing stone opens fast travel: rings by the workshop, the
  *      homestead and the cabin.
  *   5. Ten renovations make the cabin a cozy home (builds with materials and a trade question, three pieces built
@@ -46,7 +46,7 @@ ACM.Trail = (function () {
   const NEED = [
     { kind: "cash", n: DONATION, label: `A $${DONATION.toLocaleString()} donation to the Trail Fund`, why: "the crew's wages, the hardware, the hauling" },
     { kind: "lumber", id: "cedar_s4s", n: 12, label: "12 Eastern Red Cedar boards", why: "rot-proof treads for the new stairs and the decks of two footbridges" },
-    { kind: "lumber", id: "white_oak_rough", n: 6, label: "6 Rough-Sawn White Oak boards", why: "posts and beams for the lookoff platform, strong enough to lean on over a 100 m drop" },
+    { kind: "lumber", id: "white_oak_rough", n: 6, label: "6 Rough-Sawn White Oak boards", why: "posts and handrails for the steep stairs down into the gullies, strong enough to catch a slip" },
     { kind: "badge", id: "frient", label: "The Frient badge (Friend of the Ents): plant more trees than you've harvested", why: "MacLeod won't put the name of someone who clear-cuts on his trail" }
   ];
   function needState(s, n) {
@@ -172,7 +172,6 @@ ACM.Trail = (function () {
   }
   const STAIRS = [[76, 81], [12, 17]];
   const LW = 40, LH = 30, EDGE = 13;                 // the lookoff: the cliff edge is row 13
-  const PLAT = { x0: 17, x1: 22, y0: 10, y1: 13 };   // the platform juts out over the edge
   // tile kinds for the area maps
   const K = { FLOOR: 0, PATH: 1, WATER: 2, BRIDGE: 4, STAIR: 8, CLEAR: 9, BANK: 10, VOID: 11, DECK: 12 };
 
@@ -232,7 +231,7 @@ ACM.Trail = (function () {
     prop("sign", pathX(54) + 2, 55, { text: "Old Ranger's Cabin" });
     prop("sign", pathX(37) - 2, 37, { text: "Lookoff 2 km" });
     prop("bench", pathX(22) + 4, 22);
-    prop("sign", pathX(8) + 2, 8, { text: "Lookoff  Stay behind the rail" });
+    prop("sign", pathX(8) + 2, 8, { text: "Lookoff ahead  Stay back from the edge" });
     scen.forEach((q) => { blocked[I(q.tx, q.ty)] = 1; });
     const by = (tx, ty) => ty * T + 31;
     const entities = [];
@@ -263,10 +262,9 @@ ACM.Trail = (function () {
     const w = LW, h = LH, tiles = new Uint8Array(w * h), blocked = new Uint8Array(w * h), I = (x, y) => y * w + x;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const k = I(x, y);
-      if (y < EDGE || (y === EDGE && (x < PLAT.x0 || x > PLAT.x1))) { tiles[k] = K.VOID; blocked[k] = 1; }
+      if (y <= EDGE) { tiles[k] = K.VOID; blocked[k] = 1; }
       else tiles[k] = K.CLEAR;
     }
-    for (let y = PLAT.y0; y <= PLAT.y1; y++) for (let x = PLAT.x0; x <= PLAT.x1; x++) { tiles[I(x, y)] = K.DECK; blocked[I(x, y)] = y === PLAT.y0 ? 1 : 0; }
     for (let y = EDGE + 1; y < h; y++) { const cx = 19 + Math.round(Math.sin(y / 3) * 0.6); for (let x = cx; x <= cx + 1; x++) tiles[I(x, y)] = K.PATH; }
     const trees = [], props = [], entities = [];
     const TYPES = ["pine", "cedar", "birch", "pine", "maple"];
@@ -285,14 +283,13 @@ ACM.Trail = (function () {
     blocked[I(25, 14)] = 1;                         // the dedication plaque's post
     trees.forEach((t) => entities.push({ k: "ntree", by: t.ty * T + 30, x: t.tx * T + 16, t }));
     props.forEach((p) => entities.push({ k: "prop", by: p.ty * T + 31, x: p.tx * T + 16, p }));
-    entities.push({ k: "custom", by: PLAT.y0 * T + 20, x: (PLAT.x0 + 3) * T, draw: (c) => drawPlatformRail(c) });
     entities.push({ k: "custom", by: 14 * T + 28, x: 25 * T + 16, draw: (c) => drawPlaque(c, 25 * T + 16, 14 * T + 28) });
     return {
       id: "lookoff", name: "Cape Split Lookoff", camLift: 90, w, h, tiles, blocked, entities, trees,
       exits: [{ x0: 0, x1: w - 1, y0: h - 0.55, y1: h, to: "trail", entry: "north" }],
       entries: { south: { x: 19, y: h - 3, face: "up" } },
       stationsBase: [
-        { id: "lookoff_view", shortLabel: "The view", prompt: "Lean on the railing and take in the view", ix: 19.9, iy: 12.2, hit: { x: PLAT.x0, y: PLAT.y0, w: 6, h: 3 } },
+        { id: "lookoff_view", shortLabel: "The view", prompt: "Sit in the grass at the cliff's edge and take in the view", ix: 19.9, iy: EDGE + 1.3, hit: { x: 16, y: EDGE, w: 8, h: 2 } },
         { id: "lookoff_plaque", shortLabel: "Plaque", prompt: "A bronze plaque on a cedar post", ix: 25.5, iy: 15.5, hit: { x: 25, y: 14, w: 1, h: 1 } }
       ]
     };
@@ -367,7 +364,7 @@ ACM.Trail = (function () {
           // the lookoff's cliff lip: grass brow, then a red sandstone face falling away (the bay is drawn behind)
           if (id === "lookoff") {
             const edge = (EDGE + 1) * T + Math.round((vnoise(px, 0, 22, 831) - 0.5) * 10);
-            if (py >= edge - 16 && !(tx >= PLAT.x0 - 1 && tx <= PLAT.x1 + 1 && ty >= PLAT.y0)) { const l = (vnoise(px, py, 5, 832) * 3) | 0; put(i, winter ? hx(["#a8b4bf", "#c8d2dc", "#e6edf3"][l]) : hx(["#6a2e22", "#8e4430", "#b4623e"][l])); }
+            if (py >= edge - 16) { const l = (vnoise(px, py, 5, 832) * 3) | 0; put(i, winter ? hx(["#a8b4bf", "#c8d2dc", "#e6edf3"][l]) : hx(["#6a2e22", "#8e4430", "#b4623e"][l])); }
           }
           continue;
         }
@@ -433,18 +430,6 @@ ACM.Trail = (function () {
     c.fillStyle = "#8a6238"; c.fillRect(x + 1, y + 3, w - 2, 3);
     c.fillStyle = "#b48650"; c.fillRect(x + 1, y + 3, w - 2, 1);
     for (let px = x; px <= x + w - 4; px += Math.max(16, (w - 4) / 3)) { c.fillStyle = "#3a2414"; c.fillRect(px, y + 2, 5, 12); c.fillStyle = "#7a5430"; c.fillRect(px + 1, y + 3, 3, 10); }
-  }
-  // the lookoff railing along the end of the platform, and the posts dropping away beneath it
-  function drawPlatformRail(c) {
-    const x0 = PLAT.x0 * T - 4, x1 = (PLAT.x1 + 1) * T + 4, y = PLAT.y0 * T + 8;
-    c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(x0, PLAT.y0 * T + 2, x1 - x0, 8);
-    c.fillStyle = "#3a2414"; c.fillRect(x0, y - 10, x1 - x0, 6);
-    c.fillStyle = "#a87a48"; c.fillRect(x0 + 1, y - 9, x1 - x0 - 2, 3);
-    c.fillStyle = "#d4a46a"; c.fillRect(x0 + 1, y - 9, x1 - x0 - 2, 1);
-    for (let px = x0; px <= x1 - 5; px += 24) { c.fillStyle = "#3a2414"; c.fillRect(px, y - 10, 5, 22); c.fillStyle = "#8a6238"; c.fillRect(px + 1, y - 9, 3, 20); }
-    c.fillStyle = "#3a2414"; c.fillRect(x0, y - 2, x1 - x0, 3);
-    // side rails down the platform's edges
-    [x0, x1 - 5].forEach((sx) => { c.fillStyle = "#3a2414"; c.fillRect(sx, y - 10, 5, (EDGE - PLAT.y0 + 1) * T); c.fillStyle = "#a87a48"; c.fillRect(sx + 1, y - 9, 3, (EDGE - PLAT.y0 + 1) * T - 2); });
   }
   function drawPlaque(c, x, y) {
     c.fillStyle = "rgba(0,0,0,0.25)"; c.fillRect(x - 8, y - 2, 16, 4);
@@ -740,7 +725,7 @@ ACM.Trail = (function () {
     show("MacLeod: The Cape Split Trail", [
       "MacLeod spreads a hand-drawn map across the counter and weighs the corners down with his coffee mug.",
       "\"I heard what happened up at your grandparents' place. Half the village saw the lights. I won't pretend to understand it, but I know a good sign when I see one.\"",
-      "\"So here's my question. The old Split trail is the finest walk in Nova Scotia, and it's been closed since the big storm. The stairs washed out. Both footbridges are rotten through. The lookoff platform went over the cliff.\"",
+      "\"So here's my question. The old Split trail is the finest walk in Nova Scotia, and it's been closed since the big storm. The stairs washed out. Both footbridges are rotten through. Half the old lookoff fence went over the cliff, and the brush has swallowed the rest.\"",
       "\"The Province won't pay for it. The Village can't. But a sponsor could. Somebody who builds things, and who plants more trees than they cut. I can't think of anybody else.\"",
       "\"Your grandparents walked to the end of the Split every Sunday, you know. Your grandfather carved the first trail markers. Dreadful lettering. I'd give a lot to see that trail open again.\""
     ], `<div class="item-card" style="margin-top:10px;"><div class="item-title">To sponsor the restoration</div>${needsHtml(s)}</div>
@@ -781,7 +766,7 @@ ACM.Trail = (function () {
   // the Trail Fund board in the Town Hall
   function openFund() {
     const s = S(), t = st(s), done = atLeast(s, "sponsored");
-    const STAGES = [["Clear the washouts and rebuild the trail stairs", "cedar treads"], ["Two new footbridges over the gullies", "cedar decks"], ["A lookoff platform over the Minas Basin", "white oak posts"]];
+    const STAGES = [["Clear the washouts and rebuild the trail stairs", "cedar treads"], ["Two new footbridges over the gullies", "cedar decks"], ["Clear the lookoff: a grassy brow over the Minas Basin", "white oak stair rails"]];
     const body = done ? `<div class="tut-box"><strong>Captain Doucet:</strong> "Fully funded, by one very generous woodworker. The whole council signed the thank-you card. Twice."</div>`
       : t.st === "plan" ? `<div class="tut-box"><strong>Captain Doucet:</strong> "MacLeod's plan is costed and ready. All it needs is a sponsor. Talk to him at the Parks Office."</div>`
       : `<div class="tut-box"><strong>Captain Doucet:</strong> "The trailhead's ours now. The trail beyond it is another matter: the stairs washed out years ago and the bridges are rotten. MacLeod's still pricing it out."</div>`;
@@ -802,7 +787,7 @@ ACM.Trail = (function () {
     G().updateHUD();
     if (ACM.Audio) ACM.Audio.sfx("heart");
     show("The Cape Split Lookoff", [
-      "MacLeod is leaning on the new railing with his hat in his hand. He doesn't turn around right away.",
+      "MacLeod is standing in the long grass at the very edge of the cliff, his hat in his hand. He doesn't turn around right away.",
       "\"Look at that. The Split. The Minas Basin. Twice a day more water pours past those rocks than flows down every river on Earth put together. And it's all ours to look at again.\"",
       "\"I've walked this trail since I was six. I honestly thought I'd never stand here again.\" He takes your hand in both of his and shakes it, and keeps shaking it. \"Thank you. From me, from the village, from every kid who's ever going to stand right here and say 'whoa'. Thank you.\"",
       "\"There's one more thing. You passed the old ranger's cabin on the way up. Hand-hewn spruce logs, a fieldstone hearth. It's falling down, but the bones are good.\"",
@@ -957,37 +942,44 @@ ACM.Trail = (function () {
     if (ACM.CloudSync) ACM.CloudSync.saveToCloud(s);
   }
 
-  /* cabin interior, changing with the renovations and the catalogue */
+  /* cabin interior, changing with the renovations and the catalogue: a log-walled hunting lodge, with the old
+     ranger's bunk to sleep on from the first night, then the heritage bed */
   function cabinRoom(s) {
     s = s || S();
     const R = (id) => renoDone(s, id), A = (id) => !!st(s).acc[id];
     const objs = [];
-    if (A("rug") || R("cozy")) objs.push({ t: "rug", x: 4, y: 5, w: 5, h: 3, c: "#7a3a2a" });
-    if (A("blanket")) objs.push({ t: "rug", x: 1, y: 7, w: 2, h: 2, c: "#b8302a" });
-    if (A("painting")) objs.push({ t: "frames", x: 5, y: 0, w: 2, h: 2, wall: true });
-    if (A("chart")) objs.push({ t: "frames", x: 8, y: 0, w: 2, h: 2, wall: true });
-    if (R("bed")) { objs.push({ t: "bed", x: 1, y: 2, w: 2, h: 2, solid: true }); objs.push({ t: "nightstand", x: 3, y: 2, w: 1, h: 1, solid: true }); }
-    else objs.push({ t: "bunk", x: 1, y: 2, w: 2, h: 2, solid: true });
-    if (R("kitchen")) { objs.push({ t: "kitchen", x: 7, y: 2, w: 3, h: 1, solid: true }); objs.push({ t: "butcher", x: 10, y: 2, w: 1, h: 1, solid: true }); }
+    if (A("rug") || R("cozy")) objs.push({ t: "braided_rug", x: 3, y: 5, w: 6, h: 3 });
+    // on the walls
+    objs.push({ t: "antlers", x: 4, y: 0, w: 2, h: 2, wall: true });
+    objs.push({ t: "paddles", x: 1, y: 0, w: 2, h: 2, wall: true });
+    if (A("painting")) objs.push({ t: "picture", art: "painting", x: 6, y: 0, w: 1, h: 2, wall: true });
+    if (A("chart")) objs.push({ t: "picture", art: "chart", x: 13, y: 0, w: 1, h: 2, wall: true });
+    if (A("snowshoes")) objs.push({ t: "snowshoes", x: 0, y: 0, w: 1, h: 2, wall: true });
+    // furniture
+    if (R("bed")) { objs.push({ t: "lodge_bed", x: 1, y: 2, w: 2, h: 2, solid: true, quilt: A("quilt") }); objs.push({ t: "nightstand", x: 3, y: 2, w: 1, h: 1, solid: true }); }
+    else objs.push({ t: "log_bunk", x: 1, y: 2, w: 2, h: 2, solid: true });
+    if (R("kitchen")) { objs.push({ t: "lodge_kitchen", x: 7, y: 2, w: 3, h: 1, solid: true }); objs.push({ t: "butcher", x: 10, y: 2, w: 1, h: 1, solid: true }); }
     else objs.push({ t: "crate", x: 8, y: 2, w: 1, h: 1, solid: true }, { t: "barrel", x: 9, y: 2, w: 1, h: 1, solid: true });
-    if (R("stove")) objs.push({ t: "stove", x: 11, y: 2, w: 2, h: 1, solid: true });
+    if (R("stove")) objs.push({ t: "hearth", x: 11, y: 2, w: 2, h: 1, solid: true });
     else objs.push({ t: "crate", x: 12, y: 3, w: 1, h: 1, solid: true });
-    objs.push({ t: "table", x: 5, y: 5, w: 2, h: 1, solid: true });
+    objs.push({ t: "lodge_table", x: 5, y: 5, w: 2, h: 1, solid: true });
+    objs.push({ t: "camp_chest", x: 1, y: 6, w: 1, h: 1, solid: true, blanket: A("blanket") });
     if (A("books")) objs.push({ t: "bookcase", x: 11, y: 5, w: 2, h: 1, solid: true });
     if (A("kettle")) objs.push({ t: "shelf", x: 12, y: 7, w: 1, h: 1, items: "jars", solid: true });
-    if (A("lanterns")) objs.push({ t: "lamp", x: 4, y: 3, w: 1, h: 1, solid: true }, { t: "lamp", x: 10, y: 6, w: 1, h: 1, solid: true });
-    if (A("ferns")) objs.push({ t: "plant", x: 1, y: 6, w: 1, h: 1, solid: true }, { t: "plant", x: 12, y: 8, w: 1, h: 1, solid: true });
+    if (A("lanterns")) objs.push({ t: "lantern", x: 4, y: 3, w: 1, h: 1, solid: true }, { t: "lantern", x: 10, y: 6, w: 1, h: 1, solid: true });
+    if (A("ferns")) objs.push({ t: "plant", x: 1, y: 8, w: 1, h: 1, solid: true }, { t: "plant", x: 12, y: 8, w: 1, h: 1, solid: true });
     if (A("spyglass")) objs.push({ t: "map_table", x: 8, y: 6, w: 2, h: 1, solid: true });
     if (!R("sills")) objs.push({ t: "logs", x: 9, y: 7, w: 2, h: 1, solid: true });
     const stations = [{ id: "cabin_plans", label: "Plans table", prompt: "The table: your renovation plans for the cabin", sx: 6, sy: 6, hit: { x: 5, y: 5, w: 2, h: 1 } }];
     if (R("bed")) stations.push({ id: "cabin_bed", label: "Bed", prompt: "Your heritage bed: sleep until morning, free", sx: 2, sy: 4, hit: { x: 1, y: 2, w: 2, h: 2 } });
+    else stations.push({ id: "cabin_bunk", label: "Bunk", prompt: "The old ranger's bunk: sleep until morning, free", sx: 2, sy: 4, hit: { x: 1, y: 2, w: 2, h: 2 } });
     if (R("kitchen")) stations.push({ id: "cabin_kitchen", label: "Kitchen", prompt: "Your cabin kitchen: cook a hot meal from your pack", sx: 8, sy: 3, hit: { x: 7, y: 2, w: 4, h: 1 } });
     if (R("stove")) stations.push({ id: "cabin_stove", label: "Wood stove", prompt: "The wood stove: warm up by the fire (once a day)", sx: 12, sy: 3, hit: { x: 11, y: 2, w: 2, h: 1 } });
     const base = ACM.INTERIORS.cabin;
-    return Object.assign({}, base, { wall: R("logs") ? "#8a5a30" : "#5e5448", floor: R("sills") ? "plank" : "dirt", objs, stations: stations.filter((q) => !q.hidden), bgKey: "cabin" + cabinSig(s) });
+    return Object.assign({}, base, { wall: R("logs") ? "#a8743e" : "#6e6252", chink: R("logs") ? "#e8dcc0" : "#7a7062", floor: R("sills") ? "wideplank" : "dirt", objs, stations: stations.filter((q) => !q.hidden), bgKey: "cabin2" + cabinSig(s) + ACCESSORIES.map((q) => (st(s).acc[q.id] ? 1 : 0)).join("") });
   }
   if (ACM.INTERIORS) {
-    ACM.INTERIORS.cabin = { name: "Your Cabin on the Split", w: 14, h: 10, exit: 7, floor: "plank", wall: "#8a5a30", wallTrim: "#d9b36a", open: [0, 1440], owner: null, windows: [3, 10], objs: [], npc: null, stations: [], variant: (s) => cabinRoom(s) };
+    ACM.INTERIORS.cabin = { name: "Your Cabin on the Split", w: 14, h: 10, exit: 7, floor: "wideplank", wall: "#a8743e", wallStyle: "log", chink: "#e8dcc0", wallTrim: "#8a6a44", open: [0, 1440], owner: null, windows: [3, 10], objs: [], npc: null, stations: [], variant: (s) => cabinRoom(s) };
   }
 
   /* ================================================================== small things to do */
@@ -1085,7 +1077,7 @@ ACM.Trail = (function () {
   }
 
   /* ================================================================== dispatch from main.js */
-  const IDS = ["cabin_door", "trail_bench", "ring_cabin", "ring_workshop", "ring_home", "lookoff_view", "lookoff_plaque", "cabin_plans", "cabin_bed", "cabin_kitchen", "cabin_stove", "cabin_catalogue"];
+  const IDS = ["cabin_door", "trail_bench", "ring_cabin", "ring_workshop", "ring_home", "lookoff_view", "lookoff_plaque", "cabin_plans", "cabin_bed", "cabin_bunk", "cabin_kitchen", "cabin_stove", "cabin_catalogue"];
   function handles(id) {
     if (id === "npc:macleod") return !!(ACM.World && ACM.World.inArea && ACM.World.inArea() === "lookoff" && st().st === "open");
     return IDS.includes(id);
@@ -1101,12 +1093,18 @@ ACM.Trail = (function () {
     else if (id === "cabin_catalogue") openCatalogue();
     else if (id === "cabin_stove") stove();
     else if (id === "cabin_kitchen") { if (G()._t.openHomeKitchen) G()._t.openHomeKitchen(); }
-    else if (id === "cabin_bed") {
-      G().openModal("Your Heritage Bed", `<p>The king-size bed you built, under Mrs. Gable's quilt. Sleep here tonight?</p><p class="item-meta">You'll wake at 6:00 AM with full energy, right here on the Split.</p>
-        <div class="dialog-actions"><button class="btn-brass" id="tr-sleep" data-space>Sleep</button><button class="btn-wood btn-sm" data-act="close">Not yet</button></div>`);
-      document.getElementById("tr-sleep").onclick = () => G().sleepWithFade(null, { free: true });
-    }
+    else if (id === "cabin_bed" || id === "cabin_bunk") sleepHere(id === "cabin_bed");
     return true;
+  }
+  /* sleep at the cabin: the old ranger's bunk from the first night, the heritage bed once it's built */
+  function sleepHere(bed) {
+    const s = S(), hh = Math.floor((s.timeMin || 0) / 60), mm = String(Math.floor((s.timeMin || 0) % 60)).padStart(2, "0");
+    const when = `It's ${((hh + 11) % 12) + 1}:${mm} ${hh < 12 ? "AM" : "PM"}.`;
+    const what = bed ? `The king-size bed you built, under ${st(s).acc.quilt ? "Mrs. Gable's log-cabin quilt" : "a red-and-black wool blanket"}.`
+      : `The old ranger's bunk: a pole frame, a thin mattress and a scratchy army blanket. ${renoDone(s, "roof") ? "At least the roof doesn't leak any more." : "You can see a star or two through the roof."}`;
+    G().openModal(bed ? "Your Heritage Bed" : "The Ranger's Bunk", `<p>${when} ${what} Sleep here tonight?</p><p class="item-meta">You'll wake at 6:00 AM with full energy, right here on the Split. No charge.</p>
+      <div class="dialog-actions"><button class="btn-brass" id="tr-sleep" data-space>Sleep</button><button class="btn-wood btn-sm" data-act="close">Not yet</button></div>`);
+    document.getElementById("tr-sleep").onclick = () => G().sleepWithFade(null, { free: true });
   }
   function wire() {
     const body = document.getElementById("modal-body");

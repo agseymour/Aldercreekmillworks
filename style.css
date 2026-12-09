@@ -1265,3 +1265,42 @@ body.fs #game-canvas { max-width: none; }
 .trail-needs { list-style: none; margin: 8px 0 4px; padding: 0; font-size: 0.9rem; }
 .trail-needs li { margin: 4px 0; padding: 4px 8px; border-radius: 6px; background: rgba(185, 28, 28, 0.07); }
 .trail-needs li.ok { background: rgba(21, 128, 61, 0.1); }
+
+/* ---- Seymour's skills check (assessment.js): a full-screen card before the first day and after Nell's house ---- */
+#assess-ov { position: fixed; inset: 0; z-index: 300; display: none; align-items: center; justify-content: center; padding: 14px;
+  background: radial-gradient(ellipse at center, rgba(58, 36, 18, 0.92), rgba(12, 8, 4, 0.97)); }
+#assess-ov.on { display: flex; }
+#assess-ov .assess-box { background: var(--parchment, #f6ecd0); border: 5px solid var(--wood-mid, #7a5232); box-shadow: 0 0 0 3px var(--brass, #c9a24a), 0 16px 40px rgba(0,0,0,.75);
+  border-radius: 10px; width: 100%; max-width: 720px; max-height: calc(100dvh - 28px); overflow-y: auto; color: #3b2416; }
+#assess-ov .assess-head { display: flex; align-items: center; gap: 14px; background: var(--wood-dark, #3b2416); color: var(--parchment, #f6ecd0); padding: 10px 16px; border-bottom: 3px solid var(--brass, #c9a24a); }
+#assess-ov .assess-head canvas { width: 56px; height: 73px; image-rendering: pixelated; border: 2px solid var(--brass, #c9a24a); border-radius: 4px; flex: none; }
+#assess-ov .assess-title { font-size: 1.25rem; font-weight: bold; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+#assess-ov .assess-count { font-size: .85rem; font-weight: normal; opacity: .8; }
+#assess-ov .assess-body { padding: 14px 18px 16px; }
+#assess-ov .assess-say { line-height: 1.5; margin: 0 0 10px; }
+#assess-ov .assess-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+#assess-ov .assess-dots { display: flex; gap: 5px; justify-content: center; margin-bottom: 8px; }
+#assess-ov .assess-dots span { width: 10px; height: 10px; border-radius: 50%; background: #d8c8a4; border: 1px solid #a88a5a; }
+#assess-ov .assess-dots span.done { background: #8a6a3a; }
+#assess-ov .assess-dots span.now { background: var(--brass, #c9a24a); transform: scale(1.25); }
+#assess-ov .assess-cat { text-align: center; font-size: .85rem; letter-spacing: .04em; text-transform: uppercase; color: #7a5232; font-weight: bold; }
+#assess-ov .assess-vis { display: flex; justify-content: center; align-items: center; min-height: 110px; margin: 8px auto; background: #fbf5e4; border: 2px solid #d8c8a4; border-radius: 6px; padding: 6px; max-width: 360px; }
+#assess-ov .assess-vis canvas { max-width: 100%; height: auto; }
+#assess-ov .assess-vis canvas.assess-icon { image-rendering: pixelated; width: 128px; height: 128px; }
+#assess-ov .assess-q { font-size: 1.08rem; font-weight: bold; margin: 8px 0 10px; line-height: 1.4; }
+#assess-ov .assess-opts { display: grid; gap: 6px; }
+#assess-ov .assess-opt { text-align: left; padding: 9px 12px; border: 2px solid #c8b088; background: #fffaf0; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+#assess-ov .assess-opt:hover { border-color: #8a6a3a; background: #fff4dc; }
+#assess-ov .assess-opt.picked { border-color: #3b2416; background: #f2dca0; box-shadow: inset 0 0 0 1px #3b2416; }
+#assess-ov .assess-opt.unsure { font-style: italic; opacity: .85; }
+#assess-ov .assess-key { flex: none; width: 22px; height: 22px; border-radius: 4px; background: #3b2416; color: #f6ecd0; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; font-style: normal; }
+#assess-ov .assess-totals { display: flex; justify-content: center; align-items: center; gap: 22px; margin: 8px 0 12px; }
+#assess-ov .assess-totals div { display: flex; flex-direction: column; align-items: center; }
+#assess-ov .assess-totals .big { font-size: 2rem; font-weight: bold; }
+#assess-ov .assess-totals .arrow { font-size: 1.8rem; color: #8a6a3a; }
+#assess-ov .assess-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+#assess-ov .assess-table th, #assess-ov .assess-table td { padding: 6px 6px; border-bottom: 1px solid #d8c8a4; text-align: left; white-space: nowrap; }
+#assess-ov .assess-table th { font-size: .8rem; text-transform: uppercase; color: #7a5232; }
+#assess-ov .assess-bar { display: inline-block; width: 48px; height: 8px; background: #e8dcc0; border-radius: 4px; overflow: hidden; vertical-align: middle; margin-right: 4px; }
+#assess-ov .assess-bar span { display: block; height: 100%; }
+@media (max-width: 560px) { #assess-ov .assess-bar { display: none; } #assess-ov .assess-table { font-size: .82rem; } }
