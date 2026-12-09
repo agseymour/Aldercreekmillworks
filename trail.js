@@ -152,6 +152,16 @@ ACM.Trail = (function () {
   const S1 = 66, S2 = 31;                             // two gullies (streams), each two rows of water
   const CAB = { x: 19, y: 45, w: 6, h: 4, doorX: 21 };
   const RING_CABIN = { x: 25, y: 51 };
+  /* near the cabin, raise the camera so its roof and chimney stay on screen; fades out over a few tiles */
+  function cabinCamLift(px, py, VH) {
+    const tx = px / T, ty = py / T;
+    const dx = Math.max(0, CAB.x - 3 - tx, tx - (CAB.x + CAB.w + 3)), dy = Math.max(0, CAB.y - ty, ty - (CAB.y + CAB.h + 4));
+    const wgt = Math.max(0, 1 - Math.max(dx, dy) / 5);
+    if (!wgt) return 0;
+    const top = CAB.y * T - 96 - 12;                   // the sprite's top (its chimney and smoke) plus a little sky
+    const need = Math.max(0, Math.min(VH / 2 - 56, py - 20 - VH / 2 - top));
+    return need * wgt;
+  }
   function pathX(y) {
     const at = (yy) => 11 + Math.round(4 * Math.sin(yy / 13) + 1.2 * Math.sin(yy / 4.7));
     if (Math.abs(y - S1) <= 3) return at(S1);
@@ -238,7 +248,7 @@ ACM.Trail = (function () {
     const bench = props.find((p) => p.kind === "bench");
     const sx = pathX(TH - 2), nx = pathX(1);
     return {
-      id: "trail", name: "Cape Split Trail", w, h, tiles, blocked, entities, trees,
+      id: "trail", name: "Cape Split Trail", camLift: cabinCamLift, w, h, tiles, blocked, entities, trees,
       exits: [{ x0: 0, x1: w - 1, y0: h - 0.55, y1: h, to: "world" }, { x0: 0, x1: w - 1, y0: -1, y1: 0.45, to: "lookoff", entry: "south" }],
       entries: { south: { x: sx, y: TH - 2, face: "up" }, north: { x: nx, y: 1, face: "down" }, ring: { x: RING_CABIN.x, y: RING_CABIN.y + 1, face: "up" } },
       stationsBase: [

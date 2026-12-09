@@ -264,6 +264,8 @@ ACM.World = (function () {
     leaveArea(dest);
     return true;
   }
+  // an area can raise the camera (a number, or a function of where the player stands) to show something tall
+  function camLiftOf(d) { const L = d.camLift; return typeof L === "function" ? L(player.x, player.y, VH) || 0 : L || 0; }
   function areaExits() {
     if (!scene || !scene.area || !scene.def.exits) return;
     const ptx = player.x / T, pty = player.y / T;
@@ -1319,7 +1321,7 @@ ACM.World = (function () {
       if (fade > 0) fade = Math.max(0, fade - 0.06);
       const aw = scene.def.w * T, ah = scene.def.h * T;
       camera.x = aw <= VW ? -Math.round((VW - aw) / 2) : Math.max(0, Math.min(aw - VW, Math.round(player.x - VW / 2)));
-      camera.y = ah <= VH ? -Math.round((VH - ah) / 2) : Math.max(0, Math.min(ah - VH, Math.round(player.y - 20 - VH / 2 - (scene.def.camLift || 0))));
+      camera.y = ah <= VH ? -Math.round((VH - ah) / 2) : Math.max(0, Math.min(ah - VH, Math.round(player.y - 20 - VH / 2 - camLiftOf(scene.def))));
       scene.ticks++;
       areaExits();
       if (!scene) return;
