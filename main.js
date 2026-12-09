@@ -612,12 +612,14 @@ ACM.Game = (function () {
   // Events the teacher dashboard and progress report are built from. These are kept much longer than routine
   // activity (walking into buildings, chatting, felling, eating...), so a semester of play doesn't push early
   // quiz results and mistake trends out of the record.
-  const LEARNING_EVENTS = new Set(["deliver", "build", "refused", "quiz", "exam", "safety", "measure", "design", "draft", "drop", "hazard", "fasten", "test"]);
+  const LEARNING_EVENTS = new Set(["deliver", "build", "refused", "quiz", "exam", "safety", "measure", "design", "draft", "drop", "hazard", "fasten", "test", "assess"]);
   const KEEP_LEARNING = 3000, KEEP_ROUTINE = 600;
   function logEvent(type, data) {
     if (!state.events) state.events = [];
     const ev = state.events;
-    ev.push(Object.assign({ t: type, d: state.dayCount, m: Math.round(state.timeMin || 0) }, data || {}));
+    const rec = Object.assign({ t: type, d: state.dayCount, m: Math.round(state.timeMin || 0) }, data || {});
+    ev.push(rec);
+    if (ACM.Assessment) ACM.Assessment.onEvent(state, rec);   // running per-category accuracy for the skills check
     if (ev.length <= KEEP_ROUTINE) return;
     let learning = 0;
     for (let i = 0; i < ev.length; i++) if (LEARNING_EVENTS.has(ev[i].t)) learning++;
@@ -722,6 +724,7 @@ ACM.Game = (function () {
     logEvent("sleep", { passedOut: !!passedOut });
     if (ACM.Achievements) ACM.Achievements.morning();                      // neighbours text about yesterday's badges
     if (ACM.Trail) ACM.Trail.morning();                                    // the Cape Split trail opens overnight
+    if (ACM.Assessment) ACM.Assessment.morning();                          // Seymour's exit skills check, after Nell's house
     updateHUD();
     ACM.CloudSync.saveToCloud(state);
   }
@@ -1477,7 +1480,7 @@ ACM.Game = (function () {
   // =====================================================================
   const MEALS = { clara: { name: "Bowl of chowder", cost: 6, energy: 45 }, mateo: { name: "Fresh bread & cheese", cost: 3, energy: 20 } };
   const INTROS = {
-    seymour: `Ah, there you are. I'm Seymour. I sold your grandfather every chisel he owned. Now, listen. Everything in Blomidon runs on three things. <strong>Cash</strong> buys tools, boards and saplings. <strong>Rating (★)</strong> is your reputation: careful work raises it, and a higher rating unlocks bigger commissions that pay better. And <strong>energy</strong> runs out as you work, so eat and sleep. Start with that birdhouse in your workshop. Careless mistakes mean lower pay and less rating, so take your time.`,
+    get seymour() { return `Ah, there you are. ${state.assess && state.assess.pre ? "Found the shop, good." : "I'm Seymour. I sold your grandfather every chisel he owned."} Now, listen. Everything in Blomidon runs on three things. <strong>Cash</strong> buys tools, boards and saplings. <strong>Rating (★)</strong> is your reputation: careful work raises it, and a higher rating unlocks bigger commissions that pay better. And <strong>energy</strong> runs out as you work, so eat and sleep. Start with that birdhouse in your workshop. Careless mistakes mean lower pay and less rating, so take your time.`; },
     routledge: `Routledge, sawmill and nursery. If you've got an axe, you can fell any tree in the valley for logs. Sell the logs to me, or mill them into boards for your commissions. Plant a sapling for every tree you take and the forest will thank you.`,
     clara: `Welcome to the Harbor Café! If your energy is running low, a hot bowl of chowder will set you right. I keep the best seat for woodworkers.`
   };
@@ -3058,8 +3061,14 @@ ACM.Game = (function () {
       renderPlantBar();
       startBtn.disabled = false;
       updateObjective();
-      if (isNew || !state.tut.seenIntro) { state.tut.seenIntro = true; openHowItWorks(true); }
-      else if (ACM.World && ACM.World.focusGameCanvas) ACM.World.focusGameCanvas(document.getElementById("game-canvas"));
+      const carryOn = () => {
+        if (isNew || !state.tut.seenIntro) { state.tut.seenIntro = true; openHowItWorks(true); }
+        else if (ACM.World && ACM.World.focusGameCanvas) ACM.World.focusGameCanvas(document.getElementById("game-canvas"));
+      };
+      // Seymour's skills check: the intake before a new workshop's first day, the exit check once Nell's house is restored
+      if (ACM.Assessment && ACM.Assessment.preDue(state)) ACM.Assessment.startPre(carryOn);
+      else if (ACM.Assessment && ACM.Assessment.postDue(state)) ACM.Assessment.startPost(carryOn);
+      else carryOn();
     };
 
     // Enter in any field starts the game

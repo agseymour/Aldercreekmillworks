@@ -1781,7 +1781,7 @@ ACM.World = (function () {
     ctx.translate(-camera.x, -camera.y);
     ctx.drawImage(AI.getBackground(def, AI.hourKey(hour)), 0, 0);
     const list = [];
-    def.objs.forEach((o) => { if (o.t !== "rug" && !o.wall) list.push({ k: "iobj", by: (o.y + o.h) * T - 2, o }); });
+    def.objs.forEach((o) => { if (o.t !== "rug" && o.t !== "braided_rug" && !o.wall) list.push({ k: "iobj", by: (o.y + o.h) * T - 2, o }); });
     if (scene.npc) list.push({ k: "npc", by: scene.npc.py, n: scene.npc });
     if (scene.id === "legacy") list.push({ k: "ghost", by: 5 * T, x: 10 * T, y: 5 * T });
     list.push({ k: "player", by: player.y });
@@ -1798,7 +1798,7 @@ ACM.World = (function () {
       ctx.fillRect(0, 0, def.w * T, def.h * T);
     }
     ctx.globalCompositeOperation = "lighter";
-    if (GFX() !== "off") def.objs.filter((o) => o.t === "lamp").forEach((o) => {
+    if (GFX() !== "off") def.objs.filter((o) => o.t === "lamp" || o.t === "lantern" || o.t === "hearth").forEach((o) => {
       const g = ctx.createRadialGradient(o.x * T + 16, o.y * T + 14, 4, o.x * T + 16, o.y * T + 14, 110);
       g.addColorStop(0, "rgba(255,200,110," + (night ? 0.38 : 0.2) + ")"); g.addColorStop(1, "rgba(255,200,110,0)");
       ctx.fillStyle = g; ctx.fillRect(o.x * T - 100, o.y * T - 100, 230, 230);
