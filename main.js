@@ -706,6 +706,7 @@ ACM.Game = (function () {
   const sleepLabel = () => `Sleep on Dr. Alverez's couch (−$${couchFee()})`;
   function sleepNow(passedOut, opts) {
     opts = opts || {};
+    if (!opts.free && ACM.World && ACM.World.inBuilding && ACM.World.inBuilding() === "cabin") opts.free = true;
     let fee = 0;
     const onCouch = !houseBuilt() && !opts.free && !passedOut;
     if (onCouch) { fee = couchFee(); state.cash -= fee; logEvent("couch", { fee }); }
@@ -720,6 +721,7 @@ ACM.Game = (function () {
     if (fee) setTimeout(() => toast(`You paid Dr. Alverez $${fee} for a night on the couch (5% of your cash, at least $${COUCH_MIN}). Build your house's walls and roof to sleep for free.`, ""), 900);
     logEvent("sleep", { passedOut: !!passedOut });
     if (ACM.Achievements) ACM.Achievements.morning();                      // neighbours text about yesterday's badges
+    if (ACM.Trail) ACM.Trail.morning();                                    // the Cape Split trail opens overnight
     updateHUD();
     ACM.CloudSync.saveToCloud(state);
   }
@@ -736,7 +738,7 @@ ACM.Game = (function () {
     if (ACM.World.clearKeys) ACM.World.clearKeys();
     el.classList.add("on");
     setTimeout(() => {
-      if (ACM.World.inBuilding && ACM.World.inBuilding()) ACM.World.exitBuilding();
+      if (ACM.World.leaveAll) ACM.World.leaveAll(); else if (ACM.World.inBuilding && ACM.World.inBuilding()) ACM.World.exitBuilding();
       closeModal();
       const lost = opts.noLoss ? 0 : Math.min(100, Math.max(0, Math.round(state.cash)));
       state.cash -= lost;
@@ -758,7 +760,7 @@ ACM.Game = (function () {
   /* Going to bed: the screen fades to black with the same "Zzz…" as the midnight collapse, the night passes,
      then it fades back up on the new morning. */
   let sleeping = false;
-  function sleepWithFade(after) {
+  function sleepWithFade(after, opts) {
     if (sleeping || collapsing) return;
     sleeping = true;
     let el = document.getElementById("blackout");
@@ -767,7 +769,7 @@ ACM.Game = (function () {
     if (ACM.World.clearKeys) ACM.World.clearKeys();
     closeModal();
     el.classList.add("on");
-    setTimeout(() => { el.textContent = "Zzz…"; sleepNow(false); }, 1100);
+    setTimeout(() => { el.textContent = "Zzz…"; sleepNow(false, opts); }, 1100);
     setTimeout(() => { el.classList.remove("on"); sleeping = false; if (after) after(); }, 2800);
     setTimeout(() => { if (!el.classList.contains("on")) el.textContent = ""; }, 4200);
   }
@@ -1420,7 +1422,7 @@ ACM.Game = (function () {
      demand comes back. Saves from before this (no delivery days) count as fully recovered. */
   const REPEAT_DAYS = 6, REPEAT_STEP = 0.25, REPEAT_FLOOR = 0.4;
   function repeatInfo(p) {
-    if (!p || p.design || p.heritage) return { factor: 1, eff: 0, recover: 0, built: 0 };
+    if (!p || p.design || p.heritage || p.cabin) return { factor: 1, eff: 0, recover: 0, built: 0 };
     const days = (state.events || []).filter((e) => e && e.t === "deliver" && e.pid === p.id).map((e) => e.d || 0);
     const eff = days.reduce((a, d) => a + Math.max(0, 1 - (state.dayCount - d) / REPEAT_DAYS), 0);
     const factor = Math.max(REPEAT_FLOOR, 1 - REPEAT_STEP * eff);
@@ -1433,7 +1435,7 @@ ACM.Game = (function () {
   function openTownBoard() {
     const tierOK = ACM.tierFor(state.stars);
     const mine = state.accepted.map(projectById).filter(Boolean);
-    const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !(p.boat && state.boat) && !winterHold(p) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
+    const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !p.cabin && !(p.boat && state.boat) && !winterHold(p) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
     const card = (p, mineFlag) => {
       const isActive = state.activeProjectId === p.id;
       const doneCount = state.completedProjectIds.filter((id) => id === p.id).length;
@@ -1641,12 +1643,12 @@ ACM.Game = (function () {
   const askedBy = (p) => (ACM.REQUESTS && ACM.REQUESTS[p.id] ? ACM.REQUESTS[p.id].by : ((ACM.NPCS || []).find((n) => n.clientKey && p.client.indexOf(n.clientKey) >= 0) || {}).id);
   function npcJobs(npc) {
     const tierOK = ACM.tierFor(state.stars);
-    return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && askedBy(p) === npc.id && p.tier <= tierOK && !(p.boat && state.boat) && !winterHold(p) && !state.accepted.includes(p.id) && !pendingProduct(p.id));
+    return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !p.cabin && askedBy(p) === npc.id && p.tier <= tierOK && !(p.boat && state.boat) && !winterHold(p) && !state.accepted.includes(p.id) && !pendingProduct(p.id));
   }
   // jobs this neighbour will want once you reach the next tier (mentioned in passing)
   function npcUpcoming(npc) {
     const tierOK = ACM.tierFor(state.stars);
-    return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && askedBy(p) === npc.id && p.tier === tierOK + 1 && !state.completedProjectIds.includes(p.id));
+    return ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !p.cabin && askedBy(p) === npc.id && p.tier === tierOK + 1 && !state.completedProjectIds.includes(p.id));
   }
   function whoHasWork() { return (ACM.NPCS || []).filter((n) => npcJobs(n).length); }
 
@@ -1852,6 +1854,8 @@ ACM.Game = (function () {
     }
     const so = !j && ACM.Story && ACM.Story.objective(ACM.Game);
     if (so) return { key: "story", html: so, npc: null };
+    const tro = !j && ACM.Trail && ACM.Trail.objective();
+    if (tro) return { key: "trail", html: tro.html, npc: tro.goal && tro.goal.npc && !tro.goal.pt ? tro.goal.npc : null, goal: tro.goal };
     if (j) {
       const missingTool = (j.workflow || []).find((t) => !state.ownedTools.includes(t));
       const nx = jobNext(j);
@@ -1978,7 +1982,7 @@ ACM.Game = (function () {
     return (state.products || []).map((p) => {
       const pj = projectById(p.pid), t = pj && deliveryTarget(pj);
       if (!t) return null;
-      return t.type === "npc" ? { npc: t.id } : t.type === "gate" ? { bld: "legacy" } : t.type === "dock" ? { station: "dock" } : { station: "town_board" };
+      return t.type === "npc" ? { npc: t.id } : t.type === "gate" ? { bld: "legacy" } : t.type === "cabin" ? ACM.Trail.cabinGoal() : t.type === "dock" ? { station: "dock" } : { station: "town_board" };
     }).filter(Boolean);
   }
   function goalTarget() {
@@ -1989,7 +1993,7 @@ ACM.Game = (function () {
     const clientNpc = (pj) => {                      // where this finished piece has to go
       const t = pj && deliveryTarget(pj);
       if (!t) return null;
-      return t.type === "npc" ? { npc: t.id } : t.type === "gate" ? { bld: "legacy" } : t.type === "dock" ? { station: "dock" } : { station: "town_board" };
+      return t.type === "npc" ? { npc: t.id } : t.type === "gate" ? { bld: "legacy" } : t.type === "cabin" ? ACM.Trail.cabinGoal() : t.type === "dock" ? { station: "dock" } : { station: "town_board" };
     };
     const jobStation = () => jobNext(j).target || { station: "layout_bench" };
     if (step) {
@@ -2008,6 +2012,8 @@ ACM.Game = (function () {
     if (j) return jobStation();
     const so = ACM.Story && ACM.Story.objective(ACM.Game);
     if (so) return { bld: "legacy" };
+    const tro = ACM.Trail && ACM.Trail.objective();
+    if (tro && tro.goal) return tro.goal;
     return { station: "town_board" };
   }
 
@@ -2261,7 +2267,7 @@ ACM.Game = (function () {
   }
   const bar = (f, col) => `<span class="pm-bar"><b style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%;${col ? "background:" + col : ""}"></b></span>`;
   const heartsOf = (id) => ACM.NPC_HELPERS.heartsFor(((state.rel || {})[id] || {}).pts);
-  const commissionList = () => (ACM.PROJECTS || []).filter((p) => !p.design && !p.heritage);
+  const commissionList = () => (ACM.PROJECTS || []).filter((p) => !p.design && !p.heritage && !p.cabin);
 
   /** the overall completion % and its parts (each part is 0..1, weights add to 100) */
   function completion() {
@@ -2599,6 +2605,7 @@ ACM.Game = (function () {
 
   // ---- who receives a finished piece? ----
   function deliveryTarget(job) {
+    if (job.cabin) return { type: "cabin", label: "your cabin on the Cape Split trail" };
     if (job.heritage) return { type: "gate", label: `${ACM.Story ? ACM.Story.ghostName(ACM.Game) : "The ghost"}, at the old family house` };
     if (job.boat) return { type: "dock", label: "the River Dock" };
     const c = job.client || "";
@@ -2607,10 +2614,10 @@ ACM.Game = (function () {
     if (hit) { const n = npcById(hit[1]); return { type: "npc", id: hit[1], label: n ? n.name : hit[1] }; }
     return { type: "board", label: "the Town Hall commission board (" + c + ")" };
   }
-  const targetText = (job) => { const t = deliveryTarget(job); return t.type === "npc" ? `take it to ${t.label} and hand it over.` : t.type === "gate" ? `take it to ${t.label}.` : t.type === "dock" ? `take it to ${t.label} and launch it.` : `hand it in at ${t.label}.`; };
+  const targetText = (job) => { const t = deliveryTarget(job); return t.type === "npc" ? `take it to ${t.label} and hand it over.` : t.type === "gate" || t.type === "cabin" ? `take it to ${t.label}.` : t.type === "dock" ? `take it to ${t.label} and launch it.` : `hand it in at ${t.label}.`; };
   const pendingProduct = (pid) => (state.products || []).some((p) => p.pid === pid) || (ACM.Daily && state.daily ? ACM.Daily.clampedPids().includes(pid) : false);
   function productsFor(t) {   // products addressed to an npc id / "board" / "gate"
-    return (state.products || []).filter((p) => { const job = projectById(p.pid); if (!job) return false; const d = deliveryTarget(job); return t === "board" ? d.type === "board" : t === "gate" ? d.type === "gate" : t === "dock" ? d.type === "dock" : d.type === "npc" && d.id === t; });
+    return (state.products || []).filter((p) => { const job = projectById(p.pid); if (!job) return false; const d = deliveryTarget(job); return t === "board" ? d.type === "board" : t === "gate" ? d.type === "gate" : t === "cabin" ? d.type === "cabin" : t === "dock" ? d.type === "dock" : d.type === "npc" && d.id === t; });
   }
   function handOverButtons(t) {
     return productsFor(t).map((p) => `<button class="btn-green btn-sm" data-act="handover" data-prod="${p.id}">Hand over: ${escapeHtml((projectById(p.pid) || {}).title || "project")} (${p.quality.name})</button>`).join("");
@@ -2634,7 +2641,7 @@ ACM.Game = (function () {
     const fit = ACM.woodFit && prog.lumberAssigned ? ACM.woodFit(job, prog.lumberAssigned) : { level: "ok" };
     const woodPay = fit.level === "poor" ? 0.6 : 1, woodStar = fit.level === "poor" ? 0.4 : 1;
     const bonus = ACM.Daily ? ACM.Daily.payBonus(prod) : { mult: 1, notes: [] };
-    const netPay = Math.max(1, Math.round(job.basePay * Q.pay * (1 + fx.payBonus) * homeMultiplier * repeatF * woodPay * bonus.mult));
+    const netPay = job.cabin ? 0 : Math.max(1, Math.round(job.basePay * Q.pay * (1 + fx.payBonus) * homeMultiplier * repeatF * woodPay * bonus.mult));
     const preferredBonus = fit.level === "best" ? 0.15 : 0;
     // reputation from easy or repeated work shrinks, so stars can't be farmed on one small job
     const prevBuilds = repeatInfo(job).eff >= 0.5 ? 1 : 0;              // reputation from a recent repeat is smaller
@@ -2691,6 +2698,7 @@ ACM.Game = (function () {
     } else {
       closeModal();
       if (job.heritage && ACM.Story) setTimeout(() => ACM.Story.onDelivered(ACM.Game, job), 50);
+      if (job.cabin && ACM.Trail) { setTimeout(() => ACM.Trail.onDelivered(job), 50); ACM.CloudSync.saveToCloud(state); return; }
       if (job.boat && ACM.Dock) setTimeout(() => ACM.Dock.launched(ACM.Game), 80);
       toast(`Delivered ${job.title} (${Q.name} quality). Earned $${netPay} & +${starDelta.toFixed(2)}★${Q.name === "Fair" ? ". Fair work sells for less. Careful measuring pays!" : ""}${freshness < 1 ? " Easy or repeat jobs earn less ★." : ""}`, "good");
       ACM.CloudSync.saveToCloud(state);
@@ -2806,7 +2814,8 @@ ACM.Game = (function () {
     const OWNER = { tool_shop: "seymour", lumber_mill: "routledge", cafe_counter: "clara" };
     if (inside && OWNER[id] && !relOf(OWNER[id]).met) { openNpcDialog(OWNER[id]); return; }
     const DOORS = { tool_shop: "hardware", lumber_mill: "sawmill", woodlot: "shed", cafe: "cafe", school: "school", council: "council", ranger: "ranger" };
-    if (typeof id === "string" && id.indexOf("npc:") === 0) openNpcDialog(id.slice(4));
+    if (ACM.Trail && ACM.Trail.handles(id)) ACM.Trail.interact(id);
+    else if (typeof id === "string" && id.indexOf("npc:") === 0) openNpcDialog(id.slice(4));
     else if (typeof id === "string" && id.indexOf("forage:") === 0) harvestForage(Number(id.slice(7)));
     else if (typeof id === "string" && id.indexOf("treasure:") === 0) digTreasure(id.slice(9));
     else if (typeof id === "string" && id.indexOf("measure:") === 0) ACM.Measure.open(ACM.Game, id.slice(8));
@@ -3393,6 +3402,7 @@ ACM.Game = (function () {
     toast,
     updateHUD,
     getActiveProject,
+    sleepWithFade,
     checkShopHazards,
     openModal,
     closeModal,
@@ -3442,7 +3452,7 @@ ACM.Game = (function () {
         const step0 = TUT.find((s) => !(state.tut.done || []).includes(s.id) && s.id !== "first_delivery");
         if (step0) { tutDone(step0.id); return "Marked tutorial step done: " + step0.id; }
         const tierOK = ACM.tierFor(state.stars);
-        const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !(p.boat && state.boat) && !winterHold(p) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
+        const open = ACM.PROJECTS.filter((p) => !p.heritage && !p.design && !p.cabin && !(p.boat && state.boat) && !winterHold(p) && p.tier <= tierOK && !state.accepted.includes(p.id) && !pendingProduct(p.id));
         if (open.length && acceptJob(open[0].id)) { j = getActiveProject(); out.push("Accepted " + j.title); }
       }
       if (j) {
@@ -3458,6 +3468,6 @@ ACM.Game = (function () {
       if (step) { tutDone(step.id); return "Marked tutorial step done: " + step.id; }
       return out.join(", ") || "Nothing to complete right now";
     },
-    _t: { maybeSquirrel, squirrelChance, plantCheck, openHomesteadModal, invItems, reconcileSlots, selectSlot, invClickSlot, openInventoryModal, openControls, openNpcDialog, fellTree, growForest, acceptJob, switchActive, dropJob, sleepNow, openLumberRack, openTownBoard, handleTileAction, npcAction, rackAction }
+    _t: { openHomeKitchen, maybeSquirrel, squirrelChance, plantCheck, openHomesteadModal, invItems, reconcileSlots, selectSlot, invClickSlot, openInventoryModal, openControls, openNpcDialog, fellTree, growForest, acceptJob, switchActive, dropJob, sleepNow, openLumberRack, openTownBoard, handleTileAction, npcAction, rackAction }
   };
 })();

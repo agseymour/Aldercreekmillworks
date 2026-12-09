@@ -103,6 +103,7 @@ ACM.World = (function () {
   const clearedStump = (k) => clearSet.has(k);
 
   function refreshDynamic(state) {
+    trailShut = !(ACM.Trail && ACM.Trail.isOpen(state));
     treeAt.clear();
     felled = state.felled || {};
     (state.trees || []).forEach((t) => {
@@ -131,6 +132,7 @@ ACM.World = (function () {
   function sceneBlocked(tx, ty) {
     const d = scene.def;
     if (tx < 0 || ty < 0 || tx >= d.w || ty >= d.h) return true;
+    if (scene.area) return scene.grid[ty * d.w + tx] === 1;
     if (ty < 2 || tx === 0 || tx === d.w - 1) return true;
     if (ty === d.h - 1) return tx !== d.exit;
     return scene.grid[ty * d.w + tx] === 1;
@@ -156,7 +158,8 @@ ACM.World = (function () {
     }
     const stations = def.stations.map((s) => ({ id: s.id, shortLabel: s.label, prompt: s.prompt, ix: s.sx, iy: s.sy, sx: s.sx * T + 16, sy: s.sy * T + 16, hit: s.hit, measure: !!s.measure }));
     stations.push({ id: "exit", shortLabel: "Leave", prompt: "Leave " + def.name, ix: def.exit, iy: def.h - 1, sx: def.exit * T + 16, sy: (def.h - 1) * T + 16, hit: { x: def.exit, y: def.h - 1, w: 1, h: 1 } });
-    scene = { id, def, grid, npc, stations, ret: { x: player.x, y: player.y }, ticks: 0, seed: Math.floor(Math.random() * 1e9) };
+    const parent = scene && scene.area ? scene : null;        // a building inside an area (the cabin on the trail)
+    scene = { id, def, grid, npc, stations, parent, ret: { x: player.x, y: player.y }, ticks: 0, seed: Math.floor(Math.random() * 1e9) };
     cancelWalk();
     player.x = def.exit * T + 16;
     player.y = (def.h - 2) * T + 16;
@@ -169,6 +172,11 @@ ACM.World = (function () {
   /* where the player stands, for the save file. Inside a building this is the spot just outside its door,
      since a reload always starts outdoors. */
   function getSavePos() {
+    const ar = scene && scene.area ? scene : scene && scene.parent ? scene.parent : null;
+    if (ar) {                                                   // out on the trail: come back to the same spot in the area
+      const p = scene.area ? player : scene.ret;
+      return { x: Math.round(p.x), y: Math.round(p.y), facing: scene.area ? player.facing : "down", area: ar.id };
+    }
     const p = scene && scene.ret ? scene.ret : player;
     return { x: Math.round(p.x), y: Math.round(p.y), facing: scene ? "down" : player.facing };
   }
@@ -177,7 +185,13 @@ ACM.World = (function () {
   function restorePos(state, pos) {
     if (!pos || typeof pos.x !== "number" || typeof pos.y !== "number") return false;
     if (scene) { scene = null; fade = 0; }
-    if (state) refreshDynamic(state);
+    if (state) { curState = state; refreshDynamic(state); }
+    if (pos.area) {
+      if (!enterArea(pos.area, "south")) return false;
+      if (!canStand(pos.x, pos.y)) return true;                // the area's way in is a fine place to wake up
+      player.x = pos.x; player.y = pos.y; player.facing = pos.facing || "up"; fade = 0;
+      return true;
+    }
     if (pos.x < 0 || pos.y < 0 || pos.x >= WORLD_W || pos.y >= WORLD_H || !canStand(pos.x, pos.y)) return false;
     player.x = pos.x; player.y = pos.y;
     if (pos.facing) player.facing = pos.facing;
@@ -187,11 +201,78 @@ ACM.World = (function () {
 
   function exitBuilding() {
     if (!scene) return;
+    if (scene.area) { leaveArea(); return; }
     player.x = scene.ret.x; player.y = scene.ret.y; player.facing = "down";
-    scene = null;
+    scene = scene.parent || null;
     cancelWalk();
     fade = 1;
     if (ACM.Audio) ACM.Audio.sfx("door");
+  }
+
+  /* ----------------------------------------------------------- areas
+     An area is a whole outdoor map of its own (the Cape Split trail, the lookoff), loaded when you walk off the
+     edge of the village map. It uses the scene machinery (its own walk grid, stations and an NPC), but scrolls
+     with the player at the outdoor zoom and is painted by ACM.Trail. Exits are strips along its edges. */
+  function enterArea(id, entry) {
+    const TR = ACM.Trail;
+    const def = TR && TR.area(id, curState);
+    if (!def) return false;
+    if (scene && !scene.area) scene = null;
+    let npc = null;
+    if (def.npc) {
+      const nd = NPC_DEFS.find((n) => n.id === def.npc.id);
+      if (nd) npc = { def: nd, id: def.npc.id, tx: def.npc.x, ty: def.npc.y, px: def.npc.x * T + 16, py: def.npc.y * T + 24, face: def.npc.face || "down", walking: false, hidden: false };
+    }
+    const grid = def.blocked.slice();
+    if (npc) grid[npc.ty * def.w + npc.tx] = 1;
+    const stations = def.stations.map((s) => ({ ...s, sx: s.ix * T, sy: s.iy * T }));
+    scene = { id, area: true, def, grid, npc, stations, ticks: 0, seed: Math.floor(Math.random() * 1e9), zoom: WZ };
+    const e = entry && def.entries[entry];
+    if (e) { player.x = e.x * T + 16; player.y = e.y * T + 16; player.facing = e.face || "up"; }
+    cancelWalk();
+    fade = 1;
+    return true;
+  }
+  /* rebuild the current area from ACM.Trail (after a renovation, or MacLeod heading home) without moving the player */
+  function refreshArea() {
+    if (!scene) return;
+    const ar = scene.area ? scene : scene.parent;
+    if (!ar) return;
+    const x = player.x, y = player.y, f = player.facing, inner = scene.area ? null : scene;
+    scene = ar;
+    enterArea(ar.id, null);
+    if (inner) { inner.parent = scene; scene = inner; }
+    player.x = x; player.y = y; player.facing = f; fade = 0;
+  }
+  /* back to the village map, at the trail mouth (or the given spot) */
+  function leaveArea(to) {
+    const back = to || (ACM.Trail && ACM.Trail.worldReturn()) || { x: M.spawn.x / T, y: M.spawn.y / T, face: "down" };
+    scene = null;
+    player.x = back.x * T + 16; player.y = back.y * T + 16; player.facing = back.face || "down";
+    cancelWalk();
+    fade = 1;
+    unstickIfNeeded();
+  }
+  /* out of every building and area, onto the village map (passing out at midnight, fast travel) */
+  function leaveAll() {
+    if (scene) { scene = null; fade = 1; }
+    cancelWalk();
+  }
+  /* fast travel: a spot on the village map, or an area and its entry */
+  function travelTo(dest) {
+    if (dest.area) { if (scene && !scene.area) scene = scene.parent || null; return enterArea(dest.area, dest.entry); }
+    leaveArea(dest);
+    return true;
+  }
+  function areaExits() {
+    if (!scene || !scene.area || !scene.def.exits) return;
+    const ptx = player.x / T, pty = player.y / T;
+    const ex = scene.def.exits.find((q) => ptx >= q.x0 && ptx <= q.x1 + 1 && pty >= q.y0 && pty <= q.y1);
+    if (!ex) return;
+    clearKeys();
+    if (ex.to === "world") leaveArea(ex.at);
+    else enterArea(ex.to, ex.entry);
+    if (ACM.Trail && ACM.Trail.onAreaChange) ACM.Trail.onAreaChange(scene && scene.area ? scene.id : null);
   }
 
   // a few snowmen around the village in winter (they block their tile, like any other prop)
@@ -205,12 +286,19 @@ ACM.World = (function () {
     if (hr >= 17) return Math.min(1, (hr - 17) * 2 + 0.25);
     return hr < 1 ? 1 : 0;
   }
-  let hypoBlock = -1;            // a tile pretended to be blocked while we test whether planting there would trap someone
+  let hypoBlock = -1;
+  // the old Split trail is closed by a barricade across the path until its restoration is sponsored
+  const TRAIL_BAR = new Set((M.trailBar || []).map(([x, y]) => y * W + x));
+  let trailShut = true;
+  // the size of whatever map the player is on (the village, or an area)
+  const SW = () => (scene && scene.area ? scene.def.w : W), SH = () => (scene && scene.area ? scene.def.h : H);
+  const inbS = (x, y) => x >= 0 && y >= 0 && x < SW() && y < SH();            // a tile pretended to be blocked while we test whether planting there would trap someone
   function blockedTile(tx, ty) {
     if (scene) return sceneBlocked(tx, ty);
     if (!M.inb(tx, ty)) return true;
     const k = ty * W + tx;
     if (k === hypoBlock) return true;
+    if (trailShut && TRAIL_BAR.has(k)) return true;
     if (M.tiles[k] === M.TYPE.WATER && !(curState && curState.season === "Winter")) return true;   // in winter the river is frozen: walk across anywhere
     if (M.blocked[k] === 1 && !(felled[k] != null && M.natureIndex.has(k)) && !(SCEN_STUMP.has(k) && clearedStump(k))) return true;
     if (SNOWMAN_KEYS.has(k) && curState && curState.season === "Winter" && !treeAt.has(k)) return true;
@@ -248,13 +336,13 @@ ACM.World = (function () {
   }
 
   function nearestWalkable(tx, ty, maxR) {
-    if (!blockedTile(tx, ty) && M.inb(tx, ty)) return { tx, ty };
+    if (!blockedTile(tx, ty) && inbS(tx, ty)) return { tx, ty };
     for (let r = 1; r <= maxR; r++) {
       let best = null, bd = 1e9;
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const x = tx + dx, y = ty + dy;
-        if (!M.inb(x, y) || blockedTile(x, y)) continue;
+        if (!inbS(x, y) || blockedTile(x, y)) continue;
         const d = Math.hypot(x * T + 16 - player.x, y * T + 16 - player.y) * 0.01 + Math.hypot(dx, dy);
         if (d < bd) { bd = d; best = { tx: x, ty: y }; }
       }
@@ -318,9 +406,9 @@ ACM.World = (function () {
 
   /* ----------------------------------------------------------- A* */
   function findPath(sx, sy, gx, gy) {
-    if (!M.inb(gx, gy) || blockedTile(gx, gy)) return null;
+    if (!inbS(gx, gy) || blockedTile(gx, gy)) return null;
     if (sx === gx && sy === gy) return [];
-    const N = W * H;
+    const W = SW(), N = W * SH();
     const g = new Float32Array(N).fill(1e9);
     const came = new Int32Array(N).fill(-1);
     const closed = new Uint8Array(N);
@@ -374,7 +462,7 @@ ACM.World = (function () {
       }
       for (const [dx, dy] of DIRS) {
         const nx = cx + dx, ny = cy + dy;
-        if (!M.inb(nx, ny) || blockedTile(nx, ny)) continue;
+        if (!inbS(nx, ny) || blockedTile(nx, ny)) continue;
         if (dx && dy && (blockedTile(cx + dx, cy) || blockedTile(cx, cy + dy))) continue;
         const ni = ny * W + nx;
         if (closed[ni]) continue;
@@ -835,7 +923,7 @@ ACM.World = (function () {
     // a working station on the same spot always wins (the hidden extra must never block it)
     if ((scene ? scene.stations : M.stations).some((s) => !s.measure && inRect(tx, ty, s.hit))) return null;
     if (scene) {
-      const objs = scene.def.objs;
+      const objs = scene.def.objs || [];
       for (let i = 0; i < objs.length; i++) {
         const o = objs[i];
         if (!inRect(tx, ty, o)) continue;
@@ -898,6 +986,7 @@ ACM.World = (function () {
   function stationAtWorld(wx, wy) {
     return (scene ? scene.stations : M.stations).find((s) => {
       if (s.measure && !holdsFor(s)) return false;
+      if (s.when && !s.when(curState)) return false;
       const hit = s.hit;
       const inRect = hit && wx >= hit.x * T - 6 && wx <= (hit.x + hit.w) * T + 6 && wy >= hit.y * T - 6 && wy <= (hit.y + hit.h) * T + 6;
       return inRect || Math.hypot(wx - s.sx, wy - s.sy) < 40;
@@ -996,7 +1085,8 @@ ACM.World = (function () {
         const id = "npc:" + nc.id;
         const rng = scene ? 90 : NPC_RANGE + 12;
         if (Math.hypot(player.x - nc.px, player.y - nc.py) < rng) { clearKeys(); handlers.onInteract(id); return; }
-        if (scene) { const sd = scene.def.npc.stand; walkTo(sd.x, sd.y, { stationId: id }); }
+        if (scene && !scene.area) { const sd = scene.def.npc.stand; walkTo(sd.x, sd.y, { stationId: id }); }
+        else if (scene) walkTo(nc.tx, nc.ty + 1, { stationId: id });
         else walkTo(Math.floor(nc.px / T), Math.floor(nc.py / T) + 1, { stationId: id });
         return;
       }
@@ -1094,13 +1184,18 @@ ACM.World = (function () {
       } else if (g.npc && scene.npc && scene.npc.id === g.npc) out.push({ x: scene.npc.px, y: scene.npc.py - 54, label: g.npc });
     });
     if (out.length) return out;
+    if (scene.area) {                                 // the goal is in another area or back in the village: point at the way there
+      const pt = ACM.Trail && ACM.Trail.exitToward(scene.id, goals[0]);
+      return pt ? [pt] : null;
+    }
     const ex = scene.stations.find((q) => q.id === "exit");
     return ex ? [{ x: ex.sx, y: ex.sy - 30, label: "exit" }] : null;
   }
   function resolveOne(g) {
     let goalPt = null;
     const door = (b) => ({ x: (b.doorX + 0.5) * T, y: (b.y + b.h) * T - 8, label: b.kind });
-    if (g.npc) {
+    if (g.pt) goalPt = g.pt;
+    else if (g.npc) {
       const n = npcs.find((q) => q.id === g.npc);
       if (!n) return null;
       if (!n.hidden) goalPt = { x: n.px, y: n.py - 30, label: g.npc };
@@ -1209,7 +1304,7 @@ ACM.World = (function () {
         if (CONTACT.includes(nf)) {
           if (ACM.Audio) {
             const tt = M.tileAt(Math.floor(player.x / T), Math.floor(player.y / T));
-            ACM.Audio.step(scene ? "floor" : tt === M.TYPE.PATH ? "path" : tt === M.TYPE.FLOOR ? "floor" : tt === M.TYPE.BRIDGE ? "bridge" : tt === M.TYPE.SAND ? "sand" : tt === M.TYPE.COBBLE ? "cobble" : "grass");
+            ACM.Audio.step(scene && scene.area ? (ACM.Trail ? ACM.Trail.stepSound(scene.id, player.x, player.y) : "path") : scene ? "floor" : tt === M.TYPE.PATH ? "path" : tt === M.TYPE.FLOOR ? "floor" : tt === M.TYPE.BRIDGE ? "bridge" : tt === M.TYPE.SAND ? "sand" : tt === M.TYPE.COBBLE ? "cobble" : "grass");
           }
           footfall(player.x, player.y, player.facing, nf === 3 ? -1 : 1, "player");
         }
@@ -1220,7 +1315,15 @@ ACM.World = (function () {
     }
     updateMarks();
 
-    if (scene) {
+    if (scene && scene.area) {
+      if (fade > 0) fade = Math.max(0, fade - 0.06);
+      const aw = scene.def.w * T, ah = scene.def.h * T;
+      camera.x = aw <= VW ? -Math.round((VW - aw) / 2) : Math.max(0, Math.min(aw - VW, Math.round(player.x - VW / 2)));
+      camera.y = ah <= VH ? -Math.round((VH - ah) / 2) : Math.max(0, Math.min(ah - VH, Math.round(player.y - 20 - VH / 2 - (scene.def.camLift || 0))));
+      scene.ticks++;
+      areaExits();
+      if (!scene) return;
+    } else if (scene) {
       const z = scene.zoom = Math.min(2, Math.floor(Math.min(VIEW_W / (scene.def.w * T), (VIEW_H - 40) / (scene.def.h * T)) * 4) / 4);
       camera.x = -Math.round((VIEW_W / z - scene.def.w * T) / 2);
       camera.y = -Math.round(((VIEW_H - 20) / z - scene.def.h * T) / 2) + 6;
@@ -1234,6 +1337,11 @@ ACM.World = (function () {
       if (pty === scene.def.h - 1 && ptx === scene.def.exit && handlers.onInteract) { clearKeys(); handlers.onInteract("exit"); return; }
     } else {
       if (fade > 0) fade = Math.max(0, fade - 0.06);
+      // walking off the top of the map up the open Split trail loads the trail area
+      if (player.y < 14 && M.trailBar && player.x >= M.trailBar[0][0] * T - 8 && player.x <= (M.trailBar[M.trailBar.length - 1][0] + 1) * T + 8 && ACM.Trail && ACM.Trail.isOpen(state)) {
+        clearKeys();
+        if (enterArea("trail", "south")) { if (ACM.Trail.onAreaChange) ACM.Trail.onAreaChange("trail"); return; }
+      }
       camera.x = Math.max(0, Math.min(WORLD_W - VW, Math.round(player.x - VW / 2)));
       camera.y = Math.max(0, Math.min(WORLD_H - VH, Math.round(player.y - 20 - VH / 2)));
     }
@@ -1242,6 +1350,7 @@ ACM.World = (function () {
 
     let nearest = null, minScore = 1e9;
     (scene ? scene.stations : M.stations).forEach((s) => {
+      if (s.when && !s.when(state)) return;
       const d = Math.hypot(player.x - s.sx, player.y - s.sy);
       // measuring spots are optional extras: a door, bench or villager in range takes priority over one
       // (the hardware crate sits right beside Seymour's door and used to steal the E press)
@@ -1266,7 +1375,7 @@ ACM.World = (function () {
     (scene ? (scene.npc ? [scene.npc] : []) : npcs).forEach((n) => {
       if (n.hidden || n.goingHome) return;
       const d = Math.hypot(player.x - n.px, player.y - n.py);
-      if (d < (scene ? 84 : NPC_RANGE) && d - 14 < minScore) {
+      if (d < (scene && !scene.area ? 84 : scene ? NPC_RANGE + 20 : NPC_RANGE) && d - 14 < minScore) {
         minScore = d - 14;
         nearest = { id: "npc:" + n.id, shortLabel: n.def.name, prompt: "Talk to " + n.def.name + " — " + n.def.role, sx: n.px, sy: n.py - 30, npc: true };
       }
@@ -1307,8 +1416,8 @@ ACM.World = (function () {
         hour: (state.timeMin / 60) % 24,
         season: state.season,
         weather: state.weather,
-        waterDist,
-        inside: !!scene || (ptx > 4 && ptx < 28 && pty > 4 && pty < 17.5)
+        waterDist: scene && scene.area && ACM.Trail ? ACM.Trail.waterDist(scene.id, player.x, player.y) : waterDist,
+        inside: (!!scene && !scene.area) || (ptx > 4 && ptx < 28 && pty > 4 && pty < 17.5)
       });
     }
   }
@@ -1707,7 +1816,50 @@ ACM.World = (function () {
     if (fade > 0) { ctx.fillStyle = "rgba(0,0,0," + fade + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
   }
 
+  /* an outdoor area (the trail, the lookoff): ground and scenery from ACM.Trail, y-sorted with the player and any
+     neighbour, then the hour's light, the clock and the area's name */
+  function renderArea(ctx, state) {
+    const TR = ACM.Trail, def = scene.def, season = state.season || "Spring", gfx = GFX();
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = "#1d2a1a"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.save();
+    ctx.scale(WZ, WZ);
+    ctx.translate(-camera.x, -camera.y);
+    TR.drawUnder(ctx, scene.id, state, camera, VW, VH, tick);
+    if (player.dest) {
+      const r = 7 + Math.sin(tick * 0.2) * 2;
+      ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(player.dest.x, player.dest.y + 4, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    const vx0 = camera.x - 60, vx1 = camera.x + VW + 60, vy0 = camera.y - 40, vy1 = camera.y + VH + 110;
+    const list = TR.entities(scene.id, state, tick).filter((e) => e.by > vy0 && e.by - 140 < vy1 && (e.x == null || (e.x > vx0 - 120 && e.x < vx1 + 120)));
+    if (scene.npc) list.push({ k: "npc", by: scene.npc.py, n: scene.npc });
+    list.push({ k: "player", by: player.y });
+    list.sort((a, b) => a.by - b.by);
+    for (let i = 0; i < list.length; i++) drawEntity(ctx, list[i], state, season);
+    TR.drawOver(ctx, scene.id, state, camera, VW, VH, tick);
+    if (activeStation) AW.drawStationMarker(ctx, activeStation, tick);
+    ctx.restore();
+    const sky = AW.skyAt(state.timeMin, state.weather);
+    if (sky.a > 0.015) {
+      const lights = TR.lights(scene.id, state).filter((l) => l.x > camera.x - 200 && l.x < camera.x + VW + 200 && l.y > camera.y - 200 && l.y < camera.y + VH + 200);
+      lights.push({ x: player.x, y: player.y - 12, r: 95, k: 0.55, warm: true });
+      ctx.save(); ctx.scale(WZ, WZ);
+      AW.drawLighting(ctx, state, camera.x, camera.y, VW, VH, lights, TR.panes(scene.id, state), gfx);
+      ctx.restore();
+    }
+    if (TR.drawScreen) TR.drawScreen(ctx, scene.id, state, VIEW_W, VIEW_H, tick);
+    { const goals = resolveGoal(); if (goals && AW.drawGoalArrow) goals.forEach((g) => AW.drawGoalArrow(ctx, g, { x: camera.x * WZ, y: camera.y * WZ, wz: WZ }, VIEW_W, VIEW_H, player)); }
+    ctx.font = 'bold 13px "Trebuchet MS", sans-serif';
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(24,15,9,0.8)"; ctx.fillRect(10, 62, ctx.measureText(def.name).width + 20, 22);
+    ctx.fillStyle = "#ffe9b0"; ctx.fillText(def.name, 20, 77);
+    AW.drawClockAndEnergy(ctx, state, VIEW_W, VIEW_H);
+    if (fade > 0) { ctx.fillStyle = "rgba(0,0,0," + fade + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+  }
+
   function render(ctx, state) {
+    if (scene && scene.area) { atm = null; renderArea(ctx, state); return; }
     if (scene) { atm = null; renderScene(ctx, state); return; }
     const season = state.season || "Spring";
     const gfx = GFX();
@@ -1725,6 +1877,7 @@ ACM.World = (function () {
     { const wk = AW.getWorkshop(season, ACM.Workshop ? ACM.Workshop.zones(curState) : { west: true, east: true }); ctx.drawImage(wk.cv, wk.x, wk.y); }
     if (ACM.Daily && ACM.Daily.drawFloor) ACM.Daily.drawFloor(ctx, state, tick);   // sawdust on the shop floor
     drawPrints(ctx);                                                                  // footprints in sand and snow
+    if (ACM.Trail) ACM.Trail.drawWorldGround(ctx, state, tick, M.stations);         // fast-travel rings
     if (gfx !== "off") AW.drawWaterShimmer(ctx, camera.x, camera.y, tick, VW, VH);
     if (atm) AT.water(ctx, camera, VW, VH, atm, tick);
 
@@ -1813,6 +1966,10 @@ ACM.World = (function () {
       if (!treeAt.has(ty * W + tx) && x > vx0 - 40 && x < vx1 + 40 && y > vy0 - 10 && y < vy1 + 70) list.push({ k: "custom", by: y, draw: (c) => AW.drawSnowman(c, x, y, v) });
     });
     { const f = festive(state), P = PLAZA_FX; if (f > 0 && P.x1 > vx0 - 40 && P.x0 < vx1 + 40 && P.y1 > vy0 - 20 && P.y0 - 90 < vy1) list.push({ k: "custom", by: 1e6 - 2, draw: (c) => AW.drawFestoon(c, tick, P.x0, P.y0, P.x1, P.y1, f) }); }
+    if (ACM.Trail && M.trailBar && M.trailBar.length) {                               // the barricade across the closed Split trail
+      const b0 = M.trailBar[0], bx = b0[0] * T, by = b0[1] * T;
+      if (bx > vx0 - 80 && bx < vx1 + 80 && by > vy0 - 60 && by < vy1 + 60) list.push({ k: "custom", by: by + 26, draw: (c) => ACM.Trail.drawBarrier(c, state, bx, by, M.trailBar.length) });
+    }
     list.push({ k: "player", by: player.y });
     list.sort((a, b) => a.by - b.by);
     if (atm) {
@@ -1940,6 +2097,12 @@ ACM.World = (function () {
     getNpcs: () => npcs,
     enterBuilding,
     exitBuilding,
+    enterArea,
+    leaveArea,
+    leaveAll,
+    refreshArea,
+    travelTo,
+    inArea: () => (scene && scene.area ? scene.id : scene && scene.parent ? scene.parent.id : null),
     inBuilding: () => (scene ? scene.id : null),
     shopOpen: (id, min) => shopOpen(ACM.INTERIORS[id], min),
     getFrontTile: frontTile,

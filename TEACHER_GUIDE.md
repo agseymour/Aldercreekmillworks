@@ -40,6 +40,13 @@ The dashboard's **Daily care** column shows how many of the last 10 class days e
 ## Village stories
 Each neighbour has a three-part story that opens at 4, 6 and 8 hearts (open the menu's **📜 Stories** tab to see them). Some parts ask for a small favour: bring boards, logs or food, plant saplings, build a particular commission, or pass a message to another neighbour. A village-wide story starts once a student reaches a 2★ rating and has built the trailhead kiosk: a developer wants to put a gate across the Cape Split trail. Students choose whether to take his money for a gate sign, collect petition signatures, and speak at a Village Meeting in the Town Hall. Ranger MacLeod also posts a weekly forest task at the Parks Office.
 
+## The Cape Split Trail (the final story)
+Once a student has fully restored Nell's house, Ranger MacLeod texts about reopening the old Cape Split trail. Until then the closed barricade behind the Parks Office is the only hint. To **sponsor** the trail, students need a $2,500 donation, 12 cedar and 6 white oak boards, and the **Frient** badge (more trees planted than harvested). The crew opens the trail the next morning. Students walk off the top of the map beside the Parks Office onto a long forest trail (stairs, two footbridges) that ends at the **lookoff** over the sea stacks. MacLeod meets them there and gives them the **old ranger's cabin** halfway along the trail.
+
+The cabin has **ten renovations**, each with a trade question: the 3-4-5 diagonal check, rafter lengths by Pythagoras, the chimney 3-2-10 rule, the 900 mm guard height, and stove clearances. Some are built on site with cash, lumber, logs and a tool. Three (the door and sashes, the kitchen counter, and a heritage king-size bed frame) are full commissions built in the workshop and delivered to the cabin. One means buying at least 8 furnishings from the neighbours. Finishing all ten earns the **Trailblazer** badge and the title *Keeper of the Split*.
+
+Getting the cabin also unlocks **fast travel**: glowing rings by the workshop door, in the homestead's front yard, and beside the cabin. Press E on a ring to travel (10 game minutes, no energy). Students can sleep at the cabin for free once the bed is built.
+
 ## Things to know
 - Run `supabase-secure.sql` once (see `SUPABASE_SETUP.md`) to lock down saves. Until the cloud is set up, the dashboard only sees saves made on the same device.
 - Safety questions marked unconfirmed in `SAFETY_ANSWER_KEY.md` are not graded until you confirm them.

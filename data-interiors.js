@@ -87,7 +87,7 @@ ACM.INTERIORS = {
     // after the Village Meeting a Trail Fund board goes up beside the trophy case (the Cape Split restoration, coming later)
     variant(state) {
       const base = ACM.INTERIORS.council;
-      if (!(state && state.flags && state.flags.capeSplitTrust)) return base;
+      if (!(state && ((state.flags && state.flags.capeSplitTrust) || (state.trail && state.trail.st)))) return base;
       return Object.assign({}, base, { bgKey: "council-fund",
         objs: base.objs.concat([{ t: "chalkboard", x: 11, y: 0, w: 3, h: 2, wall: true }]),
         stations: base.stations.concat([{ id: "trail_fund", label: "Trail Fund", prompt: "The Cape Split Trail Fund: help restore the old trail", sx: 11, sy: 3, hit: { x: 11, y: 0, w: 3, h: 2 } }]) });

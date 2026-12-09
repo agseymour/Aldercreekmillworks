@@ -80,6 +80,8 @@ ACM.Map = (function () {
   road(66, 51, 81, 52);     // legacy-house road
   road(80, 50, 81, 51);     // legacy gate path
   road(8, 28, 15, 28);      // shed path
+  road(90, 14, 93, 15);     // the old Split trail: from the ranger spur, round the Parks Office...
+  road(92, 0, 93, 13);      // ...and north into the woods, off the top of the map (to the trail area)
   // bridges
   [[21, 22], [38, 39]].forEach(([y0, y1]) => {
     const cx = riverCx(y0);
@@ -223,11 +225,15 @@ ACM.Map = (function () {
     { id: 'school', shortLabel: 'Schoolhouse', prompt: 'Blomidon Schoolhouse: step inside', ix: 76, iy: 31.5, hit: bld('school') },
     { id: 'council', shortLabel: 'Town Hall', prompt: 'Blomidon Town Hall: step inside', ix: 88, iy: 31.5, hit: bld('council') },
     { id: 'ranger', shortLabel: 'Parks Office', prompt: 'Parks & Trails Office: step inside', ix: 89, iy: 14.5, hit: bld('ranger') },
+    // fast-travel rings (ACM.Trail): glowing circles by the workshop and the homestead, once the cabin is yours
+    { id: 'ring_workshop', shortLabel: 'Fast travel', prompt: 'A glowing ring: travel to your other places', ix: 18.5, iy: 18.6, hit: { x: 18, y: 18, w: 1, h: 1 }, ring: true, when: (st) => !!(ACM.Trail && ACM.Trail.fastTravel(st)) },
+    { id: 'ring_home', shortLabel: 'Fast travel', prompt: 'A glowing ring: travel to your other places', ix: 61.5, iy: 51.6, hit: { x: 61, y: 51, w: 1, h: 1 }, ring: true, when: (st) => !!(ACM.Trail && ACM.Trail.fastTravel(st)) },
     { id: 'legacy_house', shortLabel: "Grandparents' House", prompt: "The old family house on the hill — burned long ago. Walk up to the gate and take a look.", ix: 81, iy: 51.5, hit: legacy }
   ];
   const stations = stationDefs.map((s) => ({ ...s, sx: s.ix * T, sy: s.iy * T }));
   // keep interaction spots clear of planted trees
   stations.forEach((s) => rect(noPlant, Math.floor(s.ix) - 2, Math.floor(s.iy) - 1, Math.floor(s.ix) + 2, Math.floor(s.iy) + 1));
+  stations.filter((s) => s.ring).forEach((s) => rect(occ, s.hit.x - 1, s.hit.y - 1, s.hit.x + 1, s.hit.y + 1));
 
   // ---------------------------------------------------------------- props
   const props = [];
@@ -275,7 +281,10 @@ ACM.Map = (function () {
   [[77, 49, 0], [84, 49, 1], [74, 43, 2], [88, 45, 0], [75, 47, 1], [87, 38, 2]].forEach(([x, y, v]) => addProp('charlog', x, y, true, { v }));
   addProp('sign', 79, 49, true, { text: 'UNSAFE — Keep Out' });
   // the old Cape Split trail heads into the north-east woods from here; washed out and closed (for now)
-  addProp('sign', 92, 7, true, { text: 'Split Trail: Closed' });
+  const trailSign = addProp('sign', 94, 13, true, { text: 'Split Trail: Closed' });
+  // the barricade across the path (blocked in world.js until the restoration is sponsored)
+  const trailBar = [[92, 10], [93, 10]];
+  trailBar.forEach(([x, y]) => { occ[idx(x, y)] = 1; });
   addProp('well', 73, 41);
 
   // measuring easter eggs on outdoor props: pick a free neighbouring tile to stand on
@@ -382,7 +391,7 @@ ACM.Map = (function () {
   const isPlantable = (tx, ty) => inb(tx, ty) && tiles[idx(tx, ty)] === GRASS && !blocked[idx(tx, ty)] && !noPlant[idx(tx, ty)];
 
   return {
-    T, W, H, TYPE, tiles, blocked, treasure, noPlant, buildings, legacy, home, workshop, walls, wallsFor, lotTiles, roofedAt, furniture, machines, layoutMachines,
+    T, W, H, TYPE, tiles, blocked, treasure, trailBar, trailSign, noPlant, buildings, legacy, home, workshop, walls, wallsFor, lotTiles, roofedAt, furniture, machines, layoutMachines,
     stations, props, fenceKeys, natureTrees, natureIndex, regrowTiles, forage, forageIndex, scenery, spawn, riverCx,
     hash, inb, idx, isStaticBlocked, tileAt, isPlantable
   };

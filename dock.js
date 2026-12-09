@@ -65,7 +65,7 @@ ACM.Dock = (function () {
 
   function wake(game, overlay) {
     const S = game.state;
-    if (ACM.World.inBuilding && ACM.World.inBuilding()) ACM.World.exitBuilding();
+    if (ACM.World.leaveAll) ACM.World.leaveAll(); else if (ACM.World.inBuilding && ACM.World.inBuilding()) ACM.World.exitBuilding();
     const sp = ACM.Map.spawn || { tx: 16, ty: 15 };
     if (ACM.World.debug && ACM.World.debug.teleportTile) ACM.World.debug.teleportTile(sp.tx != null ? sp.tx : Math.floor(sp.x / 32), sp.ty != null ? sp.ty : Math.floor(sp.y / 32));
     S.voyage = { n: ((S.voyage && S.voyage.n) || 0) + 1, day: S.dayCount };   // before the night passes, so the badge text comes next morning

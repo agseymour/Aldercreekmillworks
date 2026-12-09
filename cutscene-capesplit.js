@@ -531,6 +531,32 @@ ACM.CapeSplit = (function () {
     drawShape(c, b, Math.round(bcx - bw / 2), Math.round(by), dark);
   }
 
+  /* The view from the Cape Split lookoff (the trail's end, in the game): the same wedge stack and trailing stacks as
+     the voyage, seen from the cliff top across the bay. tod picks the light (0 afternoon .. 0.78 sunset .. 1 dusk).
+     Draws one frame on a canvas the size of the cutscene's (W x H below). */
+  function vista(c, t, tod) {
+    const P = palette(clamp(tod, 0, 1)), A = assets(), horizon = 52, base = 100;
+    c.imageSmoothingEnabled = false;
+    sky(c, P, horizon);
+    if (tod > 0.45) sunDisc(c, P, 196, horizon - 16 + smooth(0.45, 1, tod) * 22, 9, horizon);
+    clouds(c, P, t * 0.5, horizon, [[4, 0, 2, 0.6], [2, 160, 10, 0.9], [0, 60, 20, 1.2], [3, 240, 28, 0.8], [5, 120, 34, 1.5]]);
+    c.fillStyle = css(P.shoreD);
+    for (let X = 0; X < PW; X++) { const wx = X / K, hy = px(horizon - 3 - Math.max(0, Math.sin(wx * 0.025 + 1)) * 4 - Math.sin(wx * 0.08) * 1); c.fillRect(X, hy, 1, px(horizon) - hy); }
+    water(c, P, t, horizon, { flecks: 150, flow: 0.7 });
+    if (tod > 0.45) glitter(c, P, t, 196, horizon, 3, 22);
+    const cols = rockCols(P), reflC = cols.map((cc) => lerpC(cc, P.wD, 0.55));
+    const sx = 54, sy = base - (A.stack.h / K);
+    drawShape(c, A.stack, sx, sy, reflC, { reflect: true, base, squash: 0.45, time: t });
+    const trail = [[140, 0], [152, 1], [162, 2], [173, 3], [187, 4]];
+    trail.forEach(([x, i]) => { const s = A.pillars[i]; drawShape(c, s, x, base - (s.h / K), reflC, { reflect: true, base, squash: 0.45, time: t }); });
+    drawShape(c, A.stack, sx, sy, cols);
+    c.fillStyle = css(P.r1); R(c, 136, base - 3, 58, 3); c.fillStyle = css(P.r2); R(c, 136, base - 3, 58, 1);
+    trail.forEach(([x, i]) => { const s = A.pillars[i]; drawShape(c, s, x, base - (s.h / K), cols); });
+    foam(c, P, t, sx - 4, base, (A.stack.w / K) + 6);
+    foam(c, P, t * 1.1, 136, base, 58);
+    gulls(c, P, t, 6, { x: sx + 70, y: 36, rx: 50, ry: 8 });
+  }
+
   /* ------------------------------------------------------------------ timeline */
   const SHOTS = [[0, 12, shotRiver], [11, 21, shotBay], [20, 41, shotCape], [40, 60, shotSunset]];
   let buf = null;
@@ -671,5 +697,5 @@ ACM.CapeSplit = (function () {
     return ac.startRendering();
   }
 
-  return { play, renderFrame, renderMusic, LENGTH, W: PW, H: PH };
+  return { play, renderFrame, renderMusic, vista, LENGTH, W: PW, H: PH };
 })();

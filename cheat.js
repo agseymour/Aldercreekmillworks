@@ -31,12 +31,24 @@ ACM.TestPanel = (function () {
     ["Cape Split voyage", "The full event: the cutscene, then waking next morning in the workshop with salty clothes (skips the boat and 6♥ requirements)", () => { if (!ACM.Dock || !ACM.Dock.voyage || !ACM.CapeSplit) return "cutscene file missing"; G().closeModal(); setTimeout(() => ACM.Dock.voyage(G()), 50); return "voyage started"; }],
     ["Watch Cape Split cutscene", "Just the cutscene and its music; the day and the save are not changed", () => { if (!ACM.CapeSplit) return "cutscene file missing"; G().closeModal(); setTimeout(() => ACM.CapeSplit.play({ onEnd: (ov) => { ov.style.transition = "opacity 1.2s"; ov.style.opacity = "0"; setTimeout(() => ov.remove(), 1300); } }), 50); return "playing the cutscene"; }],
     ["Giant squirrel!", "", () => { const r = Math.random; Math.random = () => 0; const p = ACM.World.getPlayerTile(); G()._t.maybeSquirrel(p.tx + 1, p.ty); Math.random = r; return "squirrel"; }],
-    ["Midnight blackout", "", () => { S().timeMin = 1438; return "almost midnight"; }]
+    ["Midnight blackout", "", () => { S().timeMin = 1438; return "almost midnight"; }],
+    ["Cape Split trail: next step", "Moves the last story on one step (Nell's house restored, MacLeod's plan, sponsoring, the trail opening, the cabin, then one renovation at a time)", () => {
+      const TR = ACM.Trail; if (!TR) return "trail.js missing";
+      const s = S(), t = TR.st(s);
+      if (!t.st) { s.story = Object.assign(s.story || {}, { stage: 5, restored: true, met: true }); s.story.built = Object.assign({}, s.story.built, { 5: s.dayCount - 1 }); TR.check(); return "MacLeod texted (asked)"; }
+      if (t.st === "asked") { t.st = "plan"; return "plan shown"; }
+      if (t.st === "plan") { s.cash += TR.DONATION; TR.NEED.forEach((n) => { if (n.kind === "lumber") s.lumberStock[n.id] = (s.lumberStock[n.id] || 0) + n.n; }); s.ach = s.ach || { got: {}, toText: [] }; s.ach.got = s.ach.got || {}; if (s.ach.got.frient == null) s.ach.got.frient = s.dayCount; TR._t.sponsor(); return "sponsored"; }
+      if (t.st === "sponsored") { t.day = s.dayCount - 1; TR.morning(); return "trail open"; }
+      if (t.st === "open") { TR._t.lookoffTalk(); return "cabin given"; }
+      if (t.st === "cabin") { const r = TR.RENOS.find((q) => t.reno[q.id] == null && q.needs.every((n) => t.reno[n] != null)); if (r) { TR._t.finishReno(r); return "renovated: " + r.name; } }
+      return "trail story complete";
+    }]
   ];
 
-  function tele(label, tx, ty) { return [label, () => { ACM.World.exitBuilding && ACM.World.inBuilding() && ACM.World.exitBuilding(); ACM.World.debug.teleportTile(tx, ty); return "teleported to " + label; }]; }
+  function tele(label, tx, ty) { return [label, () => { ACM.World.leaveAll && ACM.World.leaveAll(); ACM.World.debug.teleportTile(tx, ty); return "teleported to " + label; }]; }
   function places() {
     const M = ACM.Map, out = [tele("Workshop", 15, 16)];
+    out.push(tele("Split trail mouth", 92, 2));
     const nm = { hardware: "Hardware", sawmill: "Sawmill", cafe: "Café", school: "School", council: "Town Hall", ranger: "Parks", shed: "Woodlot", legacy: "Family house", home: "Homestead" };
     M.buildings.forEach((b) => { if (b.doorX != null && nm[b.kind]) out.push(tele(nm[b.kind], b.doorX, b.y + b.h + 1)); });
     return out;

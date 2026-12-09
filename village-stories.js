@@ -300,6 +300,8 @@ ACM.Stories = (function () {
   function card(id) {
     ensure();
     const s = S();
+    const tc = ACM.Trail ? ACM.Trail.card(id) : "";          // the last story, The Cape Split Trail (trail.js)
+    if (tc) return tc;
     // something to carry to this neighbour for someone else's story, or a petition to sign
     for (const key of allKeys()) {
       const beat = beatOf(key), st = stOf(key), t = beat && beat.task;
@@ -482,7 +484,9 @@ ACM.Stories = (function () {
     const todo = jobs.filter((p) => !hasPermit(p.id)), done = jobs.filter((p) => hasPermit(p.id));
     const notices = [];
     const v = stOf(VILLAGE.id);
-    if (flag("capeSplitTrust")) notices.push("📌 The Cape Split trailhead is a community trust, open to everyone, forever. Trail restoration fund: coming soon.");
+    if (ACM.Trail && ACM.Trail.isOpen(S())) notices.push("📌 The Cape Split trail is OPEN again, thanks to a very generous local woodworker. Start behind the Parks Office.");
+    else if (ACM.Trail && ACM.Trail.st(S()).st) notices.push("📌 Cape Split Trail Fund: Ranger MacLeod's restoration plan is looking for a sponsor. See the board by the trophy case.");
+    else if (flag("capeSplitTrust")) notices.push("📌 The Cape Split trailhead is a community trust, open to everyone, forever. The trail itself still needs restoring.");
     else if (v.b >= 1) notices.push("📌 PETITION: Keep the Cape Split trail open to all. Village Meeting to follow.");
     if (flag("farmersMarket")) notices.push("📌 Saturday Farmers' Market in the town square, all summer. Organizer: Mateo.");
     if (flag("schoolSaved")) notices.push("📌 Blomidon School will stay open. Thank you, everyone!");
@@ -531,7 +535,13 @@ ACM.Stories = (function () {
     const r = rangerTask(), t = r.t;
     const prog = [t.fell ? `Trees felled: <strong>${r.f}/${t.fell}</strong>` : "", t.plant ? `Saplings planted: <strong>${r.p}/${t.plant}</strong>` : ""].filter(Boolean).join(" · ");
     const v = stOf(VILLAGE.id);
-    const trail = flag("capeSplitTrust") ? "The Cape Split trailhead belongs to everyone now. The trail itself needs a lot of work: washed-out stairs, two rotten bridges. One day, with a Trail Fund..."
+    const ts = ACM.Trail ? ACM.Trail.st(G().state).st : "";
+    const trail = ts === "done" ? "The Split trail is busier than it's been in twenty years, and there's smoke from your cabin chimney. MacLeod has started calling it 'the cottage'."
+      : ts === "cabin" ? "The Split trail is open! Hikers every day. Your cabin is halfway along: fix it up however you like."
+      : ts === "open" ? "The Split trail is OPEN. MacLeod is waiting for you at the lookoff, at the very end."
+      : ts === "sponsored" ? "Funded! The crew is working on the Split trail tonight. Come back in the morning."
+      : ts ? "MacLeod's plan for the Split trail: new stairs, two footbridges and a lookoff platform. It needs a sponsor. Talk to him."
+      : flag("capeSplitTrust") ? "The Cape Split trailhead belongs to everyone now. The trail itself needs a lot of work: washed-out stairs, two rotten bridges. One day, with a Trail Fund..."
       : v.b >= 1 ? "Keep an eye on the Town Hall: there's a petition going around to keep the Cape Split trail open to everyone."
       : "The Cape Split trail is the pride of the valley. Your trailhead kiosk sends hikers off the right way.";
     G().openModal("Ranger's Task Board", `${note ? `<p class="tag" style="background:#bbf7d0;margin-bottom:8px;">${esc(note)}</p>` : ""}
@@ -562,6 +572,7 @@ ACM.Stories = (function () {
     { name: "A lookout platform over the Minas Basin", cost: 4000 }
   ];
   function openTrailFund() {
+    if (ACM.Trail) { ACM.Trail.openFund(); return; }
     const s = ensure(), kiosk = (s.completedProjectIds || []).includes("anchor_1_kiosk"), sign = (s.completedProjectIds || []).includes("side_1_campsign");
     const total = TRAIL_STAGES.reduce((a, t) => a + t.cost, 0);
     G().openModal("Cape Split Trail Fund", `<div class="tut-box"><strong>Captain Doucet:</strong> "The trailhead's ours now. The trail beyond it is another matter: the stairs washed out years ago and the bridges are rotten. MacLeod's drawn up a plan. All it needs is a sponsor."</div>

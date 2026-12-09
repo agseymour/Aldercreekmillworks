@@ -1,7 +1,7 @@
 window.ACM = window.ACM || {};
 
 /**
- * ACM.Achievements: eleven badges for things done around Blomidon (the safety permits have their own badges).
+ * ACM.Achievements: twelve badges for things done around Blomidon (the safety permits have their own badges).
  * Each has a check against the save (state) and a progress readout for the Badges tab. When one is earned it
  * is stamped with the day; the next morning a neighbour texts the player about it.
  *
@@ -65,7 +65,11 @@ ACM.Achievements = (function () {
     // planted more trees than harvested (felled), at any moment: planting one sapling before ever felling counts
     { id: "frient", name: "Frient", icon: "🌳", desc: "Friend of the Ents.", req: "Plant more trees than you've harvested.", from: "macleod",
       text: "Ranger MacLeod. I counted: you've put more trees into this valley than you've taken out. The old woods notice that sort of thing. Some say they even remember.",
-      prog: (s) => { const st = s.stats || {}; return [st.planted || 0, (st.felled || 0) + 1]; } }
+      prog: (s) => { const st = s.stats || {}; return [st.planted || 0, (st.felled || 0) + 1]; } },
+    // the last story: sponsor the Cape Split trail, then make the old ranger's cabin a home (trail.js)
+    { id: "trailblazer", name: "Trailblazer", icon: "🥾", desc: "Reopen the Cape Split trail and make the old cabin a home.", req: "Sponsor the trail's restoration, then finish all ten cabin renovations.", from: "macleod",
+      text: "MacLeod. Forty-one hikers on the Split today. Forty-one! Every one of them stopped at your plaque. And there was smoke from your cabin chimney when I went by. That's how a trail should look.",
+      prog: (s) => (ACM.Trail ? ACM.Trail.progress(s) : [0, 11]), done: (s) => !!(s.trail && s.trail.st === "done") }
   ];
   const doneOf = (b, s) => (b.done ? b.done(s) : (() => { const [h, n] = b.prog(s); return h >= n; })());
 
@@ -123,7 +127,7 @@ ACM.Achievements = (function () {
   }
 
   /* ---------------------------------------------------------------- the Badges tab */
-  const COLS = [0, 3, 6, 9, 12, 15, 2, 5, 8, 11, 14];
+  const COLS = [0, 3, 6, 9, 12, 15, 2, 5, 8, 11, 14, 1];
   function caseHtml() {
     const s = S(); if (!s) return "";
     const a = A(s);
