@@ -1,7 +1,8 @@
 window.ACM = window.ACM || {};
 
 /**
- * Teacher test panel (hidden). Click the shop-name badge at the top-left 5 times quickly.
+ * Teacher test panel (hidden). Click the shop-name badge at the top-left 5 times quickly, then type the
+ * class's teacher PIN (the same one as the class dashboard).
  * Lets a teacher speed-run the game and try every feature. Every use is logged as a "test" event, so
  * the class dashboard flags the account.
  */
@@ -80,13 +81,42 @@ ACM.TestPanel = (function () {
     }));
   }
 
-  // secret trigger: five quick clicks on the shop-name badge
+  // The panel needs the class's teacher PIN (the one used for the class dashboard), checked on the server.
+  // Once it's right, it stays unlocked for this class until the page is reloaded.
+  let unlockedFor = "";
+  const esc = (x) => String(x == null ? "" : x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function askPin(err) {
+    const g = G(), code = String(S().classCode || "").toUpperCase().trim();
+    g.openModal("Teacher test panel", `
+      <p class="item-meta">Teachers only. Type the teacher PIN for class <strong>${esc(code)}</strong> (the one you use for the class dashboard).</p>
+      <p><input id="tp-pin" type="password" maxlength="24" autocomplete="off" style="width:100%;max-width:240px"></p>
+      <p class="item-meta" id="tp-err" style="color:#9b2c1f;min-height:1.2em">${esc(err || "")}</p>
+      <div class="dialog-actions"><button class="btn-brass btn-sm" id="tp-go">Unlock</button><button class="btn-wood btn-sm" data-act="close">Cancel</button></div>`);
+    const inp = document.getElementById("tp-pin"), go = document.getElementById("tp-go");
+    const submit = async () => {
+      if (go.disabled) return;
+      go.disabled = true; document.getElementById("tp-err").textContent = "Checking…";
+      let r; try { r = await ACM.CloudSync.teacherCheck(code, inp.value); } catch (e) { r = { ok: false, error: e.message }; }
+      if (r.ok) { unlockedFor = code; open(); return; }
+      if (document.getElementById("tp-go")) askPin(r.error);   // still on the PIN screen
+    };
+    go.onclick = submit;
+    inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); submit(); } });
+    setTimeout(() => inp.focus(), 0);
+  }
+  function guardedOpen(msg) {
+    const code = String(S().classCode || "").toUpperCase().trim();
+    if (!ACM.CloudSync || !ACM.CloudSync.teacherCheck) return;   // can't check a PIN: stay locked
+    if (unlockedFor && unlockedFor === code) open(msg); else askPin();
+  }
+
+  // secret trigger: five quick clicks on the shop-name badge, then the teacher PIN
   let clicks = [];
   document.addEventListener("click", (e) => {
     if (!e.target.closest || !e.target.closest("#hud-shop-name")) return;
     const now = Date.now();
     clicks = clicks.filter((t) => now - t < 2500); clicks.push(now);
-    if (clicks.length >= 5) { clicks = []; open(); }
+    if (clicks.length >= 5) { clicks = []; guardedOpen(); }
   });
-  return { open };
+  return { open: guardedOpen };
 })();

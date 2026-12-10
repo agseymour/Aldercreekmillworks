@@ -18,6 +18,10 @@ Until the script has been run, the game falls back to the old open tables, so no
    code is refused at sign-in, and the database itself refuses a new save under an unknown class code.
    Existing workshops keep working whatever their class code. Until this script is run, any class code works.
 
+4. Run `supabase-teacher-tools.sql` the same way (no editing needed). It adds **Reset PIN** on the class
+   dashboard (for a student who forgot theirs) and lets the in-game teacher test panel check your teacher
+   PIN. Until it is run, both say so and do nothing.
+
 ## What is protected after that
 
 * **No direct table access.** The public key can't read, change or delete rows in `acm_saves` or
