@@ -897,7 +897,11 @@ ACM.World = (function () {
   function isModalOpen() {
     const creator = document.getElementById("creator-modal");
     const overlay = document.getElementById("modal-overlay");
-    return (creator && !creator.classList.contains("hidden")) || (overlay && !overlay.classList.contains("hidden"));
+    if ((creator && !creator.classList.contains("hidden")) || (overlay && !overlay.classList.contains("hidden"))) return true;
+    // full-screen scenes outside the modal also pause the world (and its clock): Seymour's skills check,
+    // the restoration and Cape Split scenes, and the lookoff view
+    if (document.querySelector("#assess-ov.on")) return true;
+    return !!document.getElementById("restoration") || !!document.getElementById("capesplit") || !!document.getElementById("lookoff-view");
   }
 
   function focusGameCanvas(canvas) {
