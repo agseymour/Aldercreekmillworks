@@ -487,7 +487,71 @@ function headers(extra = {}) {
     }
   }
 
+  /* ---- teacher tools (supabase-teacher-tools.sql) ---- */
+
+  /* the teacher gives a student's workshop a new 4-digit PIN (needs teacherLogin first when the cloud is set up).
+     The PIN is hashed here exactly like a student's own, so only the hash leaves the browser. */
+  async function resetStudentPin(classCode, shopName, newPin) {
+    const code = String(classCode || "").toUpperCase().trim(), name = String(shopName || "").trim(), pin = String(newPin || "").trim();
+    if (!code || !name) return { ok: false, error: "Pick a student first." };
+    if (!/^\d{4}$/.test(pin)) return { ok: false, error: "The new PIN must be exactly 4 numbers." };
+    const h = hashPin(pin, code, name);
+    if (!isConfigured()) {
+      // local-only mode: the save lives in this browser
+      const key = `${LOCAL_PREFIX}${code}_${name}`.toLowerCase();
+      let st = null; try { st = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+      if (!st) return { ok: false, error: "That workshop isn't saved on this computer." };
+      st.pin = h; delete st._pinHash;
+      try { localStorage.setItem(key, JSON.stringify(st)); } catch (e) { return { ok: false, error: "Couldn't save on this computer." }; }
+      return { ok: true, mode: "local" };
+    }
+    if (!useRpc) return { ok: false, error: "Run supabase-secure.sql and supabase-teacher-tools.sql in Supabase first." };
+    if (!teacherSession || teacherSession.code !== code) return { ok: false, error: "Sign in again to reset PINs." };
+    try {
+      const r = await rpcOptional("acm_teacher_reset_pin", { p_class: code, p_teacher_hash: teacherSession.hash, p_shop: name, p_pin_hash: h }, 8000);
+      if (r.missing) return { ok: false, error: "Run supabase-teacher-tools.sql in Supabase first (it adds PIN resets)." };
+      if (r.httpError) return { ok: false, error: `Couldn't reset the PIN (HTTP ${r.httpError}).` };
+      const st = r.data && r.data.status;
+      if (st === "ok") return { ok: true, mode: "cloud" };
+      if (st === "not_found") return { ok: false, error: "No cloud save for that workshop name in this class." };
+      if (st === "locked") return { ok: false, error: lockedMsg(r.data) };
+      if (st === "wrong") return { ok: false, error: "Teacher sign-in no longer valid. Sign in again." };
+      return { ok: false, error: "Couldn't reset the PIN (" + st + ")." };
+    } catch (e) {
+      return { ok: false, error: "Network problem: " + e.message };
+    }
+  }
+
+  /* is `pin` this class's teacher PIN? Used to unlock the in-game teacher test panel. Never creates a class.
+     returns {ok, error?} */
+  async function teacherCheck(classCode, pin) {
+    const code = String(classCode || "").toUpperCase().trim();
+    if (!code || String(pin || "").trim().length < 4) return { ok: false, error: "Enter the class's teacher PIN." };
+    const h = teacherHash(code, pin);
+    if (!isConfigured()) {
+      let have = null; try { have = localStorage.getItem("acm_teacher_" + code); } catch (e) {}
+      if (!have) return { ok: false, error: `Open class ${code} on the class dashboard on this computer first.` };
+      return have === h ? { ok: true } : { ok: false, error: "Wrong teacher PIN for this class." };
+    }
+    if (!useRpc) return { ok: false, error: "Run supabase-secure.sql and supabase-teacher-tools.sql in Supabase first." };
+    try {
+      const r = await rpcOptional("acm_teacher_check", { p_class: code, p_teacher_hash: h }, 6000);
+      if (r.missing) return { ok: false, error: "Run supabase-teacher-tools.sql in Supabase first." };
+      if (r.httpError) return { ok: false, error: `Couldn't check the PIN (HTTP ${r.httpError}).` };
+      const st = r.data && r.data.status;
+      if (st === "ok") return { ok: true };
+      if (st === "wrong") return { ok: false, error: "Wrong teacher PIN for this class." };
+      if (st === "locked") return { ok: false, error: lockedMsg(r.data) };
+      if (st === "no_class") return { ok: false, error: `Class ${code} hasn't been opened on the class dashboard.` };
+      return { ok: false, error: "Couldn't check the PIN (" + st + ")." };
+    } catch (e) {
+      return { ok: false, error: "Network problem: " + e.message };
+    }
+  }
+
   return {
+    resetStudentPin,
+    teacherCheck,
     classInfo,
     classExists,
     setClassOff,

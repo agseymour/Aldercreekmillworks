@@ -8,6 +8,10 @@
 
 Students don't need accounts: each uses a workshop name plus a 4-digit PIN to protect their save. After the first visit, the start screen lists recent workshops on that browser, so students tap their name and type only their PIN. On their own device they can tick **Keep me signed in** to skip the PIN too. On shared lab computers, remind them to use **Sign out** in the pause menu (Esc).
 
+**Forgotten PIN:** on the dashboard, click the student, then under **Workshop PIN** type a new 4-number PIN (or press **Random**) and press **Reset PIN**. Tell the student the new PIN. Their progress is kept, the old PIN stops working, and a "Too many wrong PINs" lock on that workshop is lifted. (Needs `supabase-teacher-tools.sql`, see `SUPABASE_SETUP.md`.)
+
+**Teacher test panel:** click the workshop name badge at the top-left of the game 5 times quickly, then type the class's teacher PIN (the same one as the dashboard). It stays unlocked until the page is reloaded. Every use is logged and the dashboard flags that workshop as a test account.
+
 ## Reading the dashboard
 - **Worth a conversation**: flags raised automatically: low quiz accuracy, machines used without permits, rising mistakes, no finished work, stuck on a permit test, failing certification exams, several finished projects not yet handed over, often abandoning builds part-way (dropping a commission after cutting starts loses the wood, so it can't be used to wipe mistakes).
 - **Table**: click a column to sort; click a student for detail (mistakes per delivery, quiz topics, permits, drafting, habits).

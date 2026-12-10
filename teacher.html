@@ -93,7 +93,7 @@
 <script src="data-questions.js?v=107"></script>
 <script src="data-repairs.js?v=107"></script>
 <script src="achievements.js?v=132"></script>
-<script src="cloud-sync.js?v=132"></script>
+<script src="cloud-sync.js?v=136"></script>
 <script src="assessment.js?v=135"></script>
 <script>
 (function () {
@@ -360,6 +360,33 @@
       <p class="note">In-game accuracy: measuring &amp; squaring challenges, drafting plans, trade quizzes, safety permit tests, orienting boards with the grain, choosing drill bits, fastening and cabin trade questions${k.post ? ", up to the exit check" : " so far"}.</p>
       <details style="margin-top:6px"><summary>The ${k.pre.qs.length} questions (hover a ✗ to see what was chosen)</summary><table class="mini"><thead><tr><th>Question</th><th>Intake</th><th>Exit</th></tr></thead><tbody>${qRows}</tbody></table></details></div>`;
   }
+  // ---- a student forgot their PIN: the teacher sets a new one (cloud-sync.js resetStudentPin) ----
+  let pinMsg = { name: "", text: "", cls: "" };
+  function pinCard(s) {
+    const m = pinMsg.name === s.name ? pinMsg : { text: "", cls: "" };
+    return `<div class="card"><h3>Workshop PIN</h3>
+      <p class="note" style="margin:0 0 8px">Forgot their PIN? Set a new 4-number PIN here and tell ${esc(s.name)}. Their progress is kept, the old PIN stops working, and any "too many wrong PINs" lock is lifted.</p>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="pin-new" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="New PIN" style="max-width:110px"><button class="ghost" id="pin-rand" title="Fill in a random PIN">Random</button><button id="pin-reset">Reset PIN</button></div>
+      <div class="note ${m.cls}" id="pin-msg" style="margin-top:6px">${esc(m.text)}</div></div>`;
+  }
+  async function resetPin() {
+    const s = students.find((x) => x.name === selected); if (!s) return;
+    const pin = $("pin-new").value.trim(), btn = $("pin-reset");
+    if (!/^\d{4}$/.test(pin)) { $("pin-msg").className = "note bad"; $("pin-msg").textContent = "The new PIN must be exactly 4 numbers."; return; }
+    btn.disabled = true; $("pin-msg").className = "note"; $("pin-msg").textContent = "Resetting…";
+    const r = await ACM.CloudSync.resetStudentPin(CLASS, s.name, pin);
+    pinMsg = r.ok ? { name: s.name, text: `Done. ${s.name}'s new PIN is ${pin}${r.mode === "local" ? " (on this computer only)" : ""}. If they ticked "Keep me signed in", they'll be asked to type it once.`, cls: "good" }
+                  : { name: s.name, text: r.error, cls: "bad" };
+    if ($("pin-msg") && selected === s.name) { $("pin-msg").className = "note " + pinMsg.cls; $("pin-msg").textContent = pinMsg.text; }
+    if ($("pin-reset")) $("pin-reset").disabled = false;
+    if (r.ok && $("pin-new")) $("pin-new").value = "";
+  }
+  $("detail").addEventListener("click", (e) => {
+    if (e.target.id === "pin-reset") resetPin();
+    else if (e.target.id === "pin-rand") $("pin-new").value = String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+  });
+  $("detail").addEventListener("keydown", (e) => { if (e.target.id === "pin-new" && e.key === "Enter") resetPin(); });
+
   function renderDetail() {
     const s = students.find((x) => x.name === selected);
     if (!s) { $("detail").innerHTML = '<p class="note">Select a student above to see their detail.</p>'; return; }
@@ -372,6 +399,7 @@
         <div class="row"><span>Abandoned mid-build</span><span class="${s.dropped >= 3 ? "warn" : ""}">${s.dropped}${s.dropped ? ` (${s.droppedMistakes} mistake${s.droppedMistakes === 1 ? "" : "s"} on those attempts)` : ""}</span></div>
         <div class="row"><span>Machine use without a permit</span><span class="${s.noPermit ? "bad" : ""}">${s.noPermit}</span></div>
         <div class="row"><span>Certification exams passed</span><span>${s.examsPassed}/${s.examsTaken}</span></div></div>
+      ${pinCard(s)}
       ${skillsCard(s)}
       <div class="card"><h3>Quiz accuracy by topic (weakest first)</h3>${catRows}</div>
       <div class="card"><h3>Safety permits</h3>${permRows}${lastMiss(s)}</div>
