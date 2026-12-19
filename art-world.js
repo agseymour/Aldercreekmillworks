@@ -1773,7 +1773,9 @@ ACM.ArtWorld = (function () {
       o.fillRect(x - l.r, y - l.r, l.r * 2, l.r * 2);
     });
     o.globalCompositeOperation = "source-over";
-    ctx.drawImage(lightCanvas, 0, 0);
+    // the light layer is kept at view size (cheap) and smoothed as it's scaled up, so the pools stay soft
+    // instead of turning into blocky steps on a big or high-DPI screen
+    { const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.drawImage(lightCanvas, 0, 0); ctx.imageSmoothingEnabled = sm; }
 
     // warm glow where light sources are (Full only: a second gradient per light), and lit windows
     if (dark > 0.05) {

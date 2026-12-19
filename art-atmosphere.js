@@ -320,10 +320,12 @@ ACM.Atmos = (function () {
   /* ------------------------------------------------------------------ screen-space grade */
   const fill = (ctx, op, c, w, h) => { if (!c || c[3] < 0.01) return; ctx.globalCompositeOperation = op; ctx.fillStyle = rgba(c); ctx.fillRect(0, 0, w, h); };
 
+  /* screen-space passes work in the 500-tall view space: reset to the game canvas's render scale (world.js), not 1:1 */
+  const base = (ctx) => { const s = (ctx.canvas && ctx.canvas.rs) || 1; ctx.setTransform(s, 0, 0, s, 0, 0); };
   let popOk = true, lastGrade = 0, gap = 16.7, popFrames = 0;
   function grade(ctx, w, h, P, tick, lite) {
     ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    base(ctx);
     if (lite) {
       // Lite graphics: just the ambient colour of the hour (one multiply pass). The self-copy "pop", the
       // saturation, lighten/darken and soft-light passes, light shafts, haze and vignette are each a full-screen
@@ -340,7 +342,7 @@ ACM.Atmos = (function () {
     const now = performance.now(), d = now - lastGrade; lastGrade = now;
     if (d > 0 && d < 250) { gap = gap * 0.97 + d * 0.03; if (++popFrames > 150 && gap > 22) popOk = false; }
     if (P.pop > 0.01 && popOk) {
-      ctx.globalCompositeOperation = "soft-light"; ctx.globalAlpha = P.pop; ctx.drawImage(ctx.canvas, 0, 0, w, h, 0, 0, w, h); ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "soft-light"; ctx.globalAlpha = P.pop; ctx.drawImage(ctx.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height, 0, 0, w, h); ctx.globalAlpha = 1;
     }
     if (P.desat > 0.01) { ctx.globalCompositeOperation = "saturation"; ctx.fillStyle = "rgba(128,128,128," + P.desat.toFixed(3) + ")"; ctx.fillRect(0, 0, w, h); }
     fill(ctx, "multiply", P.amb, w, h);
@@ -360,7 +362,7 @@ ACM.Atmos = (function () {
         g.addColorStop(0, rgba(P.shafts, P.shafts[3] * (0.7 + 0.3 * Math.sin(tick * 0.01 + i)))); g.addColorStop(1, rgba(P.shafts, 0));
         ctx.fillStyle = g; ctx.fillRect(x, 0, bw, h);
       });
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      base(ctx);
     }
     if (P.vig && P.vig[3] > 0.01) {
       const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.38, w / 2, h / 2, w * 0.66);
@@ -374,7 +376,7 @@ ACM.Atmos = (function () {
   function motes(ctx, w, h, cam, P, tick, share) {
     const m = P.motes; if (!m || m[3] < 1) return;
     const n = Math.round(m[3] * (share == null ? 1 : share)), wrap = (v, k) => ((v % k) + k) % k;
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "lighter";
+    ctx.save(); base(ctx); ctx.globalCompositeOperation = "lighter";
     for (let i = 0; i < n; i++) {
       const sx = (i * 7919) % 997 / 997, sy = (i * 104729) % 991 / 991, ph = i * 1.7;
       const x = Math.round(wrap(sx * w * 1.3 - cam.x + Math.sin(tick * 0.012 + ph) * 14 + tick * 0.08, w));

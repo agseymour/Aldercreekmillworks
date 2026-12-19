@@ -6,6 +6,10 @@ window.ACM = window.ACM || {};
  *    left, so the hotbar never falls off the bottom of a short Chromebook screen.
  *  - Width: the game view is always 500 px tall inside, but its width follows the room available, from the classic
  *    1.68:1 up to 2.8:1, so wide screens show more of the world instead of dark bars at the sides.
+ *  - Sharpness: the canvas gets as many real pixels as it covers on screen (CSS size x devicePixelRatio, so a
+ *    4K monitor, a Retina laptop or browser zoom all stay crisp), up to a cap set by the graphics setting. If the
+ *    frame rate drops below ~48 fps for a few seconds, the resolution steps down until it holds; if stepping down
+ *    didn't help (the slowness was something else), it goes back and stops trying.
  * The D-pad is pinned to the canvas's corner.
  *  - Mini-games in a window: on a short screen (a Chromebook, or any laptop with display scaling) the picture
  *    of a mini-game shrinks just enough that the buttons and messages under it stay on screen without scrolling.
@@ -13,6 +17,56 @@ window.ACM = window.ACM || {};
 ACM.Fit = (function () {
   const MIN_AR = 840 / 500, MAX_AR = 2.8, VIEW_H = 500, MAX_H = 640;
   let raf = 0;
+
+  /* ---- render scale (see ACM.World.setRenderScale) ---- */
+  const MAX_RS = { full: 3, lite: 2, off: 2 };
+  let cap = 99, prevCap = 0, locked = false, cssH = VIEW_H;
+  function maxScale() {
+    const S = ACM.Settings;
+    if (S && S.hd && !S.hd()) return 1;
+    return MAX_RS[(S && S.gfx && S.gfx()) || "full"] || 2;
+  }
+  function applyScale() {
+    if (!ACM.World || !ACM.World.setRenderScale) return;
+    const need = (cssH * (window.devicePixelRatio || 1)) / VIEW_H;
+    // within ~10% of the classic size, 1:1 is fine (and cheapest)
+    ACM.World.setRenderScale(need < 1.1 ? 1 : Math.min(need, maxScale(), cap));
+  }
+  // frame-time watch, fed by the game loop (ACM.Fit.frame). Gaps while a window covers the game, the tab is
+  // hidden or the game just changed size don't count.
+  let ema = 16.7, n = 0, span = 0, emaBefore = 0, lastNow = 0;
+  function frame(now, covered) {
+    const d = lastNow ? now - lastNow : 0; lastNow = now;
+    if (covered || document.hidden || !(d > 0) || d > 250) return;
+    ema = ema * 0.95 + d * 0.05; span += d;
+    if (++n < 60 || span < 3000 || locked) return;          // ~3 s of samples per decision
+    const rs = ACM.World && ACM.World.renderScale ? ACM.World.renderScale() : 1;
+    if (prevCap && emaBefore) {
+      // judge the last step down: no real gain means resolution wasn't the problem (e.g. a 30 Hz screen)
+      if (ema > emaBefore * 0.9) { cap = prevCap; locked = true; applyScale(); }
+      prevCap = 0; emaBefore = 0; n = 0; span = 0;
+      if (!locked && ema > 21 && rs > 1) step(rs);
+      return;
+    }
+    if (ema > 21 && rs > 1) step(rs);
+    else { n = 40; span = 2000; }                          // fine: check again in a second
+  }
+  function step(rs) {
+    prevCap = cap; emaBefore = ema;
+    cap = Math.max(1, Math.round(rs * 0.75 * 8) / 8);
+    if (cap < 1.1) cap = 1;
+    n = 0; span = 0; applyScale();
+  }
+  if (ACM.Settings && ACM.Settings.onChange) ACM.Settings.onChange(() => { cap = 99; prevCap = 0; locked = false; n = 0; span = 0; applyScale(); });
+  // dragging the window to another monitor, or browser zoom, changes devicePixelRatio
+  function watchDpr() {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia("(resolution: " + (window.devicePixelRatio || 1) + "dppx)");
+    const on = () => { later(); watchDpr(); };
+    if (mq.addEventListener) mq.addEventListener("change", on, { once: true }); else if (mq.addListener) mq.addListener(on);
+  }
+  watchDpr();
+
   function fit() {
     raf = 0;
     const shell = document.getElementById("app-shell"), cv = document.getElementById("game-canvas");
@@ -30,6 +84,7 @@ ACM.Fit = (function () {
     if (ACM.World && ACM.World.setViewWidth) ACM.World.setViewWidth(VIEW_H * ar);
     cv.style.width = w + "px";
     cv.style.height = h + "px";
+    cssH = h; applyScale();
     document.documentElement.style.setProperty("--canvas-max-h", h + "px");
     const pad = document.getElementById("dpad-controls");
     if (pad) { pad.style.top = cv.offsetTop + cv.offsetHeight - pad.offsetHeight - 12 + "px"; pad.style.left = cv.offsetLeft + 12 + "px"; pad.style.bottom = "auto"; }
@@ -84,5 +139,5 @@ ACM.Fit = (function () {
     ["app-shell", "top-hud", "hotbar-wrap", "interaction-banner", "objective-bar"].forEach((id) => { const el = document.getElementById(id); if (el) ro.observe(el); });
   });
   window.addEventListener("load", later);
-  return { fit: later, fitModal: modalLater };
+  return { fit: later, fitModal: modalLater, frame };
 })();
