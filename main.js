@@ -3376,7 +3376,7 @@ ACM.Game = (function () {
         // draw only when the game moved on (so a 120 Hz screen draws 60 times a second, not 120), and only about
         // 10 times a second while a window covers the game (the world is paused under it anyway)
         const covered = modalOverlay && !modalOverlay.classList.contains("hidden");
-        if ((steps > 0 || now - lastDraw > 20) && (!covered || now - lastDraw > 100)) { ACM.World.render(ctx, state); lastDraw = now; }
+        if ((steps > 0 || now - lastDraw > 20) && (!covered || now - lastDraw > 100)) { ACM.World.render(ctx, state); lastDraw = now; if (ACM.Fit && ACM.Fit.frame) ACM.Fit.frame(now, covered); }
 
         const st = ACM.World.getActiveStation();
         if (st) {

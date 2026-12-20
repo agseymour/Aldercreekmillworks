@@ -18,11 +18,29 @@ ACM.World = (function () {
   let VW = VIEW_W / WZ;
   const VH = VIEW_H / WZ;
   let gameCanvas = null;
+  /* Render scale (RS): the canvas's real pixels per view pixel. All game code draws in the 500-tall view space;
+     render() starts each frame with a scale(RS) transform, so on a big, high-DPI or zoomed-in screen the canvas
+     holds as many pixels as the screen shows (crisp text, edges and light) instead of being stretched. layout-fit.js
+     picks RS from the canvas's on-screen size and lowers it if the frame rate drops. */
+  let RS = 1;
+  function sizeCanvas() {
+    if (!gameCanvas) return;
+    const cw = Math.round(VIEW_W * RS), ch = Math.round(VIEW_H * RS);
+    if (gameCanvas.width !== cw) gameCanvas.width = cw;      // (setting a size clears the canvas, so only on change)
+    if (gameCanvas.height !== ch) gameCanvas.height = ch;
+    gameCanvas.rs = RS;                                       // read by art code that resets the transform
+  }
   function setViewWidth(w) {
     w = Math.max(840, Math.min(1400, Math.round(w / 2) * 2));
-    if (w === VIEW_W && (!gameCanvas || gameCanvas.width === w)) return;
+    if (w === VIEW_W && (!gameCanvas || gameCanvas.width === Math.round(w * RS))) return;
     VIEW_W = w; VW = VIEW_W / WZ;
-    if (gameCanvas) gameCanvas.width = w;
+    sizeCanvas();
+  }
+  function setRenderScale(s) {
+    s = Math.max(1, Math.min(4, Math.round((Number(s) || 1) * 8) / 8));
+    if (s === RS) return;
+    RS = s;
+    sizeCanvas();
   }
   const HALF_W = 8, BOX_UP = 4, BOX_DOWN = 3;
   const REACH = 76;       // how far (px) the player can plant / chop
@@ -1002,7 +1020,7 @@ ACM.World = (function () {
   function init(canvas, onInteract, h) {
     handlers = Object.assign({ onInteract }, h || {});
     gameCanvas = canvas;
-    if (canvas.width !== VIEW_W) canvas.width = VIEW_W;
+    sizeCanvas();
 
     window.addEventListener("blur", clearKeys);
     document.addEventListener("visibilitychange", () => { if (document.hidden) clearKeys(); });
@@ -1065,8 +1083,8 @@ ACM.World = (function () {
     const toWorld = (e) => {
       const rect = canvas.getBoundingClientRect();
       return {
-        x: (e.clientX - rect.left) * (canvas.width / rect.width) / (scene ? scene.zoom || 1 : WZ) + camera.x,
-        y: (e.clientY - rect.top) * (canvas.height / rect.height) / (scene ? scene.zoom || 1 : WZ) + camera.y
+        x: (e.clientX - rect.left) * (VIEW_W / rect.width) / (scene ? scene.zoom || 1 : WZ) + camera.x,
+        y: (e.clientY - rect.top) * (VIEW_H / rect.height) / (scene ? scene.zoom || 1 : WZ) + camera.y
       };
     };
 
@@ -1454,7 +1472,7 @@ ACM.World = (function () {
     sw = Math.min(sw, VIEW_W - sx); sh = Math.min(sh, VIEW_H - sy);
     if (sw <= 0 || sh <= 0) return;
     ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.setTransform(RS, 0, 0, RS, 0, 0);
     ctx.beginPath(); ctx.rect(sx, sy, sw, sh); ctx.clip();
     // brighten what's there (the outdoor grade and the rain tint darkened it). Colour-dodge with a flat grey g
     // scales every colour by 1 / (1 - g): the same lift as adding the frame onto itself, without copying the
@@ -1865,6 +1883,7 @@ ACM.World = (function () {
   }
 
   function render(ctx, state) {
+    ctx.setTransform(RS, 0, 0, RS, 0, 0);                                            // view space -> canvas pixels
     if (scene && scene.area) { atm = null; renderArea(ctx, state); return; }
     if (scene) { atm = null; renderScene(ctx, state); return; }
     const season = state.season || "Spring";
@@ -2114,6 +2133,8 @@ ACM.World = (function () {
     getFrontTile: frontTile,
     isBlockedTile: blockedTile,
     setViewWidth,
+    setRenderScale,
+    renderScale: () => RS,
     getSavePos,
     restorePos,
     viewSize: () => ({ w: VIEW_W, h: VIEW_H }),
