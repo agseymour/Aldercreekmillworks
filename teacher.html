@@ -47,6 +47,17 @@
   .toolbar { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
   .toolbar .sp { flex:1; }
   .hidden { display:none !important; }
+  .lv { display:inline-block; min-width:44px; text-align:center; padding:1px 6px; border-radius:6px; font-size:12px; font-weight:600; }
+  .lv4 { background:rgba(47,125,70,.18); color:var(--good); } .lv3 { background:rgba(43,106,143,.16); color:var(--accent); }
+  .lv2 { background:rgba(183,121,31,.18); color:var(--warn); } .lv1 { background:rgba(180,55,43,.14); color:var(--bad); } .lv0 { color:var(--mute); }
+  #oc-tbl th, #oc-tbl td, #sf-tbl th, #sf-tbl td { padding:5px 6px; text-align:center; } #oc-tbl td:first-child, #oc-tbl th:first-child, #sf-tbl td:first-child { text-align:left; }
+  #oc-tbl th { cursor:help; text-transform:none; } #sf-tbl th { cursor:default; }
+  .oc-edit { margin-top:10px; } .oc-edit .unit { margin:12px 0 4px; font-weight:600; }
+  .oc-row { border-bottom:1px dashed var(--line); padding:6px 0; } .oc-row .code { font-weight:700; margin-right:6px; }
+  .oc-rule { display:flex; gap:6px; align-items:center; margin:4px 0 0 22px; flex-wrap:wrap; }
+  .oc-rule select, .oc-add { padding:4px 6px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); font-size:13px; max-width:420px; }
+  .oc-rule input { width:80px; padding:4px 6px; font-size:13px; }
+  .legend span { margin-right:6px; }
 </style>
 </head>
 <body>
@@ -55,6 +66,8 @@
   <span id="who" class="note"></span>
   <button class="ghost hidden" id="btn-refresh">Refresh</button>
   <button class="ghost hidden" id="btn-csv">Export class CSV</button>
+  <button class="ghost hidden" id="btn-safety">Export safety tests</button>
+  <button class="ghost hidden" id="btn-oc">Export outcomes</button>
   <button class="ghost hidden" id="btn-ev">Export raw events</button>
   <button class="ghost hidden" id="btn-out">Sign out</button>
 </header>
@@ -84,6 +97,8 @@
       <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
     </div>
     <div class="detail" id="detail"></div>
+    <div class="card" id="safety-card" style="margin-top:14px"></div>
+    <div class="card" id="outcomes-card" style="margin-top:14px"></div>
     <div class="detail" id="items"></div>
   </section>
 </main>
@@ -95,6 +110,7 @@
 <script src="achievements.js?v=132"></script>
 <script src="cloud-sync.js?v=136"></script>
 <script src="assessment.js?v=135"></script>
+<script src="data-outcomes.js?v=137"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -145,7 +161,7 @@
     const cats = Object.create(null);   // no prototype, so a category named "__proto__" is just a category
     quizzes.forEach((x) => { const k = String(x.cat); const c = cats[k] || (cats[k] = { ok: 0, n: 0 }); c.n++; if (x.ok) c.ok++; });
     const safety = s.safety && typeof s.safety === "object" ? s.safety : {};
-    const permits = PERMITS.map((p) => { const r = safety[p.id] || {}; return { id: p.id, name: p.name, icon: p.icon, att: num(r.att), best: num(r.best), passed: !!r.passed }; });
+    const permits = PERMITS.map((p) => { const r = safety[p.id] || {}; return { id: p.id, name: p.name, icon: p.icon, att: num(r.att), best: Math.min(100, num(r.best)), passed: !!r.passed, complete: num(r.best) >= 100 }; });
     const noPermit = hazards.filter((h) => h.type === "no_permit");
     const quizOk = quizzes.filter((x) => x.ok).length;
     const measureFound = Object.keys(s.measured || {}).length;
@@ -181,7 +197,7 @@
       delivered: dels.length, q, early, late, dels,
       quizN: quizzes.length, quizOk, quizPct: quizzes.length ? quizOk / quizzes.length : null, cats,
       examsTaken: exams.length, examsPassed: exams.filter((e) => e.pass).length,
-      permits, permitsPassed: permits.filter((p) => p.passed).length, permitAttempts: permits.reduce((x, p) => x + p.att, 0),
+      permits, permitsPassed: permits.filter((p) => p.complete).length, permitAttempts: permits.reduce((x, p) => x + p.att, 0),
       measureOk: meas.filter((m) => m.ok).length, measureTries: meas.length, measureFound,
       story: num(s.story && s.story.stage), noPermit: noPermit.length, hazards: hazards.length,
       felled: num(s.stats && s.stats.felled), planted: num(s.stats && s.stats.planted), refused: num(s.stats && s.stats.refused), dropped: drops.length, droppedMistakes: drops.reduce((x, e) => x + num(e.mistakes), 0),
@@ -190,9 +206,31 @@
       checks: ev.filter((e) => e.t === "stack_check").length, glueUps: ev.filter((e) => e.t === "unclamp" && e.state === "ready").length, dents: ev.filter((e) => e.t === "unclamp" && e.state === "dented").length
     };
     a.sk = skills(s);
+    // curriculum outcomes (data-outcomes.js): helpers that read this save, kept so a changed map can rescore
+    const evc = s.evc && typeof s.evc === "object" ? s.evc : {};
+    const logN = (t, ok) => ev.filter((e) => e.t === t && (!ok || e.ok === true || e.pass === true)).length;
+    a._s = s;
+    a._h = {
+      ev, game: a.sk ? a.sk.game : {},
+      c: (t) => Math.max(num(evc[t]), logN(t)), cok: (t) => Math.max(num(evc[t + ":ok"]), logN(t, true)),
+      safety100: a.permitsPassed, safetyN: permits.length, repairs: repairs.length, care: a.care.visits10,
+      gain: a.sk && a.sk.pre && a.sk.post ? a.sk.post.score - a.sk.pre.score : null
+    };
+    a.oc = OC ? OC.score(MAP, s, a._h) : {};
     a.flags = flagsFor(a);
     return a;
   }
+
+  // ---- curriculum outcomes: which evidence counts toward which outcome (per class, editable, see data-outcomes.js) ----
+  const OC = window.ACM && ACM.Outcomes;
+  let MAP = OC ? OC.defaults() : {}, showAllOutcomes = false;
+  const mapKey = () => "acm_outcome_map_" + CLASS;
+  function loadMap() {
+    if (!OC) return;
+    try { const v = JSON.parse(localStorage.getItem(mapKey()) || "null"); MAP = v ? OC.cleanMap(v) : OC.defaults(); } catch (e) { MAP = OC.defaults(); }
+  }
+  function saveMap() { try { localStorage.setItem(mapKey(), JSON.stringify(MAP)); } catch (e) {} }
+  function rescore() { if (OC) students.forEach((a) => { a.oc = OC.score(MAP, a._s, a._h); }); }
 
   // ---- Seymour's skills check: intake before day one, exit after Nell's house (assessment.js) ----
   const AS = window.ACM && ACM.Assessment;
@@ -221,7 +259,7 @@
     if (a.late != null && a.early != null && a.late > a.early + 0.5) f.push("Mistakes rising");
     if (a.pending >= 2) f.push(a.pending + " projects waiting to be handed over");
     if (a.days >= 4 && a.delivered === 0) f.push("No finished work yet");
-    const stuck = a.permits.filter((p) => p.att >= 4 && !p.passed);
+    const stuck = a.permits.filter((p) => p.att >= 4 && !p.complete);
     if (stuck.length) f.push("Stuck on " + stuck.map((p) => p.name).join(", "));
     if (a.testMode) f.push("Used the teacher test panel (test account)");
     if (a.examsTaken >= 3 && a.examsPassed === 0) f.push("Failing certification exams");
@@ -257,7 +295,7 @@
     ["delivered", "Delivered", (a) => `${a.delivered} <span class="note">(${a.q.Excellent}E ${a.q.Good}G ${a.q.Fair}F${a.q.Rough ? " " + a.q.Rough + "R" : ""})</span>`, (a) => a.delivered],
     ["trend", "Mistakes early→recent", trend, (a) => (a.late != null && a.early != null ? a.late - a.early : 99)],
     ["quiz", "Quiz accuracy", (a) => (a.quizN ? `<span class="barbg"><span class="bar" style="width:${Math.round(a.quizPct * 70)}px"></span></span>${pct(a.quizPct)} <span class="note">(${a.quizN})</span>` : "—"), (a) => (a.quizPct == null ? -1 : a.quizPct)],
-    ["permits", "Permits", (a) => `${a.permitsPassed}/${a.permits.length}`, (a) => a.permitsPassed],
+    ["permits", "Safety tests at 100%", (a) => `${a.permitsPassed}/${a.permits.length}`, (a) => a.permitsPassed],
     ["ach", "Achievements", (a) => `${a.achN}/${ACH.length}${a.achN ? ` <span class="note" title="${esc(a.ach.filter((x) => x.day != null).map((x) => x.name).join(", "))}">${a.ach.filter((x) => x.day != null).map((x) => x.icon).join("")}</span>` : ""}`, (a) => a.achN],
     ["measure", "Measuring", (a) => `${a.measureOk}/${a.measureTries}`, (a) => a.measureOk],
     ["pending", "Built / handed over", (a) => `${a.builds} / ${a.delivered}${a.pending ? ` <span class="pill warn">${a.pending} waiting</span>` : ""}`, (a) => a.pending],
@@ -278,10 +316,11 @@
       ["Students", students.length],
       ["Avg stars", "★ " + mean((s) => s.stars).toFixed(2)],
       ["Avg quiz accuracy", qs.length ? pct(qs.reduce((x, s) => x + s.quizPct, 0) / qs.length) : "—"],
-      ["Avg permits", mean((s) => s.permitsPassed).toFixed(1) + "/" + PERMITS.length],
+      ["Avg safety tests at 100%", mean((s) => s.permitsPassed).toFixed(1) + "/" + PERMITS.length],
       ["Avg achievements", mean((s) => s.achN).toFixed(1) + "/" + ACH.length],
       ["Commissions delivered", students.reduce((x, s) => x + s.delivered, 0)],
       ["Skills check (avg intake → exit)", (() => { const t = students.filter((s) => s.sk && s.sk.pre), d = t.filter((s) => s.sk.post); if (!t.length) return "—"; const m = (f, a) => (a.reduce((x, s) => x + f(s), 0) / a.length).toFixed(1); return d.length ? `${m((s) => s.sk.pre.score, d)} → ${m((s) => s.sk.post.score, d)}` : m((s) => s.sk.pre.score, t) + " / 10"; })()],
+      ["All safety tests at 100%", students.filter((s) => s.permitsPassed === PERMITS.length).length + "/" + students.length],
       ["Need attention", students.filter((s) => s.flags.length).length]
     ].map(([l, v]) => `<div class="card tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
 
@@ -298,7 +337,107 @@
     });
     $("tbl").querySelector("tbody").innerHTML = rows.map((s) => `<tr data-n="${esc(s.name)}" class="${selected === s.name ? "sel" : ""}">${COLS.map((c) => `<td>${c[2](s)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${COLS.length}" class="note">No saved workshops for this class code yet.</td></tr>`;
     renderDetail();
+    renderSafety();
+    renderOutcomes();
     renderItems();
+  }
+
+  /* ---------- safety tests: class completion. A test is complete only at 100%. ---------- */
+  function safetyStats() {
+    return PERMITS.map((p, i) => {
+      const done = students.filter((s) => s.permits[i] && s.permits[i].complete);
+      const tried = students.filter((s) => s.permits[i] && s.permits[i].att && !s.permits[i].complete);
+      return { p, done, tried, none: students.length - done.length - tried.length };
+    });
+  }
+  function renderSafety() {
+    const n = students.length, st = safetyStats();
+    const all = students.filter((s) => s.permitsPassed === PERMITS.length).length;
+    $("safety-card").innerHTML = `<div class="toolbar"><strong>Safety tests: class completion</strong><span class="note">A test counts as complete only at 100%. ${all}/${n} student${n === 1 ? "" : "s"} have completed every test.</span><span class="sp"></span><button class="ghost" id="btn-safety2">Export spreadsheet</button></div>
+      <div class="tablewrap"><table id="sf-tbl"><thead><tr><th>Test</th><th>Complete (100%)</th><th>Completion rate</th><th>Tried, not yet 100%</th><th>Not tried</th></tr></thead><tbody>${st.map((r) => {
+        const rate = n ? r.done.length / n : 0;
+        return `<tr><td>${r.p.icon || ""} ${esc(r.p.name)}</td><td>${r.done.length}/${n}</td><td><span class="barbg"><span class="bar" style="width:${Math.round(rate * 70)}px;background:${rate >= 1 ? "var(--good)" : "var(--accent)"}"></span></span>${pct(rate)}</td><td title="${esc(r.tried.map((s) => s.name).join(", "))}">${r.tried.length ? `<span class="warn">${r.tried.length}</span>` : "0"}</td><td title="${esc(students.filter((s, i) => !r.done.includes(s) && !r.tried.includes(s)).map((s) => s.name).join(", "))}">${r.none}</td></tr>`;
+      }).join("")}</tbody></table></div><p class="note">Hover a number to see who. The spreadsheet has every student's best score, attempts and completion for each test, with class completion rates at the bottom.</p>`;
+    $("btn-safety2").onclick = safetyCsv;
+  }
+
+  /* ---------- curriculum outcomes ---------- */
+  const lvCell = (r) => (r ? `<span class="lv lv${r.level.id}" title="${esc(r.level.name)} · ${Math.round(r.p * 100)}%\n${esc(r.ev.map((e) => `${e.label}: ${e.shown} (goal ${e.goal})${e.note ? " · " + e.note : ""}`).join("\n"))}">${r.level.id ? Math.round(r.p * 100) + "%" : "—"}</span>` : "");
+  function mappedOutcomes() { return OC ? OC.OUTCOMES.filter((o) => MAP[o.code] && MAP[o.code].length) : []; }
+  function renderOutcomes() {
+    if (!OC) { $("outcomes-card").innerHTML = ""; return; }
+    const list = mappedOutcomes();
+    const rows = students.slice().sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+    const mean = (code) => { const v = rows.map((s) => s.oc[code]).filter(Boolean); return v.length ? v.reduce((x, r) => x + r.p, 0) / v.length : 0; };
+    $("outcomes-card").innerHTML = `<div class="toolbar"><strong>Curriculum outcomes</strong><span class="note">Production Technology 11 and 12 (2015). ${list.length} of ${OC.OUTCOMES.length} outcomes have game evidence linked; the rest are assessed in class.</span><span class="sp"></span><button class="ghost" id="oc-toggle">${showAllOutcomes ? "Close evidence links" : "Edit evidence links"}</button><button class="ghost" id="btn-oc2">Export outcomes</button></div>
+      <div class="note legend" style="margin-bottom:6px">${OC.LEVELS.map((l) => `<span class="lv lv${l.id}">${esc(l.name)}${l.range ? " " + l.range : ""}</span>`).join("")} · hover a cell for the evidence, hover a code for the outcome</div>
+      <div class="tablewrap"><table id="oc-tbl"><thead><tr><th>Student</th>${list.map((o) => `<th title="${esc(o.code + " " + o.text)}">${esc(o.code)}</th>`).join("")}</tr></thead><tbody>
+      ${rows.map((s) => `<tr data-n="${esc(s.name)}"><td><strong>${esc(s.name)}</strong></td>${list.map((o) => `<td>${lvCell(s.oc[o.code])}</td>`).join("")}</tr>`).join("") || `<tr><td class="note">No students yet.</td></tr>`}
+      ${rows.length ? `<tr><td class="note">Class average</td>${list.map((o) => { const p = mean(o.code); return `<td><span class="lv lv${OC.levelOf(p).id}">${Math.round(p * 100)}%</span></td>`; }).join("")}</tr>` : ""}
+      </tbody></table></div>
+      <div id="oc-edit" class="oc-edit ${showAllOutcomes ? "" : "hidden"}">${editorHtml()}</div>`;
+    $("oc-toggle").onclick = () => { showAllOutcomes = !showAllOutcomes; renderOutcomes(); };
+    $("btn-oc2").onclick = outcomesCsv;
+    $("oc-tbl").querySelector("tbody").onclick = (e) => { const tr = e.target.closest("tr[data-n]"); if (tr) { selected = tr.dataset.n; render(); $("detail").scrollIntoView({ behavior: "smooth", block: "start" }); } };
+    if (showAllOutcomes) wireEditor();
+  }
+  function metricOptions(sel) {
+    const groups = {};
+    OC.METRICS.forEach((m) => { (groups[m.group] = groups[m.group] || []).push(m); });
+    return Object.entries(groups).map(([g, ms]) => `<optgroup label="${esc(g)}">${ms.map((m) => `<option value="${m.id}" ${m.id === sel ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</optgroup>`).join("");
+  }
+  function targetField(rule) {
+    const m = OC.METRIC[rule.m]; if (!m || m.kind === "yes") return '<span class="note">done / not done</span>';
+    const t = rule.t != null ? rule.t : m.def;
+    return m.kind === "rate"
+      ? `goal <input type="number" min="1" max="100" step="5" data-t value="${Math.round(t * 100)}">%`
+      : `${m.lower ? "at most" : "goal"} <input type="number" min="0" step="1" data-t value="${t}">${m.unit ? esc(m.unit) : ""}`;
+  }
+  function editorHtml() {
+    let unit = "";
+    return `<p class="note">Choose which things students do in the game count toward each outcome, and the goal for each. An outcome's score is the average progress toward its goals. Rates (accuracy) need ${5}+ attempts before they count. Changes are saved in this browser for class ${esc(CLASS)}; use Export / Import to move them to another computer.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="oc-reset">Reset to the suggested links</button><button class="ghost" id="oc-export">Export links (file)</button><label class="ghost" style="display:inline-block;margin:0;padding:8px 14px;border:1px solid var(--brand);border-radius:7px;color:var(--brand);cursor:pointer;font-size:14px">Import links<input type="file" id="oc-import" accept=".json,application/json" class="hidden"></label><span class="note" id="oc-msg"></span></div>
+      ${OC.OUTCOMES.map((o) => {
+        const head = o.unit !== unit ? `<div class="unit">${esc((unit = o.unit))}</div>` : "";
+        const rules = MAP[o.code] || [];
+        return `${head}<div class="oc-row" data-code="${esc(o.code)}"><span class="code">${esc(o.code)}</span>${esc(o.text)}${rules.length ? "" : ' <span class="note">· assessed in class</span>'}
+          ${rules.map((r, i) => `<div class="oc-rule" data-i="${i}"><select data-m>${metricOptions(r.m)}</select>${targetField(r)}<button class="ghost" data-del title="Remove" style="padding:2px 8px">×</button></div>`).join("")}
+          <div class="oc-rule"><select class="oc-add" data-add><option value="">+ add evidence…</option>${metricOptions("")}</select></div></div>`;
+      }).join("")}
+      <p class="note">Outcomes: ${esc(OC.SOURCE)}.</p>`;
+  }
+  function wireEditor() {
+    const box = $("oc-edit");
+    const changed = () => { saveMap(); rescore(); render(); };
+    box.addEventListener("change", (e) => {
+      const row = e.target.closest(".oc-row"); if (!row) return;
+      const code = row.dataset.code, list = MAP[code] || (MAP[code] = []);
+      if (e.target.matches("[data-add]")) { if (e.target.value) { list.push({ m: e.target.value }); changed(); } return; }
+      const ri = e.target.closest(".oc-rule[data-i]"); if (!ri) return;
+      const r = list[Number(ri.dataset.i)]; if (!r) return;
+      if (e.target.matches("[data-m]")) { r.m = e.target.value; delete r.t; }
+      else if (e.target.matches("[data-t]")) { const m = OC.METRIC[r.m], v = Number(e.target.value); if (Number.isFinite(v) && v >= 0) r.t = m.kind === "rate" ? Math.min(1, v / 100) : v; }
+      changed();
+    });
+    box.addEventListener("click", (e) => {
+      const d = e.target.closest("[data-del]"); if (!d) return;
+      const code = d.closest(".oc-row").dataset.code, i = Number(d.closest(".oc-rule").dataset.i);
+      MAP[code].splice(i, 1); if (!MAP[code].length) delete MAP[code];
+      changed();
+    });
+    $("oc-reset").onclick = () => { if (confirm("Replace this class's evidence links with the suggested ones?")) { MAP = OC.defaults(); changed(); } };
+    $("oc-export").onclick = () => download(`${CLASS}_outcome_links.json`, JSON.stringify({ source: OC.SOURCE, map: MAP }, null, 2), "application/json");
+    $("oc-import").onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const j = JSON.parse(await f.text()); MAP = OC.cleanMap(j.map || j); changed(); $("oc-msg").textContent = "Imported."; }
+      catch (err) { $("oc-msg").textContent = "That file isn't an outcome links file."; }
+    };
+  }
+  function outcomeDetail(s) {
+    if (!OC) return "";
+    const list = mappedOutcomes();
+    if (!list.length) return "";
+    return `<div class="card"><h3>Curriculum outcomes</h3>${list.map((o) => { const r = s.oc[o.code]; return `<details class="oc-d"><summary><span class="lv lv${r.level.id}">${r.level.id ? Math.round(r.p * 100) + "%" : "—"}</span> <strong>${esc(o.code)}</strong> ${esc(r.level.name)}</summary><div class="note" style="margin:4px 0">${esc(o.text)}</div>${r.ev.map((e) => `<div class="row"><span>${esc(e.label)}</span><span class="${e.p >= 1 ? "good" : e.p >= 0.4 ? "warn" : "note"}">${esc(e.shown)} / goal ${esc(e.goal)}${e.note ? ` <span class="note">· ${esc(e.note)}</span>` : ""}</span></div>`).join("")}</details>`; }).join("")}</div>`;
   }
 
   function itemRows(map, textOf, minN) {
@@ -391,7 +530,7 @@
     const s = students.find((x) => x.name === selected);
     if (!s) { $("detail").innerHTML = '<p class="note">Select a student above to see their detail.</p>'; return; }
     const catRows = Object.entries(s.cats).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n).map(([c, v]) => `<div class="row"><span>${esc(c)}</span><span class="${v.ok / v.n < 0.6 ? "bad" : ""}">${v.ok}/${v.n} · ${pct(v.ok / v.n)}</span></div>`).join("") || '<span class="note">No quiz answers yet.</span>';
-    const permRows = s.permits.map((p) => `<div class="row"><span>${ACM.permitIcon ? ACM.permitIcon(PERMITS.find((x) => x.id === p.id) || p, 18) : p.icon || ""} ${esc(p.name)}</span><span class="${p.passed ? "good" : p.att ? "warn" : "note"}">${p.passed ? "✓ passed" : p.att ? "not yet" : "not tried"} · ${p.att} attempt${p.att === 1 ? "" : "s"}${p.best ? " · best " + p.best : ""}</span></div>`).join("");
+    const permRows = s.permits.map((p) => `<div class="row"><span>${ACM.permitIcon ? ACM.permitIcon(PERMITS.find((x) => x.id === p.id) || p, 18) : p.icon || ""} ${esc(p.name)}</span><span class="${p.complete ? "good" : p.att ? "warn" : "note"}">${p.complete ? "✓ complete (100%)" : p.att ? "not complete" : "not tried"} · ${p.att} attempt${p.att === 1 ? "" : "s"}${p.att ? " · best " + p.best + "%" : ""}</span></div>`).join("");
     $("detail").innerHTML = `
       <div class="card"><h3>${esc(s.name)} — work quality</h3>${spark(s.dels.map((d) => num(d.mistakes)))}
         <div class="row" style="margin-top:8px"><span>Excellent / Good / Fair / Rough</span><span>${s.q.Excellent} / ${s.q.Good} / ${s.q.Fair} / ${s.q.Rough}</span></div>
@@ -402,7 +541,8 @@
       ${pinCard(s)}
       ${skillsCard(s)}
       <div class="card"><h3>Quiz accuracy by topic (weakest first)</h3>${catRows}</div>
-      <div class="card"><h3>Safety permits</h3>${permRows}${lastMiss(s)}</div>
+      <div class="card"><h3>Safety tests (${s.permitsPassed}/${s.permits.length} complete at 100%)</h3>${permRows}${lastMiss(s)}</div>
+      ${outcomeDetail(s)}
       <div class="card"><h3>Achievements (${s.achN}/${ACH.length})</h3>${s.ach.map((x) => `<div class="row"><span>${x.icon} ${esc(x.name)} <span class="note">· ${esc(x.desc)}</span></span><span class="${x.day != null ? "good" : "note"}" style="white-space:nowrap">${x.day != null ? "✓ day " + x.day : "not yet"}</span></div>`).join("")}
         <div class="note" style="margin-top:6px">Giant squirrel sightings: ${s.achSq} · longest couch streak: ${s.achCouch} night${s.achCouch === 1 ? "" : "s"}</div></div>
       <div class="card"><h3>Habits &amp; story</h3>
@@ -441,6 +581,35 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = `${CLASS}_class_report.csv`; a.click();
   }
 
+  // Excel opens a UTF-8 CSV correctly (names with accents, ✓) only with a byte-order mark
+  function download(name, text, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([type === "text/csv" ? "\ufeff" + text : text], { type: type || "text/csv" }));
+    a.download = name; a.click();
+  }
+  const toCsv = (rows) => rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+  function safetyCsv() {
+    const st = safetyStats(), n = students.length;
+    const head = ["Student", "Tests complete (100%)", "All tests complete", ...PERMITS.flatMap((p) => [`${p.name}: complete`, `${p.name}: best %`, `${p.name}: attempts`])];
+    const rows = students.slice().sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1)).map((s) => [s.name, `${s.permitsPassed}/${PERMITS.length}`, s.permitsPassed === PERMITS.length ? "Yes" : "No",
+      ...s.permits.flatMap((p) => [p.complete ? "Yes" : "No", p.att ? p.best : "", p.att])]);
+    const all = students.filter((s) => s.permitsPassed === PERMITS.length).length;
+    const sum1 = ["Class: students complete", "", `${all}/${n}`, ...st.flatMap((r) => [`${r.done.length}/${n}`, "", ""])];
+    const sum2 = ["Class: completion rate", "", n ? Math.round((100 * all) / n) + "%" : "", ...st.flatMap((r) => [n ? Math.round((100 * r.done.length) / n) + "%" : "", "", ""])];
+    const sum3 = ["Class: tried, not yet 100%", "", "", ...st.flatMap((r) => [String(r.tried.length), "", ""])];
+    const note = [`A test is complete only at 100%. Class ${CLASS}, exported ${new Date().toLocaleString()}.`];
+    download(`${CLASS}_safety_tests.csv`, toCsv([head, ...rows, [], sum1, sum2, sum3, [], note]), "text/csv");
+  }
+  function outcomesCsv() {
+    if (!OC) return;
+    const list = mappedOutcomes();
+    const head = ["Student", ...list.flatMap((o) => [`${o.code} level`, `${o.code} %`])];
+    const rows = students.slice().sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1)).map((s) => [s.name, ...list.flatMap((o) => { const r = s.oc[o.code]; return [r.level.name, Math.round(r.p * 100)]; })]);
+    const key = [[], ["Outcome", "Evidence (goal)", "Wording"], ...list.map((o) => [o.code, MAP[o.code].map((x) => { const m = OC.METRIC[x.m], t = x.t != null ? x.t : m.def; return `${m.label} (${m.kind === "rate" ? Math.round(t * 100) + "%" : m.kind === "yes" ? "yes" : (m.lower ? "≤ " : "") + t})`; }).join("; "), o.text]),
+      [], [`Levels: ${OC.LEVELS.map((l) => l.name + (l.range ? " " + l.range : "")).join(", ")}. ${OC.SOURCE}.`]];
+    download(`${CLASS}_outcomes.csv`, toCsv([head, ...rows, ...key]), "text/csv");
+  }
+
   function eventsCsv() {
     const rows = [];
     students.forEach((s) => (s.raw || []).forEach((e) => { const { t, d, m, ...rest } = e; rows.push([s.name, d, m, t, JSON.stringify(rest)]); }));
@@ -459,10 +628,11 @@
     }
     CLASS = $("code").value.toUpperCase().trim();
     $("login").classList.add("hidden"); $("dash").classList.remove("hidden");
-    ["btn-refresh", "btn-csv", "btn-ev", "btn-out"].forEach((i) => $(i).classList.remove("hidden"));
+    ["btn-refresh", "btn-csv", "btn-safety", "btn-oc", "btn-ev", "btn-out"].forEach((i) => $(i).classList.remove("hidden"));
     $("who").textContent = "Class " + CLASS + (r.created ? " (teacher PIN set)" : "");
     try { const info = await ACM.CloudSync.classInfo(CLASS); OFF = new Set(info.off || []); } catch (e) {}
     renderOff();
+    loadMap();
     await load();
   }
 
@@ -484,6 +654,8 @@
   $("btn-refresh").onclick = load;
   $("btn-csv").onclick = csv;
   $("btn-ev").onclick = eventsCsv;
+  $("btn-safety").onclick = safetyCsv;
+  $("btn-oc").onclick = outcomesCsv;
   $("btn-out").onclick = () => location.reload();
   $("filter").oninput = render;
   $("tbl").addEventListener("click", (e) => {

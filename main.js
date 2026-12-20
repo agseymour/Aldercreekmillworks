@@ -619,6 +619,11 @@ ACM.Game = (function () {
     const ev = state.events;
     const rec = Object.assign({ t: type, d: state.dayCount, m: Math.round(state.timeMin || 0) }, data || {});
     ev.push(rec);
+    // lifetime counts per event type ("plant", and "quiz:ok" for events marked ok), kept outside the event log
+    // because the log is trimmed: the teacher dashboard scores curriculum outcomes from these
+    const evc = state.evc && typeof state.evc === "object" ? state.evc : (state.evc = {});
+    evc[type] = (evc[type] || 0) + 1;
+    if (rec.ok === true || rec.pass === true) evc[type + ":ok"] = (evc[type + ":ok"] || 0) + 1;
     if (ACM.Assessment) ACM.Assessment.onEvent(state, rec);   // running per-category accuracy for the skills check
     if (ev.length <= KEEP_ROUTINE) return;
     let learning = 0;
