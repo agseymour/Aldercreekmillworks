@@ -6,6 +6,8 @@ window.ACM = window.ACM || {};
  *   Graphics:  "full" (everything), "lite" (simpler rain, fewer particles, no edge light / reflections /
  *              cloud shadows / colour-grade extras), "off" (no weather particles, pollen, shadows, smoke,
  *              colour grade or glow: only what you need to play).
+ *   Sharp:     "HD" draws the game at the screen's real resolution (crisp on big, high-DPI or zoomed-in screens; it
+ *              steps down by itself if the frame rate drops); off draws the classic 500-pixel-tall picture, stretched.
  *   Keys:      rebindable movement and action keys. Hotbar keys (1–0, -, =), Esc, Tab, Enter and Space stay fixed.
  * open(onBack) shows the settings window (from the pause menu's ⚙ button).
  */
@@ -35,11 +37,12 @@ ACM.Settings = (function () {
   ];
 
   const cros = /CrOS/.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
-  let data = { gfx: cros ? "lite" : "full", keys: {} };
+  let data = { gfx: cros ? "lite" : "full", hd: true, keys: {} };
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "null");
     if (v && typeof v === "object") {
       if (GFX.some((g) => g.id === v.gfx)) data.gfx = v.gfx;
+      if (typeof v.hd === "boolean") data.hd = v.hd;
       if (v.keys && typeof v.keys === "object") data.keys = v.keys;
     }
   } catch (e) { /* private mode or bad data: defaults */ }
@@ -64,6 +67,7 @@ ACM.Settings = (function () {
     return true;
   }
   function resetKeys() { data.keys = {}; save(); changed(); }
+  function setHd(on) { on = !!on; if (on === data.hd) return; data.hd = on; save(); changed(); }
   function setGfx(m) { if (!GFX.some((g) => g.id === m) || m === data.gfx) return; data.gfx = m; save(); changed(); }
 
   /* ------------------------------------------------------------------ the settings window */
@@ -94,7 +98,11 @@ ACM.Settings = (function () {
     const rows = ACTIONS.map((a) => `<div class="bind-row"><span>${esc(a.label)}</span><button type="button" class="btn-wood btn-sm bind-btn" data-bind="${a.id}">${esc(label(key(a.id)))}</button></div>`).join("");
     return `<h3 class="set-h">🖥️ Graphics</h3>
       <div class="gfx-opts">${g}</div>
-      <p class="item-meta">Saved on this computer. If the game feels slow or choppy, try Lite, then No Effects.</p>
+      <div class="gfx-opts gfx-opts-2">
+        <button type="button" class="gfx-opt ${data.hd ? "btn-brass active" : "btn-wood"}" data-hd="1" aria-pressed="${data.hd}"><strong>Sharp (HD)</strong><span>Crisp on big screens, high-DPI screens and when zoomed in. Lowers itself if the game slows down.</span></button>
+        <button type="button" class="gfx-opt ${!data.hd ? "btn-brass active" : "btn-wood"}" data-hd="0" aria-pressed="${!data.hd}"><strong>Classic</strong><span>The original low-resolution picture, stretched to fit. Lightest on old computers.</span></button>
+      </div>
+      <p class="item-meta">Saved on this computer. If the game feels slow or choppy, try Lite, then No Effects, then Classic.</p>
       <h3 class="set-h">⌨️ Keys</h3>
       <p class="item-meta">Click a key, then press the new key for it (Esc cancels). Hotbar keys 1–0, -, =, Esc, Tab, Enter and Space can't be changed.</p>
       <p class="item-meta set-note" id="set-note" aria-live="polite"></p>
@@ -113,6 +121,7 @@ ACM.Settings = (function () {
   function wire() {
     const body = document.getElementById("modal-body");
     body.querySelectorAll("[data-gfx]").forEach((b) => { b.onclick = () => { setGfx(b.dataset.gfx); render(); }; });
+    body.querySelectorAll("[data-hd]").forEach((b) => { b.onclick = () => { setHd(b.dataset.hd === "1"); render(); }; });
     body.querySelectorAll("[data-bind]").forEach((b) => {
       b.onclick = () => {
         stopCapture();
@@ -141,7 +150,8 @@ ACM.Settings = (function () {
     full: () => data.gfx === "full",
     lite: () => data.gfx === "lite",
     off: () => data.gfx === "off",
-    setGfx, key, setKey, resetKeys, is, actionFor, label,
+    hd: () => data.hd,
+    setHd, setGfx, key, setKey, resetKeys, is, actionFor, label,
     keyLabel: (id) => label(key(id)),
     onChange: (f) => listeners.push(f),
     open,
